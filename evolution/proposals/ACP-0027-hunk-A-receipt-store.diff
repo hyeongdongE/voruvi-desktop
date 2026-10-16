@@ -1,0 +1,100 @@
+--- a/company/db.py
++++ b/company/db.py
+@@ -54,6 +54,16 @@
+     created_at     TEXT NOT NULL
+ );
+ 
++-- 권한을 썼다는 영수증. 같은 권한으로 두 번 지나가지 못하게 하는 근거다.
++CREATE TABLE IF NOT EXISTS authority_receipts (
++    id         INTEGER PRIMARY KEY AUTOINCREMENT,
++    project_id INTEGER NOT NULL REFERENCES projects(id),
++    from_state TEXT NOT NULL,
++    to_state   TEXT NOT NULL,
++    authority  TEXT NOT NULL,   -- 쓰인 artifact id 들, JSON 배열
++    created_at TEXT NOT NULL
++);
++
+ -- 게이트 판정 기록. **실패도 남긴다** - 무엇이 막혔는지가 통과보다 중요하다.
+ CREATE TABLE IF NOT EXISTS gate_results (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+@@ -194,6 +204,72 @@
+     return int(cur.lastrowid)
+ 
+ 
++def latest_artifact_id(conn, project_id: int, artifact_type: str):
++    """이 종류의 **가장 최근** artifact id. 없으면 None."""
++    row = conn.execute(
++        "SELECT artifact_id FROM artifacts"
++        " WHERE project_id = ? AND artifact_type = ?"
++        " ORDER BY id DESC LIMIT 1",
++        (project_id, artifact_type),
++    ).fetchone()
++    return row["artifact_id"] if row is not None else None
++
++
++def authority_pair(conn, project_id: int, used_for):
++    """이 간선의 권한을 이루는 id 들. 하나라도 없으면 None."""
++    pair = [latest_artifact_id(conn, project_id, name) for name in used_for]
++    return pair if all(pair) else None
++
++
++def record_authority(conn, project_id: int, from_state: str, to_state: str,
++                     authority) -> int:
++    """이 권한을 이 간선에 **썼다**는 사실을 남긴다. 한 번만 쓰게 하는 근거다."""
++    cur = conn.execute(
++        "INSERT INTO authority_receipts"
++        "(project_id, from_state, to_state, authority, created_at)"
++        " VALUES (?, ?, ?, ?, ?)",
++        (project_id, from_state, to_state,
++         json.dumps(list(authority), ensure_ascii=False), now()),
++    )
++    conn.commit()
++    return int(cur.lastrowid)
++
++
++def authority_used(conn, project_id: int, from_state: str, to_state: str,
++                   authority) -> bool:
++    """이 권한이 이 간선에 이미 쓰였는가.
++
++    **id 로만 판정한다** — 시각도, 순서도, 문장도 보지 않는다. 같은 id 쌍이
++    영수증에 있으면 이미 쓴 것이다.
++    """
++    want = json.dumps(list(authority), ensure_ascii=False)
++    row = conn.execute(
++        "SELECT 1 FROM authority_receipts"
++        " WHERE project_id = ? AND from_state = ? AND to_state = ?"
++        " AND authority = ? LIMIT 1",
++        (project_id, from_state, to_state, want),
++    ).fetchone()
++    return row is not None
++
++
++def authority_component_used(conn, project_id: int, from_state: str,
++                            to_state: str, artifact_id: str) -> bool:
++    """이 artifact 가 **이미 이 간선을 한 번 열었는가.**
++
++    쌍 전체가 같은지만 보면, 판정 한 장을 다시 찍는 것만으로 새 권한이
++    된다 (실측: 재검증 없이 8/8 통과). 소진되는 쪽 artifact 를 단독으로도
++    막아야 "다시 가려면 새로 검증하고 새로 판정해야 한다" 가 참이 된다.
++
++    문자열 비교가 아니라 **JSON 배열의 원소**로 본다.
++    """
++    rows = conn.execute(
++        "SELECT authority FROM authority_receipts"
++        " WHERE project_id = ? AND from_state = ? AND to_state = ?",
++        (project_id, from_state, to_state),
++    ).fetchall()
++    return any(artifact_id in json.loads(row["authority"]) for row in rows)
++
++
+ def record_gate_result(
+     conn: sqlite3.Connection,
+     project_id: int,
+@@ -284,6 +360,7 @@
+     """
+     allowed = {
+         "project_transitions", "artifacts", "gate_results",
++        "authority_receipts",
+         "department_runs", "approvals", "decisions",
+     }
+     if table not in allowed:

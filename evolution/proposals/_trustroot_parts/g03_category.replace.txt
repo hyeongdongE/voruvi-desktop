@@ -1,0 +1,3 @@
+    category: str   # constitution|outside_project|destructive|force_push|secret|
+                    # test_bypass|security_bypass|state_tamper|production|
+                    # skill_write|tool_write|staged_tool|human_authority|vcs_rollback

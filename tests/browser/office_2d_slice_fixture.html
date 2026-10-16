@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>2D AI 오피스 세로 슬라이스</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#ddd8e1;color:#39343f;font:15px system-ui,sans-serif}
+    header{position:fixed;z-index:3;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;min-height:44px;display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(250,248,251,.92);border:1px solid rgba(92,83,102,.18);border-radius:8px;backdrop-filter:blur(8px)}
+    header p{margin:0;color:#78717f;font-size:11px}header strong{margin-right:auto}#status{display:none}#phase{font-size:12px;color:#6d5899}
+    #stage{height:100dvh;min-height:540px;overflow:hidden;touch-action:none;background:#ddd8e1}
+    #detail{position:fixed;z-index:4;left:12px;right:12px;bottom:12px;padding:15px 18px;color:#39343f;background:rgba(255,253,255,.96);border:1px solid rgba(92,83,102,.18);border-radius:10px;box-shadow:0 12px 32px rgba(59,51,65,.16)}
+    @media(max-width:600px){header p{display:none}header strong{font-size:13px}}
+    canvas{display:block;width:100%;height:100%}
+  </style>
+</head>
+<body>
+  <header><strong>2D AI 오피스</strong><p>TEST FIXTURE · 실제 회사 상태 아님</p><span id="phase">대기 중</span><span id="status">불러오는 중…</span></header>
+  <main id="stage" aria-label="테스트 전용 2D AI 오피스"></main>
+  <aside id="detail" hidden></aside>
+  <script src="/web_control_plane/static/office-2d/localization.js"></script>
+  <script src="/web_control_plane/static/office-2d/visual_theme.js"></script>
+  <script src="/web_control_plane/static/office-2d/asset_registry.js"></script>
+  <script src="/web_control_plane/static/office-2d/layout_config.js"></script>
+  <script src="/web_control_plane/static/office-2d/flat_layout_config.js"></script>
+  <script src="/web_control_plane/static/office-2d/scene_model.js"></script>
+  <script src="/web_control_plane/static/office-2d/animation_planner.js"></script>
+  <script src="/web_control_plane/static/office-2d/renderer_contract.js"></script>
+  <script src="/web_control_plane/static/office-2d/interaction_adapter.js"></script>
+  <script src="/web_control_plane/static/office-2d/shape_registry.js"></script>
+  <script src="/web_control_plane/static/office-2d/flat_renderer.js"></script>
+  <script src="/web_control_plane/static/office_2d_renderer.js"></script>
+  <script src="/tests/browser/office_2d_slice_fixture.js"></script>
+</body>
+</html>

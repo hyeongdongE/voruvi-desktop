@@ -1,0 +1,28 @@
+diff --git a/harness/db.py b/harness/db.py
+--- a/harness/db.py
++++ b/harness/db.py
+@@ -73,6 +73,24 @@
+     resolved   INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL
+ );
++
++-- 지적사항 해소의 근거. **해소는 사건이므로 기록이 남는다.**
++--
++-- 앞서는 `review pass` 가 그 task 의 미해결 지적을 통째로 resolved=1 로
++-- 바꿨다. 그러면 "고쳤다" 와 "리뷰어가 막지 않기로 했다" 가 같은 값이 되고,
++-- 어느 쪽인지 되짚을 방법이 없다. 해소마다 **무엇을 근거로** 닫았는지 적는다.
++CREATE TABLE IF NOT EXISTS finding_resolutions (
++    id           INTEGER PRIMARY KEY AUTOINCREMENT,
++    finding_id   INTEGER NOT NULL REFERENCES findings(id),
++    task_id      INTEGER NOT NULL REFERENCES tasks(id),
++    fingerprint  TEXT NOT NULL,   -- 닫을 때의 코드 지문
++    reason       TEXT NOT NULL,   -- 왜 닫는가
++    evidence_run INTEGER NOT NULL REFERENCES runs(id),  -- 그 판단을 받치는 실행
++    resolved_at  TEXT NOT NULL
++);
++
++CREATE INDEX IF NOT EXISTS idx_resolutions_finding
++    ON finding_resolutions(finding_id);
+ 
+ -- 상태 전이 감사 로그. 루프가 실제로 어떤 경로를 밟았는지 되짚기 위한 것.
+ CREATE TABLE IF NOT EXISTS transitions (

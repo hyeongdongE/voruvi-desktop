@@ -1,0 +1,23 @@
+diff --git a/company/contracts/product.py b/company/contracts/product.py
+--- a/company/contracts/product.py
++++ b/company/contracts/product.py
+@@ -50,8 +50,19 @@
+         Field("gtm_plan", dict, required=False),
+         # 관측 -> 해석 -> 결정 -> 명세. 아래 둘이 마지막 두 칸이다.
+         Field("insights", list, required=False, items=INSIGHT),
+         Field("features", list, required=False, items=FEATURE),
+         # 이 판이 어떤 DesignFeedback 을 받아 고친 것인지 (artifact_id 목록).
+         Field("resolves_feedback", list, required=False),
++        # **이 명세가 어느 Artifact 에서 나왔는가.**
++        #
++        # G0 실측 F-03: `invalidated` 판정과 `pivot` 결정을 가진 프로젝트가
++        # PRODUCT_READY 를 통과했다. 통과한 명세는 개정 **전**(validated)
++        # 보고서로 쓴 것인데, 어느 보고서에서 나왔는지 적을 칸이 없어 아무도
++        # 그 사실을 말할 수 없었다. §6-2 의 신선도 검사는 EngineeringResult
++        # 에만 걸려 있고 **명세가 태어나는 자리에는 없었다.**
++        Field("source_artifacts", list, required=False),
++        # Founder 가 못박은 조건. 담을 자리가 없어 inputs.json 의 notes 에만
++        # 있었고 아무도 판정하지 않았다 (F-03 부속).
++        Field("constraints", list, required=False, items=CONSTRAINT),
+     ),
+ ))

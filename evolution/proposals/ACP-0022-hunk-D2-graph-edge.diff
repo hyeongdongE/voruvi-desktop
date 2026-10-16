@@ -1,0 +1,20 @@
+diff --git a/company/graph/definition.py b/company/graph/definition.py
+--- a/company/graph/definition.py
++++ b/company/graph/definition.py
+@@ -349,13 +349,15 @@
+          note="기회를 알아보기 시작한다"),
+     Edge("DISCOVERY", "VALIDATION", EdgeKind.ADVANCE,
+          note="OpportunityBrief 가 있어야 넘어간다"),
+ 
+     # 검증 뒤 세 갈래. 피벗과 중단은 DecisionRecord 가 근거로 남아야 열린다.
+     Edge("VALIDATION", "PRODUCT_READY", EdgeKind.ADVANCE,
+-         note="뒷받침되는 근거 위에서만 제품화한다"),
++         gate=LINEAGE_QUALITY,
++         gate_inputs=("ProductSpec", "ValidationReport"),
++         note="뒷받침되는 근거 위에서만 제품화한다. 그 근거는 지금 보고서여야 한다"),
+     Edge("VALIDATION", "PIVOT", EdgeKind.PIVOT,
+          note="근거가 가설을 받치지 못했다"),
+     Edge("VALIDATION", "KILLED", EdgeKind.TERMINATE,
+          note="접는다. 근거 없는 중단은 기록이 아니다"),
+ 
+     Edge("PRODUCT_READY", "DESIGNING", EdgeKind.ADVANCE),

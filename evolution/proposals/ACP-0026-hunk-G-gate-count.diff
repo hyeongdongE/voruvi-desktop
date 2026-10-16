@@ -1,0 +1,13 @@
+--- a/tests/test_company_stabilization.py
++++ b/tests/test_company_stabilization.py
+@@ -869,7 +869,9 @@
+         그 안에서 `quality.problems` 를 그대로 부르고 비평의 `ANONYMOUS_RULE`
+         만 더한다. 판정자가 바뀌었다는 사실 자체를 여기서 못박는다.
+         """
+-        self.assertEqual(len(gates.QUALITY), 7)
++        #: ACP-0026 이 `VALIDATION -> DISCOVERY` 재진입 문을 걸어 7 -> 8 이
++        #: 됐다. **줄이지 않고 올린다** — 세지 않게 만들면 지키던 것을 잃는다.
++        self.assertEqual(len(gates.QUALITY), 8)
+         self.assertEqual(len(gates.APPROVAL_REQUIRED), 4)
+         self.assertIs(
+             gates.QUALITY[(state.DESIGNING, state.DESIGN_READY)][1],

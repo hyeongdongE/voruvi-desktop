@@ -1,0 +1,80 @@
+# 하네스 중간 산출물 (CLAUDE.md 규칙)
+#
+# `_workspace/*` + 예외 형식을 쓴다. `_workspace/` 로 디렉터리째 무시하면
+# git 이 안으로 내려가지 않아 아래 예외가 동작하지 않는다.
+_workspace/*
+
+# Runtime DB remains canonical ON UBUNTU and must be preserved/backed up there.
+# It is NOT source to upload to GitHub or clone to a second development PC.
+# IMPORTANT: ignore does NOT untrack the existing DB or remove its Git history.
+# Migration push remains BLOCKED until separately approved history remediation.
+
+# 하네스 적용 스크립트가 남기는 적용 전 사본. git 이력에 이미 있으므로 중복이다.
+# 지문 대상에서도 빠진다 - 남겨 두면 백업 존재만으로 진행 중 task 의 근거가
+# STALE 이 된다 (docs/EVIDENCE-HYGIENE.md §3).
+*.pre-hardening
+*.pre-path-fix
+*.pre-revalidation-fix
+*.pre-shadowfix
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Claude Code 로컬 개인 설정 (팀 공유 대상 아님)
+.claude/settings.local.json
+*.pre-authority
+*.pre-companyguard
+
+# 실험 앱 (products/soudan-note) — 의존성과 빌드 산출물
+products/*/node_modules/
+tests/browser/node_modules/
+products/*/.expo/
+products/*/dist/
+build/
+*.egg-info/
+
+# Local credentials and environment (examples remain subject to content review).
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.codex/auth.json
+.codex/config.toml
+.codex/sessions/
+.claude/.credentials.json
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Canonical operational data stays outside the source export. No deletion.
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+/company/snapshot.json
+/memory/
+/vault/
+/brain/
+/backups/
+/logs/
+/docs/evidence/
+*.log
+
+# Generated packages, dependencies and non-executable historical copies.
+/dist/
+node_modules/
+.pytest_cache/
+.mypy_cache/
+test-results/
+playwright-report/
+*.pre-composition
+*.pre-trust-root
+*.pre-encoding-fix

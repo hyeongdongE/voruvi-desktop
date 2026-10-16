@@ -1,0 +1,35 @@
+diff --git a/tests/test_recovery.py b/tests/test_recovery.py
+--- a/tests/test_recovery.py
++++ b/tests/test_recovery.py
+@@ -3632,12 +3632,29 @@
+         clean = hash_tree(self.root, victims)
+ 
+         def damage_and_restore(name, scope):
++            #: **어느 스냅샷을 되쓰는지 직접 지목한다.**
++            #:
++            #: 앞서는 `latest_lkg()` 에 맡겼는데, 그 함수는 manifest 의
++            #: `created_at` 으로 고르고 그 값은 **초 단위**다. 이 시험은
++            #: 두 스냅샷을 잇달아 찍으므로 둘이 같은 초에 들어가면 어느 쪽이
++            #: 뽑히는지가 의도가 아니라 동률 처리로 정해진다.
++            #:
++            #: 실측: 이 기계에서는 p-wide 15:29:33 · p-narrow 15:29:34 로
++            #: 갈려 통과했지만, 승격 격리 평면에서는 **늘 같은 초**에 들어가
++            #: p-wide(81개)가 뽑혔고 그래서 좁힌 쪽 복원이 81개를 되썼다.
++            #: 그 결과 정상 승격이 두 번 연속 REJECTED 됐다
++            #: (`promo-20260827T001814-0268ca94` · `promo-20260827T002953-d72c852b`).
++            #:
++            #: 지목하면 이 시험이 재려던 것("이 스냅샷을 되쓰면 정확히 이
++            #: 목록이 돌아온다")을 그대로 재면서 시계 의존이 사라진다.
++            #: 단언은 한 줄도 줄이지 않는다.
+             with scope:
+-                self.snapshot(name)
++                home = self.snapshot(name)
+                 for rel in victims:
+                     (self.root / rel).write_bytes(b"PLANTED = 1\n")
+                 with healthy_guard():
+-                    return recovery.restore_last_known_good(root=self.root)
++                    return recovery.restore_last_known_good(
++                        root=self.root, lkg=home)
+ 
+         wide = damage_and_restore("p-wide", full_scope())
+         self.assertEqual(set(wide.restored), set(victims))

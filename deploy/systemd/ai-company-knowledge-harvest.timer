@@ -1,0 +1,11 @@
+[Unit]
+Description=Run AI Company Knowledge Harvest periodically
+Documentation=file:///srv/ai-company/repo/docs/second-brain/LEARNING.md
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

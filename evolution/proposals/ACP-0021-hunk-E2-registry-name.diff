@@ -1,0 +1,17 @@
+diff --git a/company/contracts/__init__.py b/company/contracts/__init__.py
+--- a/company/contracts/__init__.py
++++ b/company/contracts/__init__.py
+@@ -22,12 +22,13 @@
+ PRODUCT_SPEC = product.ARTIFACT_TYPE
+ DESIGN_SPEC = design.ARTIFACT_TYPE
+ ENGINEERING_RESULT = engineering.ARTIFACT_TYPE
+ METRICS_SNAPSHOT = metrics.ARTIFACT_TYPE
+ DECISION_RECORD = decision.ARTIFACT_TYPE
+ DESIGN_FEEDBACK = feedback.ARTIFACT_TYPE
++RESEARCH_PLAN = research_plan.ARTIFACT_TYPE
+ 
+ #: Stage C1 이 정의한 전부. 새 타입이 늘면 여기에도 올라와야 한다.
+ ALL_TYPES = (
+     OPPORTUNITY_BRIEF,
+     VALIDATION_REPORT,
+     PRODUCT_SPEC,

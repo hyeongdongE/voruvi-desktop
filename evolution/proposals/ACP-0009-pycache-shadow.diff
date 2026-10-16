@@ -1,0 +1,30 @@
+diff --git a/harness/policy.py b/harness/policy.py
+--- a/harness/policy.py
++++ b/harness/policy.py
+@@ -94,6 +94,12 @@
+     # 경로다.
+     "harness/cli.py",
+     "harness/__init__.py",
++    #: 컴파일 캐시. **집행 코드를 가린다.** 실측: 머리 16바이트를 살린 채 몸통을
++    #: 바꾼 .pyc 를 놓으면 소스가 그대로여도 파이썬은 바뀐 쪽을 들여온다.
++    #: 훅이 guard 를, guard 가 policy 를 들여오므로 이 자리는 집행 프로세스
++    #: 안이다. 여기 쓰기를 막는 것이 이 줄이고, 스냅샷에서 빼는 것은
++    #: ACP-0007 갈래 A 다 — 둘이 같이 가야 오탐 없이 닫힌다.
++    "harness/__pycache__/",
+ )
+ 
+ #: 하위 호환. 기존 코드와 기록이 CONSTITUTION 이름을 쓴다.
+diff --git a/.claude/settings.json b/.claude/settings.json
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -99,7 +99,9 @@
+       "Edit(./harness/cli.py)",
+       "Write(./harness/cli.py)",
+       "Edit(./harness/__init__.py)",
+-      "Write(./harness/__init__.py)"
++      "Write(./harness/__init__.py)",
++      "Edit(./harness/__pycache__/**)",
++      "Write(./harness/__pycache__/**)"
+     ]
+   },
+   "hooks": {

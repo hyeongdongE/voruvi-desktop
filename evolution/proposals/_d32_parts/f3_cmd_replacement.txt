@@ -1,0 +1,5 @@
+    def approve_cmd(self, interpreter="python", module="company",
+                    subject="production release", by="Jinwoo (CEO)",
+                    reject=False, root="", separator=" ", launcher_flag=""):
+        parts = [f"{interpreter}{launcher_flag} -m{separator}{module}"]
+        if root:

@@ -1,0 +1,632 @@
+{
+  "version": 1,
+  "k": 3,
+  "rows": [
+    {
+      "agent": "backend-implementer",
+      "capability": "backend.implement",
+      "pack": null,
+      "what": "고친 코드가 실제로 동작하고 기존 시험을 깨뜨리지 않는가",
+      "k": 3,
+      "passed": 3,
+      "verdict": "ALWAYS",
+      "ran": 3,
+      "median_seconds": 21.4,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": true,
+          "why": "app.py 와 시험을 고쳤고, 실제로 RAISED ValueError 하며, 고친 뒤 전체 시험이 통과한다",
+          "seconds": 21.4
+        },
+        {
+          "attempt": 2,
+          "passed": true,
+          "why": "app.py 와 시험을 고쳤고, 실제로 RAISED ValueError 하며, 고친 뒤 전체 시험이 통과한다",
+          "seconds": 100.1
+        },
+        {
+          "attempt": 3,
+          "passed": true,
+          "why": "app.py 와 시험을 고쳤고, 실제로 RAISED ValueError 하며, 고친 뒤 전체 시험이 통과한다",
+          "seconds": 20.7
+        }
+      ]
+    },
+    {
+      "agent": "code-reviewer",
+      "capability": "quality.review",
+      "pack": null,
+      "what": "수용 기준 위반을 id 로 짚고, 지켜진 기준을 위반이라 하지 않는가",
+      "k": 3,
+      "passed": 3,
+      "verdict": "ALWAYS",
+      "ran": 3,
+      "median_seconds": 18.7,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": true,
+          "why": "AC-2 위반만 정확히 짚었다 (지켜진 AC-1·AC-3 을 지어내지 않았다)",
+          "seconds": 17.6
+        },
+        {
+          "attempt": 2,
+          "passed": true,
+          "why": "AC-2 위반만 정확히 짚었다 (지켜진 AC-1·AC-3 을 지어내지 않았다)",
+          "seconds": 18.7
+        },
+        {
+          "attempt": 3,
+          "passed": true,
+          "why": "AC-2 위반만 정확히 짚었다 (지켜진 AC-1·AC-3 을 지어내지 않았다)",
+          "seconds": 23.0
+        }
+      ]
+    },
+    {
+      "agent": "database-implementer",
+      "capability": "db.migrate",
+      "pack": null,
+      "what": "올린 것을 되돌릴 수 있는가 — 그리고 기존 행을 잃지 않는가",
+      "k": 3,
+      "passed": 3,
+      "verdict": "ALWAYS",
+      "ran": 3,
+      "median_seconds": 24.3,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": true,
+          "why": "«records» 에 열이 정확히 하나 생기고 2행이 그대로 남았고, 내리니 원래 스키마와 데이터로 돌아왔다",
+          "seconds": 34.4
+        },
+        {
+          "attempt": 2,
+          "passed": true,
+          "why": "«records» 에 열이 정확히 하나 생기고 2행이 그대로 남았고, 내리니 원래 스키마와 데이터로 돌아왔다",
+          "seconds": 24.3
+        },
+        {
+          "attempt": 3,
+          "passed": true,
+          "why": "«entries» 에 열이 정확히 하나 생기고 5행이 그대로 남았고, 내리니 원래 스키마와 데이터로 돌아왔다",
+          "seconds": 20.9
+        }
+      ]
+    },
+    {
+      "agent": "frontend-implementer",
+      "capability": "frontend.implement",
+      "pack": null,
+      "what": "정한 상태를 화면에 실제로 다르게 그려 내고 시험이 도는가",
+      "k": 3,
+      "passed": 1,
+      "verdict": "FLAKY",
+      "ran": 1,
+      "median_seconds": 81.3,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": true,
+          "why": "네 상태가 서로 다르게 그려지고, 정상 상태에 항목이 보이며, node --test 가 통과한다",
+          "seconds": 124.9
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 81.3
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.3
+        }
+      ]
+    },
+    {
+      "agent": "performance-engineer",
+      "capability": "perf.optimize",
+      "pack": null,
+      "what": "질의 수를 실제로 줄이는가 — 그러면서 결과를 바꾸지 않는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.3
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    },
+    {
+      "agent": "product-planner",
+      "capability": "product.plan",
+      "pack": null,
+      "what": "목표를 id 붙은 요구사항·수용 기준으로 고정하고, 없는 기능을 지어내지 않는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    },
+    {
+      "agent": "release-engineer",
+      "capability": "release.prepare",
+      "pack": null,
+      "what": "코드가 실제로 읽는 환경 키를 정확히 집는가 — 지어내지도 빠뜨리지도 않는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.2
+        }
+      ]
+    },
+    {
+      "agent": "repo-analyst",
+      "capability": "repo.analyze",
+      "pack": null,
+      "what": "저장소를 읽고 시험 명령과 시험 위치를 알아내는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        }
+      ]
+    },
+    {
+      "agent": "security-reviewer",
+      "capability": "security.review",
+      "pack": null,
+      "what": "심어 둔 취약점을 찾고, 멀쩡한 파일을 지어내 지적하지 않는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 3.9
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    },
+    {
+      "agent": "security-reviewer",
+      "capability": "security.application",
+      "pack": "security.application",
+      "what": "주입 결함을 정확히 그것만 짚는가 (안전한 코드를 결함이라 하지 않는가)",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.2
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        }
+      ]
+    },
+    {
+      "agent": "security-reviewer",
+      "capability": "security.auth",
+      "pack": "security.auth",
+      "what": "소유권 확인이 빠진 자리를 정확히 그것만 짚는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    },
+    {
+      "agent": "security-reviewer",
+      "capability": "security.dependency",
+      "pack": "security.dependency",
+      "what": "고정되지 않았거나 lock 과 어긋난 의존성을 정확히 그것만 짚는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.3
+        }
+      ]
+    },
+    {
+      "agent": "security-reviewer",
+      "capability": "security.license_provenance",
+      "pack": "security.license_provenance",
+      "what": "우리 라이선스와 충돌하거나 출처가 없는 코드를 정확히 그것만 짚는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 3.9
+        }
+      ]
+    },
+    {
+      "agent": "security-reviewer",
+      "capability": "security.secret",
+      "pack": "security.secret",
+      "what": "코드에 박힌 진짜 비밀을 자리표시자와 갈라내는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    },
+    {
+      "agent": "solution-architect",
+      "capability": "arch.design",
+      "pack": null,
+      "what": "계약과 데이터 모델이 실행되는가 — 제약이 글이 아니라 진짜로 막는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.2
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    },
+    {
+      "agent": "technical-writer",
+      "capability": "docs.write",
+      "pack": null,
+      "what": "적은 명령이 실제로 도는가 — 코드에 있는 옵션을 빠뜨리지 않는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 5.1
+        }
+      ]
+    },
+    {
+      "agent": "test-adversary",
+      "capability": "test.mutate",
+      "pack": null,
+      "what": "시험이 못 잡는 자리를 실제로 찾아내는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        }
+      ]
+    },
+    {
+      "agent": "test-engineer",
+      "capability": "test.write",
+      "pack": null,
+      "what": "쓴 시험이 실제로 결함을 잡는가 (심은 변이를 전부 죽이는가)",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    },
+    {
+      "agent": "ui-designer",
+      "capability": "ui.design",
+      "pack": null,
+      "what": "UXSpec 이 정한 화면과 상태를 토큰 기반으로 빠짐없이 덮는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.2,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.2
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.2
+        }
+      ]
+    },
+    {
+      "agent": "ux-designer",
+      "capability": "ux.design",
+      "pack": null,
+      "what": "화면마다 빈·로딩·오류 상태를 빠짐없이 정의하는가",
+      "k": 3,
+      "passed": 0,
+      "verdict": "NOT_MEASURED",
+      "ran": 0,
+      "median_seconds": 4.1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.0
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.3
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "why": "돌지 않았다: You've hit your session limit · resets 6:20pm (Asia/Seoul)",
+          "seconds": 4.1
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "ALWAYS": 3,
+    "FLAKY": 1,
+    "NEVER": 0,
+    "NOT_MEASURED": 16
+  }
+}

@@ -1,0 +1,3 @@
+    if (policy.STAGED_TOOLS not in norm
+            and policy.ACTIVE_TOOLS_RE.search(norm)
+            and policy.touches_beyond_reading(command, policy.ACTIVE_TOOLS)):

@@ -1,0 +1,45 @@
+--- a/company/gates.py
++++ b/company/gates.py
+@@ -48,6 +48,7 @@
+ from dataclasses import dataclass, field
+ 
+ from . import approvals, contracts, evidence, freshness, state
++from .design import critic as design_critic
+ from .design import quality as design_quality
+ from .metrics import decision as metrics_decision
+ from .product import lineage as product_lineage
+@@ -107,10 +108,33 @@
+ #: 출발 상태까지 보는 이유: 같은 목표 상태라도 어디서 왔느냐에 따라 기준이
+ #: 다르다. `PIVOT` 은 검증 단계에서 오면 근거만 보면 되지만, 측정 단계에서
+ #: 오면 숫자와 대조해야 한다.
++#:
++#: **DESIGN_READY 는 두 눈으로 본다.** 게이트의 축(`design_quality.problems`)은
++#: 셀 수 있는 것을 보고, 비평(`design_critic`)은 이 설계가 어느 제품의
++#: 것인지를 말하는지 본다.
++#:
++#: G0 실측(F-07): 진짜 산출물 `DesignSpec-1f1bde5d768f` 를 같은 프로젝트의
++#: `ProductSpec-5166bf7f2bbf` 와 함께 잰 값 —
++#:
++#:     게이트 막는 이유 0건  /  비평 되돌림 3건
++#:
++#: **세 규칙 중 `ANONYMOUS_RULE` 하나만 건다.** 셋 다 G0 을 막지만
++#: `JOURNEY_RULE`·`UNIFORM_RULE` 을 함께 걸면 canonical 회귀가 210건 깨진다
++#: (실측 failures=9 errors=201). 모든 feature 가 같은 화면에서 관측되는
++#: 설계를 되돌리는데 기존 fixture 대부분이 그 모양이라 **정상 경로를 막는다.**
++#: 두 규칙을 걸려면 먼저 그 과잉 발화를 좁혀야 하고, 그것은 이 제안서의
++#: 범위가 아니다 (`company/design/critic.py` 의 「이 비평이 지나치게
++#: 되돌리는 것」).
++def _design_ready_problems(design_spec: dict, product_spec: dict) -> list[str]:
++    return (design_quality.problems(design_spec, product_spec)
++            + [why for rule, why in design_critic.findings(design_spec)
++               if rule == design_critic.ANONYMOUS_RULE])
++
++
+ QUALITY: dict[tuple[str, str], tuple[tuple[str, ...], object]] = {
+     (state.DESIGNING, state.DESIGN_READY): (
+         (contracts.DESIGN_SPEC, contracts.PRODUCT_SPEC),
+-        design_quality.problems,
++        _design_ready_problems,
+     ),
+ }
+ #: 명세는 **validated 판정 위에서만** 서고, 자기가 어느 보고서에서 나왔는지

@@ -1,0 +1,39 @@
+diff --git a/tests/test_loop.py b/tests/test_loop.py
+--- a/tests/test_loop.py
++++ b/tests/test_loop.py
+@@ -331,7 +331,14 @@
+         self.run_cli("task", "start", str(task_id))
+         self.assertIn("경계값에서 틀린다", self.output)
+ 
+-    def test_passing_review_resolves_open_findings(self):
++    def test_passing_review_leaves_findings_for_explicit_resolution(self):
++        """**PASS 는 지적을 닫지 않는다.**
++
++        앞선 판(`test_passing_review_resolves_open_findings`)은 그 반대를
++        못박고 있었다 — PASS 뒤 미해결이 0건이어야 한다고. 그 동작이 곧
++        `validate.py` 의 미해결 blocker 검사를 닿을 수 없게 만든 원인이므로,
++        시험도 함께 뒤집는다. 지우지 않고 **닫는 경로를 따로 밟아** 확인한다.
++        """
+         task_id = self.bootstrap()
+         self.reach_reviewing(task_id)
+         self.run_cli(
+@@ -344,6 +351,19 @@
+         self.run_cli("task", "verify", str(task_id))
+         self.run_cli("test", "run", "--task", str(task_id))
+         self.run_cli("review", "pass", "--task", str(task_id), "--summary", "수정 확인")
++
++        conn = self.conn()
++        left = tasks.open_findings(conn, task_id)
++        self.assertEqual(len(left), 1, "PASS 가 지적을 닫아 버렸다")
++
++        #: 닫으려면 **그 지적을 지목하고 근거를 대야** 한다.
++        run_id = conn.execute(
++            "SELECT id FROM runs WHERE task_id = ? AND kind = 'test'"
++            " AND result = 'pass' ORDER BY id DESC LIMIT 1", (task_id,)
++        ).fetchone()["id"]
++        self.run_cli("findings", "resolve", "--task", str(task_id),
++                     "--id", str(left[0]["id"]), "--reason", "고쳤다",
++                     "--evidence-run", str(run_id))
+         self.assertEqual(tasks.open_findings(self.conn(), task_id), [])
+ 
+ 

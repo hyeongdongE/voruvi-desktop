@@ -1,0 +1,16 @@
+(function(root,factory){"use strict";const req=typeof module!=="undefined"&&module.exports;const api=factory(req?require("./office-2d/localization.js"):root.AIOffice2DLocalization,req?require("./office-2d/asset_registry.js"):root.AIOffice2DAssets,req?require("./office-2d/flat_layout_config.js"):root.AIOfficeFlatLayout,req?require("./office-2d/scene_model.js"):root.AIOffice2DSceneModel,req?require("./office-2d/animation_planner.js"):root.AIOffice2DAnimation,req?require("./office-2d/flat_renderer.js"):root.AIOfficeFlatRenderer);if(req)module.exports=api;root.AIOffice2DRenderer=api})(typeof globalThis!=="undefined"?globalThis:this,function(Localization,Assets,FlatLayout,SceneModel,Animation,FlatRenderer){"use strict";
+const RENDERER_VERSION=FlatRenderer.RENDERER_VERSION,ASSETS=Assets.ASSETS,TASK_DESTINATIONS=FlatLayout.OFFICE_LAYOUT_FLAT_V1.zones,OCCLUSION_REGIONS=Object.freeze(["flat-room-walls","desk-fronts"]);
+function selectLayout(options={}){if(options.layout)return options.layout;const container=options.container||{},width=container.clientWidth||960,height=container.clientHeight||620;return FlatLayout.layoutForViewport(width,height)}
+function createSceneModel(office,organization,options={}){const layout=selectLayout(options);return SceneModel.mapOfficeProjection(office,organization,{...options,layout})}
+function createVisualPlan(office,organization,options={}){const layout=selectLayout(options),scene=SceneModel.mapOfficeProjection(office,organization,{...options,layout});return Animation.resolveVisualPlan(scene,layout)}
+const createScenePlan=createVisualPlan;
+class Office2DRenderer{
+ constructor(options){this.layout=selectLayout(options);this.options={...options,layout:this.layout};this.adapter=new FlatRenderer.FlatOffice2DRenderer(this.options);this.scene=null}
+ async activate(office,organization){this.scene=createSceneModel(office,organization,this.options);return this.adapter.renderScene(this.scene)}
+ update(office,organization){const next=createSceneModel(office,organization,this.options),result=this.adapter.applyTransition(this.scene,next);this.scene=next;return result}
+ setVisible(value){return this.adapter.setVisible(value)}resetView(){return this.adapter.resetView()}metrics(){return this.adapter.metrics()}measureBaseline(options){return this.adapter.measureBaseline(options)}destroy(){return this.adapter.destroy()}
+ get canvas(){return this.adapter.canvas}get plan(){return this.adapter.plan}get actors(){return this.adapter.actors}get taskVisuals(){return this.adapter.tasks}
+}
+const DEFAULT_LAYOUT=FlatLayout.OFFICE_LAYOUT_FLAT_V1,SCENE=DEFAULT_LAYOUT.scene,ACTOR_IDS=Object.freeze(Object.keys(DEFAULT_LAYOUT.employee_layout)),PATHS=Object.freeze({...DEFAULT_LAYOUT.paths,rowan_to_work:Object.freeze(FlatLayout.actorPath(DEFAULT_LAYOUT,DEFAULT_LAYOUT.employee_layout.emp_backend_implementer))});
+return{RENDERER_VERSION,SCENE,ASSETS,ACTOR_IDS,PATHS,TASK_DESTINATIONS,OCCLUSION_REGIONS,selectLayout,validateInputs:SceneModel.validateCanonicalInputs,taskDestination:task=>SceneModel.zoneForTask(task,DEFAULT_LAYOUT),createSceneModel,createVisualPlan,createScenePlan,interpolatePath:Animation.interpolatePath,depthSort:Animation.depthSort,ActorRuntime:Animation.ActorRuntime,TaskRuntime:Animation.TaskRuntime,Office2DRenderer};
+});

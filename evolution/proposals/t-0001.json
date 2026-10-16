@@ -1,0 +1,20 @@
+{
+  "ref": "t-0001",
+  "category": "TOOL",
+  "target": "tools/tracestat",
+  "hypothesis": "trace JSONL 이 쌓이는데 agent 별 실패율을 볼 방법이 없다",
+  "kind": "tool",
+  "candidate": "evolution\\tools\\t-0001",
+  "capability": {
+    "network": [],
+    "fs_read": [
+      "_workspace"
+    ],
+    "fs_write": [
+      "_workspace/tmp"
+    ],
+    "secrets": [],
+    "risk": "low"
+  },
+  "created_at": "2026-08-18T13:32:02+00:00"
+}

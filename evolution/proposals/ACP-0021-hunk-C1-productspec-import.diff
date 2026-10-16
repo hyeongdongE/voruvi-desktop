@@ -1,0 +1,17 @@
+diff --git a/company/contracts/product.py b/company/contracts/product.py
+--- a/company/contracts/product.py
++++ b/company/contracts/product.py
+@@ -27,12 +27,13 @@
+ 부를지는 제품이 스스로 정하고, 그 선언은 **측정하기 전에** 여기 적힌다.
+ """
+ 
+ from __future__ import annotations
+ 
+ from .base import Field, Spec, register
++from .constraint import CONSTRAINT
+ from .criterion import CRITERION
+ from .feature import FEATURE
+ from .insight import INSIGHT
+ 
+ ARTIFACT_TYPE = "ProductSpec"
+ 

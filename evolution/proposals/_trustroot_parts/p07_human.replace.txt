@@ -1,0 +1,54 @@
+#: 인터프리터 표기. **한 곳에서만** 적는다 - 두 규칙이 각자 목록을 들면
+#: 언젠가 갈라진다. 이 축이 열린 목록(프로그램 이름)이라는 한계는 그대로다.
+INTERPRETER = r"(?:python[0-9.]*(?:\.exe)?|pypy[0-9.]*|py)"
+
+#: **사람만 할 수 있는 일.** (모듈, 동작, 이유) - 정의는 여기 한 곳이다.
+#:
+#: 여기 적히는 것은 도구 이름이 아니라 **authority** 다. 목록이 열려 있는
+#: 것이 아니라 우리가 정하는 것이므로 닫혀 있다.
+#:
+#:   approve  되돌릴 수 없는 전이의 유일한 근거 (`company/approvals.py`)
+#:   unblock  시도를 소진한 task 를 다시 여는 일. `harness/cli.py` 의 도움말이
+#:            이미 "사람만 실행한다" 라고 적고 있고 CLAUDE.md 도 같다.
+#:            선언만 있고 집행이 없었다 (실측: 그냥 통과했다).
+HUMAN_ONLY = (
+    ("company", "approve", "사람 승인 생성"),
+    ("harness", "unblock", "BLOCKED 해제는 사람만 한다"),
+)
+
+#: 표준 표기: `-m <모듈> ... <동작>`.
+HUMAN_AUTHORITY = tuple(
+    (r"\b" + INTERPRETER + r"\b[^|;&]*?-m\s*" + module + r"(?:\.\w+)*\b"
+     r"[^|;&]*?\b" + verb + r"\b", why)
+    for module, verb, why in HUMAN_ONLY
+)
+
+#: 구간 하나를 통째로 보는 판. `shell_segments()` 가 따옴표를 존중해 나눈
+#: 구간에만 쓴다 - 그래서 경계를 `[^|;&]` 로 흉내 낼 필요가 없다.
+#:
+#: **구간이 인터프리터로 시작할 때만** 본다. 그래서 `grep approve company/...`
+#: 같은 조회는 걸리지 않는다(실측). 낱말 순서에는 기대지 않는다.
+HUMAN_AUTHORITY_SEGMENT = tuple(
+    (r"(?s)^\s*" + INTERPRETER + r"\b(?=.*\b" + module + r"\b)(?=.*\b" + verb + r"\b)",
+     why + " (인터프리터 직접 호출)")
+    for module, verb, why in HUMAN_ONLY
+)
+
+#: 이력으로 보호 파일을 되돌리는 형태.
+#:
+#: `writes_to()` 로는 잡히지 않는다 - 커밋 해시만 있는 명령에는 경로가 없기
+#: 때문이다. 실측으로 `git revert <hardening commit>` 과 `git reset --hard`
+#: 가 헌법 파일을 실제로 원복했다. 명령만 보고 무엇이 바뀔지 알 수 없으므로
+#: **되감는 행위 자체**를 사람 몫으로 둔다.
+#:
+#: 정상 git 은 그대로다 - `status` `diff` `log` `add` `commit` `push`
+#: `checkout -b` `stash list` 는 여기 없다(실측으로 확인).
+VCS_ROLLBACK = (
+    (r"\bgit\s+revert\b", "git revert — 이력으로 보호 파일을 되돌린다"),
+    (r"\bgit\s+reset\s+(--hard|--merge|--keep)\b",
+     "git reset --hard — 작업 트리를 이력으로 되돌린다"),
+    (r"\bgit\s+cherry-pick\b", "git cherry-pick — 임의 커밋을 적용한다"),
+    (r"\bgit\s+stash\s+(pop|apply|drop|clear)\b", "git stash 적용/폐기"),
+    (r"\bgit\s+checkout\s+[0-9a-f]{7,40}\b", "커밋 해시 체크아웃"),
+    (r"\bgit\s+restore\s+(-s\b|--source)", "다른 커밋에서 복원"),
+)

@@ -1,0 +1,68 @@
+--- a/company/graph/definition.py
++++ b/company/graph/definition.py
+@@ -233,7 +233,8 @@
+         requires=("OpportunityBrief",),
+         # ProductSpec 도 여기서 만들어진다 (product/lead.py `specify()`).
+         # 상태 제약은 없지만 PRODUCT_READY 가 요구하므로 넘어가기 전에 있어야 한다.
+-        produces=("ValidationReport", "ProductSpec", "DecisionRecord"),
++        produces=("ValidationReport", "ProductSpec", "DecisionRecord",
++                  "ExperimentCharter"),
+     ),
+     Node(
+         name="PRODUCT_READY",
+@@ -245,6 +246,17 @@
+         non_empty=(("ProductSpec", "acceptance_criteria"),),
+     ),
+     Node(
++        name="EXPERIMENT",
++        kind=NodeKind.CHECKPOINT,
++        owner=NOBODY,
++        next_action="실험 제품 설계 착수 — 검증되지 않았음을 알고 만든다",
++        #: **PRODUCT_READY 와 다른 자리다.** 검증되었다는 뜻이 아니라
++        #: 검증되지 않았음을 알고 Founder 가 승인했다는 뜻이다.
++        requires=("ValidationReport", "DecisionRecord", "ExperimentCharter"),
++        non_empty=(("ExperimentCharter", "known_refutations"),
++                   ("ExperimentCharter", "behavioural_metrics")),
++    ),
++    Node(
+         name="DESIGNING",
+         kind=NodeKind.WORK,
+         owner=DESIGN,
+@@ -333,6 +345,7 @@
+ #: 품질 판정 함수 이름. 게이트가 실제로 부르는 것과 같아야 한다.
+ DESIGN_QUALITY = "company.gates._design_ready_problems"
+ REENTRY_QUALITY = "company.gates._more_research_reentry_problems"
++EXPERIMENT_QUALITY = "company.gates._experiment_authority_problems"
+ LINEAGE_QUALITY = "company.product.lineage.gate_problems"
+ LAUNCH_QUALITY = "company.metrics.decision.launch_problems"
+ METRICS_QUALITY = "company.metrics.decision.problems"
+@@ -367,6 +380,17 @@
+          note="더 알아본다는 판정 위에서만 돌아간다. 그 판정은 지금 보고서의 "
+               "것이어야 하고, 그 보고서는 지금 조사 위에 서 있어야 한다"),
+ 
++    Edge("VALIDATION", "EXPERIMENT", EdgeKind.ADVANCE,
++         gate=EXPERIMENT_QUALITY,
++         gate_inputs=("ExperimentCharter", "ValidationReport", "DecisionRecord"),
++         approval="product experiment",
++         note="검증되지 않았음을 알고 만든다. Founder 승인이 있어야 하고, "
++              "그 권한은 지금 보고서·판정에 묶이며 한 번만 쓰인다"),
++    Edge("EXPERIMENT", "DESIGNING", EdgeKind.ADVANCE,
++         note="실험 제품도 같은 제작 파이프라인을 탄다"),
++    Edge("EXPERIMENT", "DISCOVERY", EdgeKind.ITERATE,
++         note="실험이 끝나면 얻은 행동 근거를 들고 다시 조사한다"),
++
+     Edge("PRODUCT_READY", "DESIGNING", EdgeKind.ADVANCE),
+     Edge("DESIGNING", "DESIGN_READY", EdgeKind.ADVANCE,
+          gate=DESIGN_QUALITY,
+@@ -399,7 +423,10 @@
+          approval=SHUT_DOWN),
+ 
+     Edge("ITERATING", "PRODUCT_READY", EdgeKind.ITERATE,
+-         note="다음 제품 사이클로 되돌아간다"),
++         gate=LINEAGE_QUALITY,
++         gate_inputs=("ProductSpec", "ValidationReport"),
++         note="다음 제품 사이클로 되돌아간다. 되돌아올 때도 판정은 같다 — "
++              "여기에 판정이 없으면 검증 없이 제품 상태로 들어오는 문이 된다"),
+     Edge("PIVOT", "DISCOVERY", EdgeKind.PIVOT,
+          note="피벗은 다시 알아보는 것이다. 검증을 건너뛰지 않는다"),
+     Edge("SCALE", "MEASURING", EdgeKind.SCALE,

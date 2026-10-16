@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-company.local/schemas/office-asset-manifest-v1.json",
+  "title": "AI Office licensed asset manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "assets"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "assets": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/asset"}
+    }
+  },
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id", "type", "source_url", "author", "license_id", "license_url",
+        "license_version_or_date", "commercial_use_allowed", "modification_allowed",
+        "redistribution_allowed", "bundled_web_delivery_allowed", "derivatives_allowed",
+        "attribution_required", "account_dependency", "runtime_dependency", "modified",
+        "source_version", "file", "sha256", "bytes"
+      ],
+      "properties": {
+        "asset_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+        "type": {"enum": ["human", "animation", "furniture", "material", "illustration"]},
+        "source_url": {"type": "string", "pattern": "^https://"},
+        "author": {"type": "string", "minLength": 1},
+        "license_id": {"type": "string", "minLength": 1},
+        "license_url": {"type": "string", "pattern": "^https://"},
+        "license_version_or_date": {"type": "string", "minLength": 1},
+        "commercial_use_allowed": {"type": "boolean"},
+        "modification_allowed": {"type": "boolean"},
+        "redistribution_allowed": {"type": "boolean"},
+        "bundled_web_delivery_allowed": {"type": "boolean"},
+        "derivatives_allowed": {"type": "boolean"},
+        "attribution_required": {"type": "boolean"},
+        "attribution_text": {"type": ["string", "null"]},
+        "account_dependency": {"type": "boolean"},
+        "runtime_dependency": {"type": "boolean"},
+        "modified": {"type": "boolean"},
+        "source_version": {"type": "string", "minLength": 1},
+        "rig_id": {"type": ["string", "null"]},
+        "file": {"type": "string", "pattern": "^(humans|animations|furniture|materials|office-2d|licenses)/[A-Za-z0-9._/-]+$"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "bytes": {"type": "integer", "minimum": 1},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+--- a/company/orchestrator.py
++++ b/company/orchestrator.py
+@@ -165,7 +165,8 @@
+         #: 사용을 막는다. 통과한 전이에만 남긴다 — 막힌 시도는 쓴 것이 아니다.
+         used_for = gates.CONSUMES.get((result.from_state, to_state))
+         if used_for is not None:
+-            pair = db.authority_pair(self.conn, project_id, used_for)
++            pair = gates.authority_of(
++                self.conn, project_id, result.from_state, to_state)
+             if pair is not None:
+                 db.record_authority(
+                     self.conn, project_id, result.from_state, to_state, pair)

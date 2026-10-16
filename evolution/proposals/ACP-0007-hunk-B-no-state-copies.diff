@@ -1,0 +1,41 @@
+--- a/harness/promotion.py
++++ b/harness/promotion.py
+@@ -1456,7 +1456,7 @@
+ 
+     targets = [_capture(root, home, rel) for rel in sorted(items)]
+     trust = [_capture(root, home, rel) for rel in trust_root_files(root)]
+-    stores = [_capture(root, home, rel)
++    stores = [_capture_digest(root, rel)
+               for rel, _tables in state_digest.STATE_STORES]
+ 
+     body = _json({
+@@ -1693,6 +1693,29 @@
+     _write_bytes(home / FILES_NAME / rel, body)
+     return {"path": rel, "existed": True,
+             "sha256": hashlib.sha256(body).hexdigest()}
++
++
++def _capture_digest(root: Path, rel: str) -> dict:
++    """`_capture` 와 같은 항목을 남기되 **사본은 뜨지 않는다.**
++
++    상태 저장소에 쓴다. `rollback()` 은 상태 저장소를 되돌리지 않고(그
++    docstring 이 이유를 적는다) `recovery._restore_trust_root()` 도
++    `trust_root` 만 되쓴다 — 실측: `files/_workspace/*.db` 를 지우고 복원해도
++    결과가 같다(`SnapshotScopeTest`). 즉 이 사본을 읽는 복원 경로는 **없다.**
++
++    그런데 canonical 의 유일한 LKG 에서 이 사본이 저장된 8,927,576 바이트 중
++    8,122,368 바이트(91.0%)다. 되돌릴 근거가 아닌 것이 스냅샷의 91% 를 차지
++    하고, 그것도 상태 저장소 통째의 사본이 에이전트가 쓸 수 있는 자리에 놓인다.
++
++    판정은 그대로다 — manifest 항목(`path` `existed` `sha256`)도
++    `state_digest` 도 바뀌지 않고, `check_identity()` 는 지금도 사본이 아니라
++    이 값들로 판정한다. 잃는 것은 **사람이 볼 사후 자료** 하나다.
++    """
++    source = root / rel
++    if not source.is_file():
++        return {"path": rel, "existed": False, "sha256": None}
++    return {"path": rel, "existed": True,
++            "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+ 
+ 
+ # -------------------------------------------------------- 원자적 반영 (AC5)

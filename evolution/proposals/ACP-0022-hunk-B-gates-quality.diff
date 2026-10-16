@@ -1,0 +1,43 @@
+diff --git a/company/gates.py b/company/gates.py
+--- a/company/gates.py
++++ b/company/gates.py
+@@ -109,12 +109,39 @@
+ QUALITY: dict[tuple[str, str], tuple[tuple[str, ...], object]] = {
+     (state.DESIGNING, state.DESIGN_READY): (
+         (contracts.DESIGN_SPEC, contracts.PRODUCT_SPEC),
+         design_quality.problems,
+     ),
+ }
++#: 명세는 **validated 판정 위에서만** 서고, 자기가 어느 보고서에서 나왔는지
++#: 말해야 한다.
++#:
++#: G0 실측 F-03: `verdict=invalidated` 이고 `decision=pivot` 인 프로젝트가
++#: PRODUCT_READY 를 통과했다. 부서(`specify()`)는 올바르게 거부했는데 게이트는
++#: 통과시켰다 — `REQUIRED` 는 Artifact 가 있는지만 보고 `SUFFICIENCY` 는 근거가
++#: 하나 이상인지만 보기 때문이다. 통과한 명세는 개정 **전**(validated) 보고서로
++#: 쓴 것이었고, 어느 보고서에서 나왔는지 적을 칸조차 없었다.
++#:
++#: `company/freshness.py` 가 적어 둔 문장이 여기에도 그대로 해당한다 —
++#: **"낡음이 태어나는 자리에 규칙이 없으면 그 자리가 스스로를 건강하다고
++#: 보고한다."** 그 문장은 BUILD_READY 에 대해 쓰였는데, 명세가 태어나는 자리는
++#: PRODUCT_READY 다.
++#:
++#: 규칙 종류는 **정합성**(같은 명세 안의 두 칸이 서로를 반박하지 않는가)과
++#: **소산**(이 결과가 어느 입력에서 나왔는가)이다. 새 count/coverage 임계값은
++#: 하나도 없다.
++#:
++#: `gate_problems` 는 `problems` 와 **다르다** — 소산을 밝히지 않은 명세를 막지
++#: 않는다. `source_artifacts` 는 G1 에서 생긴 칸이고 그 전 기록에는 없다.
++#: 없다는 이유로 막으면 예전 기록 전부를 소급해 무효로 만든다 — 실측치는 제안서
++#: ACP-0022 의 영향 범위에 있다. "밝히지 않았다" 는 G0 이 증명한 것이 아니다.
++QUALITY[(state.VALIDATION, state.PRODUCT_READY)] = (
++    (contracts.PRODUCT_SPEC, contracts.VALIDATION_REPORT),
++    product_lineage.gate_problems,
++)
++
+ #: 출시는 성공 기준 위에서만 이뤄진다. 만드는 것까지는 기준 없이도 된다.
+ QUALITY[(state.RELEASE_READY, state.LAUNCHED)] = (
+     (contracts.PRODUCT_SPEC,),
+     metrics_decision.launch_problems,
+ )
+ 

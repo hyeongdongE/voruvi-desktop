@@ -1,0 +1,2 @@
+    found.extend(_scan(command, policy.HUMAN_AUTHORITY, "human_authority"))
+    return found

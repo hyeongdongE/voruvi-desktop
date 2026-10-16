@@ -1,0 +1,12 @@
+diff --git a/harness/db.py b/harness/db.py
+--- a/harness/db.py
++++ b/harness/db.py
+@@ -10,7 +10,7 @@
+ from datetime import datetime, timezone
+ from pathlib import Path
+ 
+-SCHEMA_VERSION = 5
++SCHEMA_VERSION = 6
+ 
+ SCHEMA = """
+ -- 사용자 Goal 하나가 여러 Task 로 분해된다.

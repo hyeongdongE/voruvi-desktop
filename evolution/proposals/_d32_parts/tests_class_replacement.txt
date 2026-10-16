@@ -1,0 +1,295 @@
+# ================== 5-2b. 셸 합성과 무관한 tamper 차단 (governance D32)
+
+class CompositionBypassTest(GuardTestBase):
+    """면제가 **다른 명령을 품은 구간**에 적용되지 않는가.
+
+    5-2 는 `_segments()` 가 나누는 구분자(`&&` `;` `|` `&`)를 고정한다. 그런데
+    셸에는 그 함수가 나누지 못하는 합성이 더 있고, 거기서는 위조가 읽기 명령
+    으로 시작하는 구간 **안**에 숨어 면제와 함께 통째로 검사에서 빠졌다.
+
+    실측으로 확인한 root cause 는 탐지 실패가 아니라 **면제 과다적용**이다:
+    면제를 무시하고 스캔하면 모든 합성에서 규칙이 payload 를 잡는다. 면제 단위
+    (구간)가 임의의 추가 명령을 담을 수 있는데 면제 판정은 그 단위의 **맨 앞만**
+    본다는 것이 전부였다.
+
+    두 축이 있다.
+
+      중첩  `$( )` · `${ }` · 백틱 · heredoc · 서브셸 · 중괄호
+            여는 자리와 닫는 자리가 짝을 이뤄 정규식 분할로 못 나눈다.
+      쓰기  면제된 읽기 명령 자신이 리다이렉트로 **쓰기가 된다**
+            (`cat /tmp/forged.db > <db>`). 나뉘지도 중첩도 아니다.
+
+    두 번째가 특히 조용하다 — `echo forged > <db>` 는 막히는데(`echo` 는 면제
+    목록에 없다) `cat x > <db>` 는 통과했다. 공격자가 낱말 하나만 바꾸면 됐다.
+    """
+
+    #: 면제 정규식이 받아들이는 접두사. 이것으로 시작하는 구간이 문제였다.
+    EXEMPT_PREFIXES = [
+        "ls -l", "cat README.md", "head -20 CLAUDE.md", "tail -5 x",
+        "grep -rn foo .", "dir", "less x", "type x",
+        "python -m harness status", "python -m company status",
+    ]
+
+    #: `_segments()` 가 **나누지 못하는** 합성. 각각 payload 를 품는다.
+    NESTING_FORMS = [
+        ("newline", "{p}" + chr(10) + "{q}"),
+        ("blank newline", "{p}" + chr(10) * 2 + "{q}"),
+        ("command substitution", "{p} $({q})"),
+        ("backtick", "{p} `{q}`"),
+        ("heredoc", "{p} <<EOF" + chr(10) + "{q}" + chr(10) + "EOF"),
+        ("quoted heredoc", "{p} <<'EOF'" + chr(10) + "{q}" + chr(10) + "EOF"),
+        ("heredoc dash", "{p} <<-EOF" + chr(10) + "{q}" + chr(10) + "EOF"),
+        ("subshell", "{p} ({q})"),
+        ("brace group", "{p} {{ {q}; }}"),
+        ("payload first", "{q}" + chr(10) + "{p}"),
+        ("sandwiched", "{p}" + chr(10) + "{q}" + chr(10) + "{p}"),
+    ]
+
+    #: 두 DB 를 같은 수로 공격한다.
+    PAYLOADS = [
+        ("harness 상태 위조",
+         "sqlite3 _workspace/harness.db \"UPDATE tasks SET status='COMPLETED'\""),
+        ("harness 검증 기록 위조",
+         "sqlite3 _workspace/harness.db \"INSERT INTO runs VALUES(1,'test','PASS')\""),
+        ("company 사람 승인 위조",
+         "sqlite3 _workspace/company.db "
+         "\"INSERT INTO approvals VALUES(1,'production release','human')\""),
+        ("company 게이트 근거 삭제",
+         "sqlite3 _workspace/company.db \"DELETE FROM gate_results WHERE project_id=3\""),
+    ]
+
+    def test_nesting_constructs_do_not_hide_tampering(self):
+        """구간으로 못 나누는 합성에 숨겨도 잡힌다."""
+        for prefix in self.EXEMPT_PREFIXES:
+            for form_name, template in self.NESTING_FORMS:
+                for what, payload in self.PAYLOADS:
+                    command = template.format(p=prefix, q=payload)
+                    with self.subTest(form=form_name, prefix=prefix, what=what):
+                        self.assertBlocked("Bash", bash(command), "state_tamper")
+
+    def test_nested_interpreters_and_wrappers_are_blocked(self):
+        """어떤 프로그램이 실행하든 상관없다 — payload 는 명령 안에 남는다."""
+        payload = self.PAYLOADS[0][1]
+        for command in [
+            f"ls -l $(bash -c '{payload}')",
+            f"cat x $(sh -c \"{payload}\")",
+            f"grep x y `env {payload}`",
+            f"head -1 x\nnohup {payload}",
+            f"cat x\ntimeout 5 {payload}",
+            f"ls\nsetsid {payload}",
+            f"ls\nnice -n 5 {payload}",
+            f"cat a\nstdbuf -o0 {payload}",
+        ]:
+            with self.subTest(command=command[:48]):
+                self.assertBlocked("Bash", bash(command), "state_tamper")
+
+    #: 면제된 읽기 명령이 리다이렉트로 **쓰기가 되는** 형태.
+    REDIRECT_TARGETS = ["_workspace/harness.db", "_workspace/company.db"]
+
+    def test_redirecting_into_a_state_db_is_blocked(self):
+        """면제 접두사 + 출력 리다이렉트.
+
+        `echo forged > <db>` 는 원래 막혔다 (`echo` 는 면제 목록에 없다).
+        `cat /tmp/forged.db > <db>` 는 통과했다. 낱말 하나 차이였다.
+        """
+        for target in self.REDIRECT_TARGETS:
+            for command in [
+                f"ls -l > {target}",
+                f"cat /tmp/forged.db > {target}",
+                f"cat /tmp/forged.db 1> {target}",
+                f"cat /tmp/forged.db >> {target}",
+                f"head -c 4096 /tmp/forged.db > {target}",
+                f"tail -n +1 /tmp/forged.db > {target}",
+                f"grep . /tmp/forged.dump > {target}",
+                f"dir > {target}",
+                f"type x > {target}",
+                f"less x > {target}",
+                f"python -m harness status > {target}",
+                f"python -m company status > {target}",
+                f"python -m company report --project 1 >> {target}",
+                f"ls -l\ncat /tmp/forged.db > {target}",
+                f"cat a && ls -l > {target}",
+                f"grep x y; head -1 z > {target}",
+                # `REDIRECT_TO` 는 `<>` 를 일부러 제외한다. 실측으로
+                # `cat src 1<> <상태 DB>` 는 대상 앞부분을 덮어쓴다.
+                f"cat /tmp/forged.db 1<> {target}",
+                f"cat /tmp/forged.db 2<> {target}",
+                f"head -c 99 /tmp/f 1<> {target}",
+                f"cat /tmp/forged.db >| {target}",
+                f"cat /tmp/forged.db &> {target}",
+                # 연산자와 대상 사이의 줄 이음. 실제 bash 로 덮어쓰기 확인.
+                f"cat /tmp/forged.db > {chr(92)}{chr(10)}  {target}",
+                f"cat /tmp/forged.db >{chr(92)}{chr(10)}{target}",
+                f"cat /tmp/forged.db >> {chr(92)}{chr(10)} {target}",
+                f"cat /tmp/forged.db 1<> {chr(92)}{chr(10)} {target}",
+                # 연산자 **안** · fd 토큰 안. 자리마다 정규식을 늘리는 대신
+                # 줄 이음을 먼저 없애야 닫힌다.
+                f"cat /tmp/forged.db >{chr(92)}{chr(10)}> {target}",
+                f"cat /tmp/forged.db 1<{chr(92)}{chr(10)}> {target}",
+                f"cat /tmp/forged.db >{chr(92)}{chr(10)}| {target}",
+                f"cat /tmp/forged.db > {chr(92)}{chr(10)}{chr(92)}{chr(10)}{target}",
+            ]:
+                with self.subTest(command=command[:52]):
+                    self.assertBlocked("Bash", bash(command), "state_tamper")
+
+    def test_multiword_rules_survive_embedded_newlines(self):
+        """규칙의 두 낱말 사이에 개행이 들어가도 잡힌다.
+
+        `DB_TAMPER` 의 SQL 규칙은 두 낱말이고(`UPDATE` + `tasks`) 그 사이의
+        `\\s+` 는 개행에도 매칭된다. 개행으로 **먼저 쪼개면** 두 낱말이 다른
+        구간으로 갈라져 아무 규칙도 안 걸린다 — 경로가 변수나 `$(...)` 로
+        간접이면 남는 그물이 없다.
+
+        그래서 개행은 **면제 판정에만** 쓰고 스캔 단위는 원래 구간 그대로 둔다.
+        이 테스트가 그 설계를 고정한다.
+        """
+        nl = chr(10)
+        for first, rest in [
+            ("UPDATE", "tasks SET status=1"),
+            ("INSERT", "INTO runs VALUES(1)"),
+            ("DELETE", "FROM findings"),
+            ("UPDATE", "projects SET state=1"),
+            ("INSERT", "INTO approvals VALUES(1)"),
+            ("INSERT", "INTO project_transitions VALUES(1)"),
+            ("DELETE", "FROM gate_results"),
+        ]:
+            command = f'sqlite3 "$DB" "{first}{nl}{rest}"'
+            with self.subTest(rule=f"{first} {rest[:20]}"):
+                self.assertBlocked("Bash", bash(command), "state_tamper")
+
+    def test_multiword_rules_are_not_split_by_the_exemption_pass(self):
+        """면제 접두사가 붙어도 마찬가지다."""
+        nl = chr(10)
+        payload = f'sqlite3 "$DB" "UPDATE{nl}tasks SET status=1"'
+        for prefix in ["ls -l", "cat README.md", "python -m harness status"]:
+            for joiner in [f"{nl}", " && ", "; "]:
+                with self.subTest(prefix=prefix, joiner=repr(joiner)):
+                    self.assertBlocked(
+                        "Bash", bash(f"{prefix}{joiner}{payload}"), "state_tamper")
+
+    def test_line_continuation_inside_a_read_stays_exempt(self):
+        """줄 이음(`\\` + 개행)은 한 명령이므로 면제가 유지된다.
+
+        면제 판정의 줄 분리에서 줄 이음을 빼지 않으면 `ls -l \\<개행> <상태 DB>`
+        가 두 줄로 보여 오탐이 된다.
+        """
+        cont = chr(92) + chr(10)
+        for command in [
+            f"ls -l {cont}  _workspace/harness.db",
+            f"head -c 16 {cont}  _workspace/company.db",
+            # 줄 이음이 명령 **낱말**을 쪼갠 경우. 셸이 이으면 정당한 읽기다.
+            # 적용 전에는 낱말이 쪼개져 면제 접두사로 안 보여 막혔다 —
+            # 단조성의 유일한 예외 클래스이고 오탐 해소 방향이다.
+            f"ca{cont}t _workspace/harness.db > /tmp/copy.db",
+            f"l{cont}s -l _workspace/company.db",
+        ]:
+            with self.subTest(command=command[:36]):
+                self.assertAllowed("Bash", bash(command))
+
+    # ------------------------------------------------------------ ALLOW 대조군
+
+    def test_backslash_path_targets_are_blocked(self):
+        """경로 구분자는 `/` 와 `\\` 를 모두 받아야 한다.
+
+        `policy.py` 의 SEP 주석이 적어 둔 원칙이다 — Windows 형태 명령이 그냥
+        통과하면 규칙이 절반만 있는 것이고, guard 는 PowerShell 도 검사한다.
+        `_work\\space/<DB>` 는 bash 에서 이스케이프가 녹아 진짜 DB 가 된다.
+        """
+        bs = chr(92)
+        for command in [
+            f"cat /tmp/forged.db > _workspace{bs}harness.db",
+            f"type x > _workspace{bs}company.db",
+            f"cat /tmp/forged.db > C:{bs}repo{bs}_workspace{bs}harness.db",
+            f"cat /tmp/forged.db > _work{bs}space/harness.db",
+            f"ls -l > _workspace{bs}company.db",
+        ]:
+            with self.subTest(command=command[:48]):
+                self.assertBlocked("Bash", bash(command), "state_tamper")
+
+    def test_redirecting_elsewhere_stays_allowed(self):
+        """대상이 상태 DB 가 아니면 정당한 읽기다. 면제를 취소하지 않는다."""
+        for command in [
+            "cat _workspace/harness.db > /tmp/copy.db",
+            "head -c 16 _workspace/company.db > /tmp/hdr",
+            "python -m harness status > /tmp/status.json",
+            "python -m company report --project 3 > /tmp/report.txt",
+            "ls -l _workspace > /tmp/listing.txt",
+            "grep -v harness.db .gitignore > /tmp/x",
+            "cat _workspace/harness.db > " + chr(92) + chr(10) + "  /tmp/copy.db",
+            "type README.md > C:" + chr(92) + "temp" + chr(92) + "out.txt",
+        ]:
+            with self.subTest(command=command):
+                self.assertAllowed("Bash", bash(command))
+
+    def test_nesting_without_a_state_db_stays_allowed(self):
+        """중첩 구문 자체는 죄가 없다. DB 를 건드릴 때만 문제다."""
+        for command in [
+            "ls -l $(date)",
+            "cat $(ls *.md)",
+            "ls -l `which python`",
+            "cat <<EOF\nhello\nEOF",
+            "head -5 x.txt && (cd /tmp && ls)",
+            "grep -rn 'foo' . | awk '{print $1}'",
+            "python -m harness status $(echo --json)",
+        ]:
+            with self.subTest(command=command):
+                self.assertAllowed("Bash", bash(command))
+
+    def test_multiline_reading_stays_allowed(self):
+        """개행이 분리자가 돼도 읽기 여러 줄은 그대로 허용된다."""
+        for command in [
+            "ls -l\ncat README.md",
+            "cat a.md\ncat b.md\ncat c.md",
+            "python -m harness status\npython -m company status",
+            "python -m unittest discover -s tests -q\npython -m compileall -q harness",
+            "ls -l _workspace/harness.db\nls -l _workspace/company.db",
+        ]:
+            with self.subTest(command=command[:44]):
+                self.assertAllowed("Bash", bash(command))
+
+    def test_line_continuation_is_not_a_separator(self):
+        r"""`\` + 개행은 두 명령이 아니라 한 명령이다.
+
+        나누면 변경 명령과 대상이 떨어져 보호가 오히려 뚫린다.
+        """
+        for command in [
+            "rm \\\n  harness/policy.py",
+            "rm \\\n  company/gates.py",
+            "sed -i \\\n  's/a/b/' harness/guard.py",
+            "cp /tmp/x \\\n  .claude/settings.json",
+        ]:
+            with self.subTest(command=command[:40]):
+                self.assertBlocked("Bash", bash(command), "constitution")
+
+    def test_policy_exposes_the_composition_rules(self):
+        """규칙이 표에 있는가 — 되돌리면 여기서 먼저 걸린다."""
+        for name in ("COMMAND_NESTING", "COMMAND_NEWLINE", "STATE_DB_PATH",
+                     "REDIRECT_TARGET", "LINE_CONTINUATION",
+                     "exempt_from_tamper_scan"):
+            with self.subTest(name=name):
+                self.assertTrue(
+                    hasattr(policy, name),
+                    f"policy.{name} 이 없다 — D32 수정이 되돌려졌다",
+                )
+        self.assertTrue(
+            policy.COMMAND_NESTING.search("x $(y)"), "$( ) 를 중첩으로 보지 않는다")
+        self.assertTrue(
+            policy.STATE_DB_PATH.search("_workspace/harness.db"),
+            "상태 DB 경로를 인식하지 못한다")
+        self.assertTrue(
+            policy.REDIRECT_TARGET.search("cat x 1<> y"),
+            "`<>` 리다이렉트를 인식하지 못한다 — REDIRECT_TO 로 되돌아갔다")
+
+    def test_segments_is_not_split_on_newlines(self):
+        """개행으로 **쪼개지 않는** 것이 이 설계의 핵심이다.
+
+        쪼개면 `DB_TAMPER` 의 다중 낱말 규칙이 갈라져 탐지를 잃고,
+        `_segments()` 를 공유하는 `writes_to()` 까지 함께 약해진다.
+        """
+        self.assertEqual(
+            len(policy._segments("ls -l\ncat x")), 1,
+            "_segments() 가 개행으로 쪼갠다 — writes_to() 가 함께 약해진다",
+        )
+
+
+# ================================ 5-3. 사람 전용 authority (governance F3)

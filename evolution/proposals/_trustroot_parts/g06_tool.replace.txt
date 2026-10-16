@@ -1,0 +1,5 @@
+    if policy.STAGED_TOOLS not in norm and (
+            (policy.ACTIVE_TOOLS_RE.search(norm)
+             and policy.touches_beyond_reading(command, policy.ACTIVE_TOOLS))
+            or policy.enters_and_mutates(command, policy.ACTIVE_TOOLS)
+            or policy.destructive_find_reaches(command, policy.ACTIVE_TOOLS)):

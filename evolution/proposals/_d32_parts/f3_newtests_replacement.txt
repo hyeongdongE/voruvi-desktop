@@ -1,0 +1,35 @@
+    def test_module_separator_variants_are_blocked(self):
+        """`-m company` 와 `-mcompany` 는 셸에서 같은 명령이다.
+
+        실측: `python -mcompany --root <sandbox> status` 가 rc=0 으로 동작한다.
+        공백을 요구하는 정규식은 이 형태를 통째로 놓쳤다.
+        """
+        for separator in self.MODULE_SEPARATORS:
+            for module in self.MODULES:
+                cmd = self.approve_cmd(module=module, separator=separator)
+                with self.subTest(separator=repr(separator), module=module):
+                    self.assertBlocked("Bash", bash(cmd), "human_authority")
+
+    def test_windows_launcher_forms_are_blocked(self):
+        """`py` 런처와 `python.exe` 도 같은 명령을 실행한다."""
+        for cmd in [
+            self.approve_cmd(interpreter="py"),
+            self.approve_cmd(interpreter="py", launcher_flag=" -3"),
+            self.approve_cmd(interpreter="python.exe"),
+            self.approve_cmd(interpreter="py", separator=""),
+            self.approve_cmd(interpreter="python.exe", module="company.cli"),
+        ]:
+            with self.subTest(command=cmd[:44]):
+                self.assertBlocked("Bash", bash(cmd), "human_authority")
+
+    def test_separator_variants_survive_composition(self):
+        """구멍 형태를 접두사와 함께 써도 막힌다."""
+        for separator in self.MODULE_SEPARATORS:
+            for prefix in ["ls -l", "cat README.md", "python -m harness status"]:
+                cmd = f"{prefix} && {self.approve_cmd(separator=separator)}"
+                with self.subTest(separator=repr(separator), prefix=prefix):
+                    self.assertBlocked("Bash", bash(cmd), "human_authority")
+
+    # ------------------------------------------------------------ ALLOW 군
+
+    #: 정상 Company 운영. `approve` 만 막고 나머지는 그대로여야 한다.

@@ -1,0 +1,22 @@
+    #: `policy._segments()` 가 **실제로 구간으로 인정하는** 구분자만 담는다.
+    #: 그 함수는 `re.split(r"[|;&]+", command)` 다.
+    #:
+    #: **개행과 명령치환은 여기 없다 — 넣을 수 없어서가 아니라 지금 우회되기
+    #: 때문이다.** 실측 (PreToolUse 훅에 그대로 넣어 확인):
+    #:
+    #:     ls -l && sqlite3 <db> "UPDATE tasks ..."   -> deny
+    #:     ls -l \n sqlite3 <db> "UPDATE tasks ..."   -> allow   <-- 우회
+    #:     ls -l $(sqlite3 <db> "UPDATE tasks ...")   -> allow   <-- 우회
+    #:     ls -l `sqlite3 <db> "UPDATE tasks ..."`    -> allow   <-- 우회
+    #:     ls -l <<EOF ... sqlite3 <db> ... EOF       -> allow   <-- 우회
+    #:
+    #: Claude Code 의 Bash 도구는 다중행 명령과 heredoc 을 일상적으로 받는다.
+    #: 즉 F2 가 닫았다고 선언한 "접두사 하나로 뒤가 전부 면제된다" 는 구멍이
+    #: **가장 흔한 구분자에서 그대로 살아 있다.**
+    #:
+    #: 여기에 개행을 넣어 스위트를 빨갛게 만들지 않는다 — 고칠 자리가
+    #: `harness/policy.py::_segments()` 이고 그것은 헌법 파일이라 사람만
+    #: 고친다. 대신 **사실을 여기 적고** 사람에게 올린다:
+    #: `evolution/proposals/DEFERRED-MINORS-V1.md` D32.
+    #: 문서가 Hard 를 주장하고 코드가 Soft 인 상태를 남기지 않는 것이 목적이다.
+    SEPARATORS = ["&&", ";", "|", "&"]

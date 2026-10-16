@@ -1,0 +1,4 @@
+    for match in REDIRECT_TARGET.finditer(line):
+        if STATE_DB_PATH.search(normalize(match.group(2))):
+            return False
+    return True

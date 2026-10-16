@@ -1,0 +1,2 @@
+    category: str   # constitution|outside_project|destructive|force_push|secret|
+                    # test_bypass|security_bypass|state_tamper|production

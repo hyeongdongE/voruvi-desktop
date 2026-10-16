@@ -1,0 +1,17 @@
+# 배포본에 무엇을 넣지 **않을지** 정한다.
+#
+# setuptools 의 sdist 는 기본으로 `tests/` 를 통째로 담는다. 그 안에는 이 제품과
+# 무관한 하네스·company 시험 65개가 들어 있고, 올리면 내부 구조가 그대로 공개된다
+# (실측: 638 KB sdist 안에 test_acp_*·test_company_* 가 전부 있었다).
+#
+# 제품은 `supervisor` 와 `registry` 두 패키지뿐이다. 그 밖은 담지 않는다.
+prune tests
+prune harness
+prune company
+prune projects
+prune evolution
+prune docs
+prune beta
+prune _workspace
+prune research
+exclude MEMORY.md CLAUDE.md

@@ -1,0 +1,14 @@
+--- a/harness/state_digest.py
++++ b/harness/state_digest.py
+@@ -127,6 +127,11 @@
+                        "schema_version", "payload", "created_at")),
+         ("gate_results", ("id", "project_id", "from_state", "to_state", "ok",
+                           "reasons", "created_at")),
++        #: 권한을 썼다는 영수증. **사용은 사건이다** — 세지 않으면 상태 요약이
++        #: "이 권한이 이미 쓰였다" 를 못 본다 (`finding_resolutions` 와 같은
++        #: 이유). 통과한 전이에만 쌓이므로 늘 울리는 경보가 되지 않는다.
++        ("authority_receipts", ("id", "project_id", "from_state", "to_state",
++                                "authority", "created_at")),
+         ("department_runs", ("id", "project_id", "department", "state",
+                              "status", "note", "external_ref", "created_at")),
+         ("approvals", ("id", "project_id", "subject", "decided_by", "decision",

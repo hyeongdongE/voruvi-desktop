@@ -1,0 +1,278 @@
+#: 상태 DB 의 **이름**. 위 `STATE_DB_PATH` 한 곳에서 끌어온다 - 같은 사실을
+#: 두 곳에 적으면 언젠가 갈라진다.
+STATE_DB_NAMES = tuple(
+    part.replace("\\", "") for part in STATE_DB_PATH.pattern.split("|")
+)
+
+#: 셸이 낱말을 만들면서 **지우는** 표기.
+#:
+#: 여기 있는 것도 셸 문법이지 프로그램 이름이 아니다 - 유한하고 닫혀 있다.
+#: `LINE_CONTINUATION` 이 이미 같은 원칙으로 들어와 있고, 이것은 그 축의 나머지다.
+SHELL_QUOTE = re.compile(r"""['"]""")
+SHELL_ESCAPE = re.compile(r"\\(.)")
+
+#: glob 메타문자. 셸은 리다이렉트 대상과 인자에서 이것을 **실제 파일로 펼친다**.
+GLOB_CHARS = re.compile(r"[*?\[]")
+
+#: 낱말 경계 (판정 전용). 셸 연산자와 공백.
+WORD_BOUNDARY = re.compile(r"[\s|;&()<>]+")
+
+#: `find` 는 이름만으로는 읽기다. **행동 인자**가 붙을 때만 변경이다.
+#:
+#: 이름을 `MUTATING_COMMANDS` 에 넣으면 평범한 검색이 전부 막히고, 안 넣으면
+#: `find <보호경로> -delete` 가 그냥 통과한다 - 실측으로 헌법 파일·활성 스킬·
+#: 활성 도구·상태 DB 네 곳이 모두 열려 있었다. 그래서 이름이 아니라 **형태**를
+#: 본다. 보호 경로가 함께 나올 때만 관여하므로 무관한 `find` 는 그대로 돈다.
+MUTATING_FIND = re.compile(
+    r"(?i)\bfind\b[^|;&]*?\s-(delete|exec|execdir|ok|okdir)\b"
+)
+
+#: glob 이 상태 DB 를 **골라** 가리키는지 재는 대조군. 상태 DB 와 무관한
+#: 흔한 이름들이며, 여기에도 맞는 패턴은 지목이 아니라 넓은 검색이다.
+GLOB_CONTROL = ("README.md", "setup.py", "notes.txt", "main.js")
+
+#: 리다이렉트 대상 - 따옴표에서 끊기지 않는 판. `REDIRECT_TARGET` 은 인용부호를
+#: 경계로 보기 때문에 `> "_workspace/x".db` 에서 대상 뒷부분을 잃는다(실측).
+#: 그쪽을 고치지 않고 **하나 더 본다** - 판정을 더할 뿐 빼지 않기 위해서다.
+#: `>|` (clobber) 의 `|` 는 구간 경계가 아니라 **연산자의 일부**다.
+#: `_segments()` 가 그것을 파이프로 보고 잘라서, 연산자와 대상이 서로 다른
+#: 구간으로 갈라졌다 - 실측으로 `cat f >| <상태 DB>` 가 통과했다.
+#: 분할을 바꾸지 않고 판정 전에 연산자만 평범한 `>` 로 적어 둔다.
+CLOBBER_REDIRECT = re.compile(r">\|")
+
+#: 대안 순서가 중요하다 - `\d*>>?` 를 먼저 두면 `>|` 에서 `>` 만 먹고
+#: 대상 캡처가 `|` 에서 끊긴다(실측). 긴 연산자를 먼저 본다.
+REDIRECT_TARGET_LOOSE = re.compile(
+    r"(?:\d*<>|>&|&>|>\||\d*>>?)\s*([^\s|;&]+)"
+)
+
+
+def shell_segments(command: str) -> list:
+    """**따옴표 밖의** `| ; & 개행` 에서만 나눈 구간.
+
+    `python -c "a; b"` 의 `;` 는 인자 안이지 명령 경계가 아니다. 문자열
+    규칙이 구간 경계를 잘못 잡으면 payload 가 규칙의 사정거리 밖으로
+    나간다 - 실측으로 `-c` 안의 승인 호출이 그렇게 빠져나갔다.
+
+    **`_segments()` 를 대체하지 않는다.** 기존 판정은 그대로 두고 이 구간에
+    대해 한 번 더 볼 뿐이다. 그래서 차단이 허용으로 바뀔 수 없다.
+
+    역슬래시는 `chr(92)` 로 적는다 - 이 함수는 이스케이프 문자를 다루므로
+    소스에 이스케이프를 겹쳐 쓰면 읽는 사람이 무엇이 참인지 알 수 없다.
+    """
+    escape_ch = chr(92)
+    quote_ch = "'" + chr(34)
+    break_ch = "|;&" + chr(10)
+
+    segments: list = []
+    buf: list = []
+    quote = None
+    escaped = False
+    for ch in command:
+        if escaped:
+            buf.append(ch)
+            escaped = False
+        elif ch == escape_ch:
+            buf.append(ch)
+            escaped = True
+        elif quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+        elif ch in quote_ch:
+            quote = ch
+            buf.append(ch)
+        elif ch in break_ch:
+            segments.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    segments.append("".join(buf))
+    return [seg for seg in segments if seg.strip()]
+
+
+def unspell(text: str) -> str:
+    """셸이 지우는 표기를 지운 **판정 전용 사본**.
+
+    줄 이음 -> 따옴표 -> 이스케이프. 셸이 하는 순서 그대로다.
+
+    **원문을 대체하지 않는다.** 규칙은 원문과 이 사본 **둘 다**에 대해 돌고,
+    둘 중 하나라도 걸리면 차단이다. 그래서 이 함수는 탐지를 더하기만 하고
+    빼지 않는다 - 차단이 허용으로 바뀔 수 없다는 뜻이다.
+    """
+    text = LINE_CONTINUATION.sub("", text)
+    text = SHELL_QUOTE.sub("", text)
+    return SHELL_ESCAPE.sub(r"\1", text)
+
+
+def names_state_db(token: str) -> bool:
+    """이 낱말이 상태 DB 를 가리키는가 - **철자 변형과 glob 을 포함해서**.
+
+    `x.d?` `x[y].db` `*.db` 는 셸이 실제 파일로 펼친다. 경로 규칙이 문자
+    그대로만 보면 그 표기에서 그냥 빠지고, 실측으로 상태 DB 가 덮어써졌다.
+
+    여기서 세는 것은 **우리 자산의 이름**(`STATE_DB_NAMES`)이지 프로그램
+    이름이 아니다. 목록은 우리가 정하므로 닫혀 있다.
+    """
+    plain = normalize(unspell(token)).rsplit("/", 1)[-1]
+    if STATE_DB_PATH.search(plain):
+        return True
+    if not GLOB_CHARS.search(plain):
+        return False
+    try:
+        matcher = re.compile(fnmatch.translate(plain))
+    except re.error:
+        return False
+    # 아무거나 다 맞는 패턴(`*`)은 상태 DB **지목**이 아니라 일반 검색이다.
+    # 대조군에도 맞으면 골라 가리킨 것이 아니라고 본다 - 실측으로
+    # `find . -not -path './.git/*'` 가 여기 걸렸다.
+    if any(matcher.match(name) for name in GLOB_CONTROL):
+        return False
+    return any(matcher.match(name) for name in STATE_DB_NAMES)
+
+
+def mentions_state_db(text: str) -> bool:
+    """이 구간의 어느 낱말이든 상태 DB 를 가리키는가."""
+    return any(names_state_db(word) for word in WORD_BOUNDARY.split(text) if word)
+
+
+def redirect_targets_state_db(text: str) -> bool:
+    """리다이렉트 **대상**이 상태 DB 인가 - 철자 변형과 glob 을 포함해서."""
+    for match in REDIRECT_TARGET.finditer(text):
+        if names_state_db(match.group(2)):
+            return True
+    for match in REDIRECT_TARGET_LOOSE.finditer(text):
+        if names_state_db(match.group(1)):
+            return True
+    return False
+
+
+#: `cd`/`pushd` 로 옮겨 가는 자리. 그 뒤의 상대 경로는 그 디렉터리 안이다.
+CD_TARGET = re.compile(
+    r"(?i)(?:^|[|;&" + chr(10) + r"]\s*)\s*(?:cd|pushd)\s+([^\s|;&]+)"
+)
+
+
+def _cd_prefixes(command: str) -> list:
+    """이 명령이 들어가는 디렉터리들 (정규화된 상대 표기)."""
+    out = []
+    for match in CD_TARGET.finditer(command):
+        prefix = normalize(unspell(match.group(1))).strip()
+        # `lstrip("./")` 는 **문자 집합**을 벗겨서 `.claude` 를 `claude` 로
+        # 만든다. 앞의 `./` 하나만 떼야 한다 (실측으로 헌법 경로가 빠졌다).
+        while prefix.startswith("./"):
+            prefix = prefix[2:]
+        prefix = prefix.rstrip("/")
+        if prefix and ".." not in prefix:
+            out.append(prefix)
+    return out
+
+
+def enters_and_mutates(command: str, rule: str) -> bool:
+    """보호 **디렉터리 안으로** 들어간 뒤 무언가를 바꾸는가.
+
+    `cd tools && rm bundle.py` 처럼 규칙 문자열(`tools/`)이 명령에 나타나지
+    않는 형태다. 들어간 곳이 보호 디렉터리 아래면 그 뒤의 변경은 전부 그
+    안에서 일어난다.
+    """
+    if not normalize(rule).endswith("/"):
+        return False
+    target = normalize(rule).rstrip("/")
+    for prefix in _cd_prefixes(command):
+        if (prefix + "/").startswith(target + "/") and _has_mutation(command):
+            return True
+    return False
+
+
+def destructive_find_reaches(command: str, rule: str) -> bool:
+    """변경형 `find` 의 뿌리가 이 보호 경로를 품는가.
+
+    `find <보호 디렉터리> -delete` 는 파일 이름을 대지 않고도 그 안을 지운다.
+    그래서 이름이 아니라 **도달 범위**로 본다. 실측으로 헌법 파일·활성
+    스킬·활성 도구가 이 형태로 지워졌다.
+    """
+    if not MUTATING_FIND.search(command):
+        return False
+    target = normalize(rule).rstrip("/")
+    head = target.rpartition("/")[0] if "/" in target else target
+    return bool(head) and head in normalize(unspell(command))
+
+
+def writes_to_rule(command: str, rule: str) -> bool:
+    """규칙 하나에 대한 변경 판정. `writes_to()` 에 세 가지를 더한다.
+
+    (1) `cd <dir>` 뒤의 상대 경로      - `cd harness && rm policy.py`
+    (2) 보호 디렉터리 **안으로** 들어간 뒤의 변경 - `cd tools && rm bundle.py`
+    (3) 경로를 디렉터리와 이름으로 나눠 다루는 형태
+        - `find harness -name 'policy.py' -delete`
+
+    셋 다 규칙 문자열이 명령에 **통째로 나타나지 않아** `writes_to()` 가
+    놓쳤다. 실측으로 헌법 파일·활성 스킬·활성 도구가 실제로 지워졌다.
+
+    `writes_to()` 를 고치지 않고 **더한다** - 기존 판정은 그대로이므로
+    차단이 허용으로 바뀔 수 없다.
+    """
+    if writes_to(command, rule):
+        return True
+
+    if enters_and_mutates(command, rule):
+        return True
+
+    norm = normalize(unspell(command))
+    target = normalize(rule).rstrip("/")
+
+    for prefix in _cd_prefixes(command):
+        # (1) 규칙 안쪽을 상대 경로로 가리키는 경우
+        if target.startswith(prefix + "/"):
+            if writes_to(command, target[len(prefix) + 1:]):
+                return True
+    # (3) 경로를 디렉터리와 이름으로 나눠 다루는 형태
+    return destructive_find_reaches(command, rule)
+
+
+def _has_mutation(command: str) -> bool:
+    """이 명령에 변경 동작이 하나라도 있는가 (경로와 무관하게)."""
+    return bool(
+        MUTATING_COMMANDS.search(command)
+        or SED_INPLACE.search(command)
+        or GIT_MUTATORS.search(command)
+        or MUTATING_FIND.search(command)
+        or REDIRECT_TO.search(command)
+    )
+
+
+def mutates_state_db(segment: str) -> bool:
+    """이 구간이 상태 DB 를 **바꾸는가** - 철자 변형과 glob 을 포함해서.
+
+    단순 언급은 변경이 아니다. `writes_to()` 가 헌법 경로에 쓰는 원칙과 같은
+    것을 여기서도 쓴다 - 그러지 않으면 `find . -name '*.db'` 같은 조회가
+    막힌다(실측으로 실제 그랬다).
+    """
+    if not mentions_state_db(segment):
+        return False
+    if redirect_targets_state_db(segment):
+        return True
+    return bool(
+        MUTATING_COMMANDS.search(segment)
+        or SED_INPLACE.search(segment)
+        or MUTATING_FIND.search(segment)
+    )
+
+
+def _all_lines_read_only(segment: str) -> bool:
+    """구간의 **모든 줄**이 읽기 명령인가.
+
+    한 줄이라도 아니면 면제하지 않는다. 예전에는 구간 어디에든 읽기 명령이
+    하나 있으면 구간 전체가 면제됐고, 그래서 개행 뒤에 온 변경이 통과했다
+    (실측). D32 가 state tamper 면제에서 고친 것과 **같은 종류**의 결함이라
+    같은 방식으로 고친다 - 쪼개는 단위는 그대로 두고 면제 조건만 좁힌다.
+    """
+    body = LINE_CONTINUATION.sub("", segment)
+    lines = [line for line in COMMAND_NEWLINE.split(body) if line.strip()]
+    return bool(lines) and all(
+        READ_ONLY_COMMANDS.search(line) and not MUTATING_FIND.search(line)
+        for line in lines
+    )
+
+
+def _line_is_exempt(line: str) -> bool:

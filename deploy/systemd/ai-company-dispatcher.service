@@ -1,0 +1,20 @@
+[Unit]
+Description=AI Company Canonical READY Task Dispatcher
+Documentation=file:///srv/ai-company/repo/docs/CANONICAL_READY_DISPATCHER.md
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/ai-company/repo
+Environment=CODEX_BIN=/home/aicompany/.local/bin/codex
+ExecStart=/usr/bin/python3.12 -m harness.dispatcher --root /srv/ai-company/repo run --poll-seconds 5
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=30s
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

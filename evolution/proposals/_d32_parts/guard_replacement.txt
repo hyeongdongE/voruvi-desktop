@@ -1,0 +1,17 @@
+    # 면제는 구간마다 보고, **그 구간이 읽기뿐일 때만** 준다.
+    #
+    # 접두사만 보고 구간 전체를 면제하면 세 가지가 빠진다:
+    #   중첩    `$( )` · 백틱 · heredoc · 서브셸 · 중괄호가 명령을 들여온다
+    #   줄바꿈  개행 뒤는 그냥 다음 명령이다
+    #   쓰기    면제된 읽기 명령 자신이 리다이렉트로 상태 DB 를 덮어쓴다
+    #           (`cat /tmp/forged.db > <상태 DB>` - `echo` 였다면 막혔다)
+    #
+    # **쪼개지 않고 면제 조건만 좁힌다.** 개행으로 쪼개면 DB_TAMPER 의 다중
+    # 낱말 규칙이 갈라져 오히려 탐지를 잃는다(실측). 스캔 단위는 원래 구간
+    # 그대로이고, 분할을 안 바꾸므로 차단되던 것이 허용으로 바뀌지 않는다.
+    found: list[Violation] = []
+    for segment in policy._segments(command):
+        if policy.exempt_from_tamper_scan(segment):
+            continue
+        found.extend(_scan(segment, policy.DB_TAMPER, "state_tamper"))
+    return found

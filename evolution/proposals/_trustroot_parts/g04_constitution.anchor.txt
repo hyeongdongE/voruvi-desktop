@@ -1,0 +1,2 @@
+    for rule in policy.TRUSTED_HARNESS_PATHS:
+        if policy.writes_to(command, rule):

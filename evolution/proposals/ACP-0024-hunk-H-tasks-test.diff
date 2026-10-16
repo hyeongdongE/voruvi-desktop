@@ -1,0 +1,87 @@
+diff --git a/tests/test_tasks.py b/tests/test_tasks.py
+--- a/tests/test_tasks.py
++++ b/tests/test_tasks.py
+@@ -244,10 +244,79 @@
+         with self.assertRaises(TaskError):
+             tasks.add_finding(self.conn, self.task_id, "correctness", "urgent", "x")
+ 
+-    def test_resolve_clears_open_findings(self):
+-        tasks.add_finding(self.conn, self.task_id, "correctness", "major", "x")
+-        self.assertEqual(tasks.resolve_findings(self.conn, self.task_id), 1)
+-        self.assertEqual(tasks.open_findings(self.conn, self.task_id), [])
++    #: 앞선 판은 `resolve_findings(task_id)` 가 **통째로** 닫는 것을 못박았다.
++    #: 그 함수가 사라지므로 시험도 함께 움직인다 — 지우지 않고 **새 규칙**을
++    #: 같은 자리에서 못박는다.
++
++    def _evidence_run(self):
++        return self.conn.execute(
++            "INSERT INTO runs(task_id, attempt, kind, result, command, summary,"
++            " fingerprint, created_at) VALUES (?, 0, 'test', 'pass', 'c', 's',"
++            " ?, ?)", (self.task_id, self.FP, db.now())).lastrowid
++
++    FP = "0" * 12
++
++    def test_resolving_one_finding_leaves_the_others_open(self):
++        """**하나씩 닫는다.** 통째로 닫는 길은 없다."""
++        first = tasks.add_finding(self.conn, self.task_id, "correctness", "major", "a")
++        second = tasks.add_finding(self.conn, self.task_id, "test_quality", "minor", "b")
++        run_id = self._evidence_run()
++        tasks.resolve_finding(self.conn, self.task_id, second,
++                              reason="고쳤다", evidence_run=run_id,
++                              fingerprint=self.FP)
++        self.assertEqual(
++            [f["id"] for f in tasks.open_findings(self.conn, self.task_id)],
++            [first], "하나를 닫았는데 다른 것까지 닫혔다")
++
++    def test_there_is_no_bulk_close(self):
++        """통째로 닫는 함수가 **없어야** 한다 — 있으면 그것이 우회로다."""
++        self.assertFalse(hasattr(tasks, "resolve_findings"),
++                         "통째로 닫는 함수가 남아 있다")
++
++    def test_resolution_records_its_evidence(self):
++        """이유만으로 닫히지 않는다 — 무엇을 근거로 닫았는지 남는다."""
++        fid = tasks.add_finding(self.conn, self.task_id, "correctness", "major", "a")
++        run_id = self._evidence_run()
++        tasks.resolve_finding(self.conn, self.task_id, fid, reason="고쳤다",
++                              evidence_run=run_id, fingerprint=self.FP)
++        rows = tasks.resolutions(self.conn, self.task_id)
++        self.assertEqual(len(rows), 1)
++        self.assertEqual(rows[0]["finding_id"], fid)
++        self.assertEqual(rows[0]["evidence_run"], run_id)
++        self.assertEqual(rows[0]["fingerprint"], self.FP)
++        self.assertEqual(rows[0]["reason"], "고쳤다")
++
++    def test_a_stale_fingerprint_cannot_close_a_finding(self):
++        """낡은 지문의 근거로 닫지 못한다."""
++        fid = tasks.add_finding(self.conn, self.task_id, "correctness", "major", "a")
++        run_id = self._evidence_run()
++        with self.assertRaises(TaskError):
++            tasks.resolve_finding(self.conn, self.task_id, fid, reason="닫자",
++                                  evidence_run=run_id, fingerprint="ffff" * 3)
++
++    def test_a_finding_of_another_task_cannot_be_closed(self):
++        other = self.make()
++        fid = tasks.add_finding(self.conn, other, "correctness", "major", "a")
++        run_id = self._evidence_run()
++        with self.assertRaises(TaskError):
++            tasks.resolve_finding(self.conn, self.task_id, fid, reason="닫자",
++                                  evidence_run=run_id, fingerprint=self.FP)
++
++    def test_a_resolved_finding_cannot_be_resolved_twice(self):
++        fid = tasks.add_finding(self.conn, self.task_id, "correctness", "major", "a")
++        run_id = self._evidence_run()
++        tasks.resolve_finding(self.conn, self.task_id, fid, reason="고쳤다",
++                              evidence_run=run_id, fingerprint=self.FP)
++        with self.assertRaises(TaskError):
++            tasks.resolve_finding(self.conn, self.task_id, fid, reason="또",
++                                  evidence_run=run_id, fingerprint=self.FP)
++
++    def test_a_reason_alone_does_not_close(self):
++        """근거 실행이 없으면 닫히지 않는다."""
++        fid = tasks.add_finding(self.conn, self.task_id, "correctness", "major", "a")
++        with self.assertRaises(TaskError):
++            tasks.resolve_finding(self.conn, self.task_id, fid, reason="그냥",
++                                  evidence_run=999999, fingerprint=self.FP)
+ 
+     def test_finding_records_attempt_number(self):
+         tasks.refresh_ready(self.conn, self.goal_id)

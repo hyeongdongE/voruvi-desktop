@@ -1,0 +1,26 @@
+diff --git a/harness/cli.py b/harness/cli.py
+--- a/harness/cli.py
++++ b/harness/cli.py
+@@ -492,9 +492,19 @@
+ 
+     print(f"review {args.result} 기록 (run#{run_id})")
+     if args.result == "pass":
+-        resolved = tasks.resolve_findings(conn, task["id"])
+-        if resolved:
+-            print(f"미해결 지적사항 {resolved}건 해소 처리")
++        #: **PASS 는 판정만 기록한다.** 지적을 닫지 않는다.
++        #:
++        #: 앞서는 여기서 `resolve_findings(task_id)` 를 불러 그 task 의 미해결
++        #: 지적을 통째로 닫았다. 그래서 "고쳤다" 와 "리뷰어가 막지 않기로 했다"
++        #: 가 구분되지 않았고, `validate.py` 의 미해결 blocker 검사가 닿을 수
++        #: 없는 코드가 됐다. 닫는 것은 `findings resolve` 로 하나씩 한다.
++        remaining = tasks.open_findings(conn, task["id"])
++        if remaining:
++            print(f"미해결 지적사항 {len(remaining)}건 — PASS 가 닫지 않는다:")
++            for f in remaining:
++                print(f"  #{f['id']} [{f['severity']}/{f['category']}] {f['detail']}")
++            print("  닫으려면: `python -m harness findings resolve --task "
++                  f"{task['id']} --id <번호> --reason ... --evidence-run <run>`")
+         print("`python -m harness complete` 로 완료 게이트를 통과시켜라.")
+         return 0
+ 

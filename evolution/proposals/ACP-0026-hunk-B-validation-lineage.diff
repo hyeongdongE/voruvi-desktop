@@ -1,0 +1,19 @@
+--- a/company/contracts/validation.py
++++ b/company/contracts/validation.py
+@@ -25,5 +25,16 @@
+         Field("method", str),
+         Field("evidence", list, items=CLAIM),
+         Field("verdict", str, choices=VERDICTS),
++        #: **이 보고서가 어느 OpportunityBrief 위에 섰는가.**
++        #:
++        #: 재진입 권한이 **한 번 쓰면 소진되게** 하는 자리다. 재진입의 효과는
++        #: 새 조사(새 brief)이므로, 그 조사가 이미 일어났다면 이 보고서는 지금
++        #: 조사 위에 선 것이 아니고 같은 판정으로 또 돌아갈 수 없다.
++        #:
++        #: 밝히지 않은 예전 보고서는 재진입을 **열지 못한다** — 모르는 것은
++        #: 닫는 쪽으로 판정한다.
++        #:
++        #: `schema_version` 은 올리지 않는다 (선택 칸, `product.py` 선례).
++        Field("source_artifacts", list, required=False),
+     ),
+ ))

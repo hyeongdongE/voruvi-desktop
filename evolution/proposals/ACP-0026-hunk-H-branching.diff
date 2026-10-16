@@ -1,0 +1,18 @@
+--- a/tests/test_company_contracts.py
++++ b/tests/test_company_contracts.py
+@@ -46,9 +46,14 @@
+                 self.assertTrue(state.can(from_state, to_state))
+ 
+     def test_branching_states_offer_exactly_the_required_choices(self):
++        #: ACP-0026 이 `DISCOVERY` 를 더했다 — "더 알아본다" 판정으로 다시
++        #: 조사하러 돌아가는 문이다. **간선만 열린 것이 아니다**: 게이트가
++        #: 판정·소산·소진 셋을 본다. 이 시험은 "갈라지는 자리가 세어 둔 만큼만
++        #: 있다" 를 지킨다 — **줄이지 않고 올린다.**
+         self.assertEqual(
+             state.ALLOWED[state.VALIDATION],
+-            frozenset({state.PRODUCT_READY, state.PIVOT, state.KILLED}),
++            frozenset({state.PRODUCT_READY, state.PIVOT, state.KILLED,
++                       state.DISCOVERY}),
+         )
+         self.assertEqual(
+             state.ALLOWED[state.MEASURING],

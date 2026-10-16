@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "sources": 74,
+  "usage_counts": {
+    "INSPIRED": 36,
+    "OBSERVED": 35,
+    "OBSERVED (코드 미사용)": 1,
+    "OBSERVED (재사용 금지)": 1,
+    "INSPIRED (형식만)": 1
+  },
+  "reused_code_paths": [],
+  "ledger_problems": [],
+  "our_license": {
+    "license_files": [],
+    "declared_in_pyproject": "",
+    "ok": false
+  },
+  "vendored_files": [],
+  "installed_license_notices": [],
+  "blockers": [
+    "우리 저장소·패키지에 라이선스가 없다 (L-1) — 기본 저작권 아래에서는 받은 사람에게 사용·재배포 권리가 없다. **Founder 의 재산에 대한 결정이라 자동으로 고르지 않는다** (§2.D)"
+  ],
+  "verdict": "human_required"
+}

@@ -1,0 +1,25 @@
+--- a/tests/test_company_stabilization.py
++++ b/tests/test_company_stabilization.py
+@@ -846,12 +846,21 @@
+         ACP-0022 가 `VALIDATION -> PRODUCT_READY` 에 소산 판정을 걸어 6 -> 7 이
+         됐다. 이 수는 "아무도 모르게 게이트가 늘지 않았다" 를 지키는 자리이므로
+         **줄이지 않고 올린다** — 세지 않게 만들면 지키던 것을 잃는다.
++
++        ACP-0025 는 수를 늘리지 않는다. `DESIGNING -> DESIGN_READY` 의 판정자를
++        `quality.problems` 에서 `gates._design_ready_problems` 로 **바꾼다** —
++        그 안에서 `quality.problems` 를 그대로 부르고 비평의 `ANONYMOUS_RULE`
++        만 더한다. 판정자가 바뀌었다는 사실 자체를 여기서 못박는다.
+         """
+         self.assertEqual(len(gates.QUALITY), 7)
+         self.assertEqual(len(gates.APPROVAL_REQUIRED), 4)
+         self.assertIs(
+             gates.QUALITY[(state.DESIGNING, state.DESIGN_READY)][1],
+-            quality.problems)
++            gates._design_ready_problems)
++        #: 게이트의 축을 **버리지 않았다** — 비평은 더해진 것이지 대체가 아니다.
++        empty = {"user_flows": [], "screen_specs": []}
++        self.assertEqual(gates._design_ready_problems(empty, {}),
++                         quality.problems(empty, {}))
+ 
+ 
+ if __name__ == "__main__":

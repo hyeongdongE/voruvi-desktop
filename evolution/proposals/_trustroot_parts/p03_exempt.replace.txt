@@ -1,0 +1,4 @@
+    # 따옴표에서 끊기지 않는 판까지 함께 본다 (`redirect_targets_state_db`).
+    if redirect_targets_state_db(line):
+        return False
+    return True

@@ -1,0 +1,12 @@
+{
+  "completed": [],
+  "current": "describe the atomic work",
+  "next": ["next action"],
+  "decisions": [],
+  "changed_files": [],
+  "tests": {"last_run": "command", "result": "NOT_RUN"},
+  "failures": [],
+  "blockers": [],
+  "company_session_state": "ACTIVE",
+  "provider_state": "COMPLETED"
+}

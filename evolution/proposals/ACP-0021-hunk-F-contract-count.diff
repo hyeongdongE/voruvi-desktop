@@ -1,0 +1,27 @@
+diff --git a/tests/test_company_contracts.py b/tests/test_company_contracts.py
+--- a/tests/test_company_contracts.py
++++ b/tests/test_company_contracts.py
+@@ -165,6 +165,11 @@
+             affected_requirement="가입 절차",
+             suggested_change="1단계로 줄이고 나머지는 나중에 받자",
+             severity="major"),
++        contracts.RESEARCH_PLAN: dict(
++            intent="집중 세션 웹앱을 만든다",
++            uncertainties=[dict(
++                topic="pricing", impact="cosmetic",
++                internal_evidence="none", rationale="결제가 없다")]),
+     }
+     body = dict(bodies[artifact_type])
+     body.update(overrides)
+@@ -173,7 +178,10 @@
+ 
+ class ContractTest(unittest.TestCase):
+     def test_every_registered_type_is_listed(self):
+-        self.assertEqual(len(contracts.ALL_TYPES), 8)
++        #: ACP-0021 이 `ResearchPlan` 을 등록해 8 -> 9 가 됐다. 수를 **올린다** —
++        #: 세지 않게 바꾸면(`assertGreaterEqual` 따위) 다음 타입은 아무도 모르게
++        #: 늘어난다. 늘어난 수를 손으로 다시 못박는 것이 이 시험이 하던 일이다.
++        self.assertEqual(len(contracts.ALL_TYPES), 9)
+         for artifact_type in contracts.ALL_TYPES:
+             with self.subTest(artifact_type=artifact_type):
+                 self.assertEqual(

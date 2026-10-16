@@ -1,0 +1,4 @@
+HUMAN_AUTHORITY = (
+    (r"\bpython[0-9.]*\s+-m\s+company(?:\.\w+)*\b[^|;&]*\bapprove\b",
+     "사람 승인 생성"),
+)

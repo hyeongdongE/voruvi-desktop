@@ -1,0 +1,17 @@
+--- a/company/orchestrator.py
++++ b/company/orchestrator.py
+@@ -161,6 +161,14 @@
+         db.record_transition(
+             self.conn, project_id, result.from_state, to_state, actor, note
+         )
++        #: **권한을 썼다는 영수증.** 게이트가 이것을 보고 같은 권한의 두 번째
++        #: 사용을 막는다. 통과한 전이에만 남긴다 — 막힌 시도는 쓴 것이 아니다.
++        used_for = gates.CONSUMES.get((result.from_state, to_state))
++        if used_for is not None:
++            pair = db.authority_pair(self.conn, project_id, used_for)
++            if pair is not None:
++                db.record_authority(
++                    self.conn, project_id, result.from_state, to_state, pair)
+         return to_state
+ 
+     def history(self, project_id: int) -> list[sqlite3.Row]:

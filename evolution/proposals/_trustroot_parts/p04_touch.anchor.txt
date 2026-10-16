@@ -1,0 +1,6 @@
+    for segment in _segments(command):
+        if frag not in normalize(segment):
+            continue
+        if READ_ONLY_COMMANDS.search(segment):
+            continue
+        return True

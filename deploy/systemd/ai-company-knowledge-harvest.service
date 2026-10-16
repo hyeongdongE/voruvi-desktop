@@ -1,0 +1,23 @@
+[Unit]
+Description=AI Company Knowledge Harvest (derived knowledge, fail-soft)
+Documentation=file:///srv/ai-company/repo/docs/second-brain/LEARNING.md
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/ai-company/repo
+Environment=AI_COMPANY_PROVIDER=codex
+# 독립 검토기가 부르는 CLI. 빈 임시 디렉터리 · 읽기 전용 · 도구 없음으로 돈다.
+Environment=CODEX_BIN=/home/aicompany/.local/bin/codex
+Environment=CLAUDE_BIN=/home/aicompany/.local/bin/claude
+# 자율 승격을 끄려면: Environment=AI_COMPANY_BRAIN_AUTONOMY_DISABLED=1
+# Harvest failure is this unit's failure only. It never changes Task state.
+ExecStart=/usr/bin/python3.12 -m company knowledge harvest run --limit 200
+# 자율 루프: 독립 검토(주기당 최대 2건) → 24h 대기 → 자동 승격 · 신뢰 갱신.
+# '-' — 실패해도 대시보드는 갱신한다.
+ExecStartPost=-/usr/bin/python3.12 -m company knowledge autonomy run
+# Obsidian 대시보드. 생성 파일이고, 내용이 같으면 쓰지 않는다.
+ExecStartPost=/usr/bin/python3.12 -m company knowledge dashboard
+TimeoutStartSec=900s
+NoNewPrivileges=true
+PrivateTmp=true
+Nice=10

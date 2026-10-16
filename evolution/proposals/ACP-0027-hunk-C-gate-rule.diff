@@ -1,0 +1,68 @@
+--- a/company/gates.py
++++ b/company/gates.py
+@@ -47,7 +47,7 @@
+ import sqlite3
+ from dataclasses import dataclass, field
+ 
+-from . import approvals, contracts, evidence, freshness, state
++from . import approvals, contracts, db, evidence, freshness, state
+ from .design import critic as design_critic
+ from .design import quality as design_quality
+ from .metrics import decision as metrics_decision
+@@ -264,6 +264,29 @@
+     contracts.ENGINEERING_RESULT, contracts.PRODUCT_SPEC, contracts.DESIGN_SPEC,
+ )
+ 
++#: (출발 상태, 목표 상태) -> **그 간선을 여는 권한을 이루는 Artifact 들.**
++#:
++#: 여기 적힌 간선은 같은 권한으로 두 번 지날 수 없다. `transition()` 이 성공한
++#: 전이의 권한 id 를 영수증으로 남기고, 게이트가 그 영수증을 본다.
++#:
++#: 실측(ACP-0026 적용 후): 소진을 "새 조사가 생겼는가" 로 정의했더니 재조사
++#: 없이 왕복하면 같은 권한으로 **6회** 지날 수 있었다. 소진은 효과가 아니라
++#: **사용**으로 정의해야 한다.
++CONSUMES: dict[tuple[str, str], tuple[str, ...]] = {
++    (state.VALIDATION, state.DISCOVERY): (
++        contracts.DECISION_RECORD, contracts.VALIDATION_REPORT),
++}
++
++#: 그 권한에서 **한 번 쓰면 끝인** artifact.
++#:
++#: 쌍 전체만 보면 판정 한 장을 다시 찍는 것으로 새 권한이 된다 — 제약받는
++#: 당사자가 `company decide` 한 번으로 문을 다시 연다. 실측: 재검증 없이
++#: `decide` 만 8번 다시 불러 **8/8 통과**했고 보고서는 그대로였다.
++#: 소진되는 쪽을 단독으로도 막아야 검증을 건너뛰는 문이 실제로 닫힌다.
++SPENT_BY: dict[tuple[str, str], str] = {
++    (state.VALIDATION, state.DISCOVERY): contracts.VALIDATION_REPORT,
++}
++
+ #: (출발 상태, 목표 상태) -> 사람이 승인해야 하는 사안.
+ #:
+ #: 되돌리기 어렵거나, 돈이 들거나, 밖에 영향을 남기는 전이다. 사안 이름은
+@@ -485,6 +508,26 @@
+                 result.ok = False
+                 result.reasons.extend(found)
+ 
++    # 5c. 그 권한을 이미 썼는가. **한 번 쓴 권한은 다시 쓰지 못한다.**
++    used_for = CONSUMES.get((from_state, to_state))
++    if used_for is not None:
++        pair = db.authority_pair(conn, project_id, used_for)
++        spent_by = SPENT_BY.get((from_state, to_state))
++        if pair is not None:
++            if db.authority_used(conn, project_id, from_state, to_state, pair):
++                result.ok = False
++                result.reasons.append(
++                    f"이 권한은 이미 썼다 — {list(used_for)} = {pair} 로 이 "
++                    f"간선을 이미 지났다. 다시 가려면 새로 검증하고 새로 "
++                    f"판정해야 한다")
++            elif spent_by is not None and db.authority_component_used(
++                    conn, project_id, from_state, to_state,
++                    pair[used_for.index(spent_by)]):
++                result.ok = False
++                result.reasons.append(
++                    f"이 {spent_by} 로는 이 간선을 이미 지났다 — 판정만 다시 "
++                    f"찍어서는 다시 갈 수 없다. 새로 검증해야 한다")
++
+     # 6. 사람 승인
+     subject = APPROVAL_REQUIRED.get((from_state, to_state))
+     if subject is not None and not approvals.is_approved(conn, project_id, subject):

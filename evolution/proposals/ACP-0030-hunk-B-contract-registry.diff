@@ -1,0 +1,37 @@
+--- a/company/contracts/__init__.py
++++ b/company/contracts/__init__.py
+@@ -7,7 +7,8 @@
+ 
+ from __future__ import annotations
+ 
+-from . import (constraint, decision, design, engineering, feature, feedback,
++from . import (constraint, decision, design, engineering, experiment,
++               feature, feedback,
+                insight, research_plan,  # noqa: F401  (등록만 시킨다)
+                metrics, opportunity, product, reference, validation)
+ from .base import (ArtifactError, Field, RecordSpec, Spec, check, new, problems,
+@@ -28,6 +29,8 @@
+ DECISION_RECORD = decision.ARTIFACT_TYPE
+ DESIGN_FEEDBACK = feedback.ARTIFACT_TYPE
+ RESEARCH_PLAN = research_plan.ARTIFACT_TYPE
++#: Founder 가 승인한 실험의 헌장. **검증 결과가 아니다.**
++EXPERIMENT_CHARTER = experiment.ARTIFACT_TYPE
+ 
+ #: Stage C1 이 정의한 전부. 새 타입이 늘면 여기에도 올라와야 한다.
+ ALL_TYPES = (
+@@ -40,6 +43,7 @@
+     DECISION_RECORD,
+     DESIGN_FEEDBACK,
+     RESEARCH_PLAN,
++    EXPERIMENT_CHARTER,
+ )
+ 
+ __all__ = [
+@@ -48,6 +52,7 @@
+     "claim", "criterion", "digest", "feature", "insight", "refutes",
+     "OPPORTUNITY_BRIEF", "VALIDATION_REPORT", "PRODUCT_SPEC", "DESIGN_SPEC",
+     "ENGINEERING_RESULT", "METRICS_SNAPSHOT", "DECISION_RECORD",
++    "EXPERIMENT_CHARTER",
+     "DESIGN_FEEDBACK", "RESEARCH_PLAN", "CONSTRAINT", "constraint",
+     "check", "new", "problems", "register", "spec_for",
+ ]

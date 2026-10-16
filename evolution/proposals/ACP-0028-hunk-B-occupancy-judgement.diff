@@ -1,0 +1,81 @@
+--- a/company/gates.py
++++ b/company/gates.py
+@@ -287,6 +287,25 @@
+     (state.VALIDATION, state.DISCOVERY): contracts.VALIDATION_REPORT,
+ }
+ 
++#: 들어올 때 **한 번 판정하고 마는** 간선.
++#:
++#: 이 간선의 품질 조건은 들어온 **뒤에 일부러 거짓이 된다**. 다시 조사하러
++#: 돌아간 프로젝트가 실제로 다시 조사하면, 보고서가 선 조사가 옛것이 되기
++#: 때문이다. 즉 **시킨 일을 한 것이 낡음의 원인**이 된다.
++#:
++#: 실측: 정당하게 재진입해 재조사한 프로젝트가 CLI status·`revalidate`·
++#: run_report 세 곳에서 모두 "낡음" 으로 떴다.
++#:
++#: 그래서 **점유 재판정(`revalidate`)에서만** 이 조건을 다시 묻지 않는다.
++#: 전이 판정(`evaluate`)은 그대로 엄격하다 — 문을 지나려면 여전히 이 조건을
++#: 만족해야 하고, `CONSUMES` 의 일회성 판정도 그대로다. 그리고 빼 주는 것은
++#: **그 문을 실제로 통과한 기록이 있을 때뿐**이다
++#: (`db.entry_was_authorized`). 기록이 없으면(legacy·위조·비인가) 예전처럼
++#: 낡음으로 뜬다.
++CONSUMED_AT_ENTRY: frozenset = frozenset({
++    (state.VALIDATION, state.DISCOVERY),
++})
++
+ #: (출발 상태, 목표 상태) -> 사람이 승인해야 하는 사안.
+ #:
+ #: 되돌리기 어렵거나, 돈이 들거나, 밖에 영향을 남기는 전이다. 사안 이름은
+@@ -381,7 +400,8 @@
+     entered_from = _entered_from(conn, project_id, current)
+     result = GateResult(ok=True, from_state=entered_from or "?",
+                         to_state=current)
+-    _judge(conn, project_id, entered_from, current, result)
++    _judge(conn, project_id, entered_from, current, result,
++           occupying=True)
+     return result
+ 
+ 
+@@ -408,6 +428,7 @@
+     from_state: str | None,
+     to_state: str,
+     result: GateResult,
++    occupying: bool = False,
+ ) -> None:
+     """`to_state` 가 요구하는 것을 전부 본다. `result` 에 판정을 적는다.
+ 
+@@ -472,8 +493,21 @@
+                 f"{artifact_type}.{field_name} 이 비어 있다"
+             )
+ 
++    #: **들어올 때 한 번 쓰고 마는 조건**은 점유 재판정에서 묻지 않는다.
++    #: 빼 주는 것은 그 문을 실제로 통과한 기록이 있을 때뿐이다 — 기록이
++    #: 없으면(legacy·위조·비인가) 예전처럼 낡음으로 뜬다.
++    #:
++    #: 전이 판정은 `occupying=False` 로 부르므로 이 면제가 걸리지 않는다.
++    spent_at_entry = (
++        occupying
++        and (from_state, to_state) in CONSUMED_AT_ENTRY
++        and db.entry_was_authorized(conn, project_id, from_state, to_state)
++    )
++
+     # 5. 그 전이 고유의 품질 기준
+     needed, judge = QUALITY.get((from_state, to_state), ((), None))
++    if spent_at_entry:
++        judge = None
+     if judge is not None:
+         missing = [name for name in needed if name not in payloads]
+         for artifact_type in missing:
+@@ -509,7 +543,11 @@
+                 result.reasons.extend(found)
+ 
+     # 5c. 그 권한을 이미 썼는가. **한 번 쓴 권한은 다시 쓰지 못한다.**
+-    used_for = CONSUMES.get((from_state, to_state))
++    #:
++    #: 점유 재판정에서는 묻지 않는다. 정당하게 들어온 프로젝트에는 그
++    #: 영수증이 **반드시** 있기 때문이다 — 다시 물으면 "제대로 들어왔다" 가
++    #: 곧 "낡았다" 가 된다. 문을 지키는 것은 `evaluate` 쪽 호출이다.
++    used_for = None if spent_at_entry else CONSUMES.get((from_state, to_state))
+     if used_for is not None:
+         pair = db.authority_pair(conn, project_id, used_for)
+         spent_by = SPENT_BY.get((from_state, to_state))

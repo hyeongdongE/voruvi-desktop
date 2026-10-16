@@ -1,0 +1,6 @@
+    #: 인터프리터 이름 변형. 실측으로 `python3` 는 이 환경에서 동작하고
+    #: (3.12.3) 실제로 승인을 기록한다. 하나만 막으면 막은 것이 아니다.
+    INTERPRETERS = ["python", "python3", "python3.10"]
+
+    #: 모듈 경로 변형. `python -m company.cli approve` 도 승인을 기록한다.
+    MODULES = ["company", "company.cli"]

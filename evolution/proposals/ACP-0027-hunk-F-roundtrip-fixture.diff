@@ -1,0 +1,16 @@
+--- a/tests/test_company_cli.py
++++ b/tests/test_company_cli.py
+@@ -235,6 +235,13 @@
+         super().setUp()
+         self.company = self.make_state(projects=1)
+         self.project_id = 1
++        #: 권한 영수증은 **소진 전이**에서만 생긴다. 이 붙박이는 `VALIDATION`
++        #: 까지만 가고 판정도 `proceed` 라 그 간선을 타지 않는다. 표를 비워
++        #: 두면 아래 "모든 표가 살아 남는가" 파수꾼이 운다 — 파수꾼을 깎는
++        #: 대신 이 붙박이에만 한 줄 심는다.
++        db.record_authority(
++            self.conn, self.project_id, state.VALIDATION, state.DISCOVERY,
++            ["DecisionRecord-붙박이", "ValidationReport-붙박이"])
+         self.run_cli("snapshot", "export")
+         self.payload = self.snapshot_path().read_text(encoding="utf-8")
+ 

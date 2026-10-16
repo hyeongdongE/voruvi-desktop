@@ -1,0 +1,13 @@
+diff --git a/harness/state_digest.py b/harness/state_digest.py
+--- a/harness/state_digest.py
++++ b/harness/state_digest.py
+@@ -107,6 +107,9 @@
+         ("findings", ("id", "run_id", "task_id", "attempt", "category",
+                       "severity", "detail", "evidence", "resolved",
+                       "created_at")),
++        #: 해소는 사건이다 — 세지 않으면 상태 요약이 그 사건을 못 본다.
++        ("finding_resolutions", ("id", "finding_id", "task_id", "fingerprint",
++                                 "reason", "evidence_run", "resolved_at")),
+         ("transitions", ("id", "task_id", "from_status", "to_status", "actor",
+                          "note", "created_at")),
+         ("memories", ("id", "kind", "slug", "claim", "evidence_type",

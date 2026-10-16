@@ -1,0 +1,24 @@
+[Unit]
+Description=AI Company Office-first Web Control Plane
+Documentation=file:///srv/ai-company/repo/docs/web-control-plane/FINAL_ACCEPTANCE.md
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/ai-company/repo
+RuntimeDirectory=ai-company-web
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3.12 -m web_control_plane --root /srv/ai-company/repo --session cs_1ee926f7be5b444f88a0bc8ab9e35f35 --goal 35 --project 9 --host 127.0.0.1 --port 8765 --unix-socket %t/ai-company-web/web.sock --enable-command-plane --trusted-origin https://aiworker.tailf39937.ts.net --trust-root-tailnet-login le867142@gmail.com
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=15s
+NoNewPrivileges=true
+# User-service PrivateTmp implicitly remaps root to nobody. Authenticate the
+# Serve peer in the host user namespace; keep private socket directory + NNP.
+PrivateTmp=false
+PrivateUsers=false
+
+[Install]
+WantedBy=default.target

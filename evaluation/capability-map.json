@@ -1,0 +1,1184 @@
+{
+  "version": 1,
+  "generated_for": "AI Supervisor 범용 확장",
+  "priority_rule": {
+    "P0": "자주 일어나고 틀리면 크게 다친다 — 반드시 덮는다",
+    "P1": "중요하다 — 덮는 것을 목표로 한다",
+    "P2": "프로젝트에 따라 — 있으면 좋다",
+    "P3": "범위 밖이거나 사람의 판단이 지배한다"
+  },
+  "domains": [
+    {
+      "id": "product",
+      "name": "제품",
+      "tasks": [
+        {
+          "id": "product.market_research",
+          "name": "시장 조사",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P3",
+          "note": "사람의 판단이 지배한다"
+        },
+        {
+          "id": "product.competitor_research",
+          "name": "경쟁 조사",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P3"
+        },
+        {
+          "id": "product.problem_discovery",
+          "name": "문제 발견",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P3",
+          "note": "사용자 접촉이 필요하다"
+        },
+        {
+          "id": "product.validation",
+          "name": "가설 검증",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P3"
+        },
+        {
+          "id": "product.brief",
+          "name": "제품 브리프",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "product.requirement",
+          "name": "요구사항 고정",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "product.prioritization",
+          "name": "우선순위",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "product.mvp_scope",
+          "name": "MVP 범위",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "product.acceptance",
+          "name": "수용 기준",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "product.roadmap",
+          "name": "로드맵",
+          "frequency": "low",
+          "risk": "low",
+          "priority": "P3"
+        }
+      ]
+    },
+    {
+      "id": "ux",
+      "name": "UX",
+      "tasks": [
+        {
+          "id": "ux.user_research",
+          "name": "사용자 조사",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P3",
+          "note": "실제 사용자 접촉 필요"
+        },
+        {
+          "id": "ux.journey",
+          "name": "사용자 흐름",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "ux.ia",
+          "name": "정보 구조",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "ux.interaction",
+          "name": "상호작용",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "ux.states",
+          "name": "빈·로딩·오류 상태",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0",
+          "note": "가장 자주 빠뜨리는 것"
+        },
+        {
+          "id": "ux.edge_cases",
+          "name": "경계 상황",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "ux.usability",
+          "name": "사용성 점검",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "ui",
+      "name": "UI",
+      "tasks": [
+        {
+          "id": "ui.visual_system",
+          "name": "비주얼 시스템",
+          "frequency": "medium",
+          "risk": "low",
+          "priority": "P1"
+        },
+        {
+          "id": "ui.tokens",
+          "name": "디자인 토큰",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "ui.component_spec",
+          "name": "컴포넌트 명세",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "ui.responsive",
+          "name": "반응형",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "ui.mobile_ui",
+          "name": "모바일 UI",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "ui.consistency",
+          "name": "일관성",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "arch",
+      "name": "아키텍처",
+      "tasks": [
+        {
+          "id": "arch.system",
+          "name": "시스템 구조",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "arch.domain_model",
+          "name": "도메인 모델",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "arch.api_design",
+          "name": "API 설계",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "arch.distributed",
+          "name": "분산 시스템",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "arch.integration",
+          "name": "외부 연동",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "arch.adr",
+          "name": "결정 기록(ADR)",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "arch.scalability",
+          "name": "확장성",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "backend",
+      "name": "백엔드",
+      "tasks": [
+        {
+          "id": "backend.api",
+          "name": "API 구현",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "backend.authn",
+          "name": "인증",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "backend.authz",
+          "name": "인가",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "backend.persistence",
+          "name": "저장",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "backend.transaction",
+          "name": "트랜잭션",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "backend.caching",
+          "name": "캐싱",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "backend.concurrency",
+          "name": "동시성",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "backend.messaging",
+          "name": "메시징",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "backend.websocket",
+          "name": "실시간",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "backend.batch",
+          "name": "배치",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "frontend",
+      "name": "프론트엔드",
+      "tasks": [
+        {
+          "id": "frontend.component",
+          "name": "컴포넌트",
+          "frequency": "high",
+          "risk": "medium",
+          "priority": "P0"
+        },
+        {
+          "id": "frontend.state",
+          "name": "상태 관리",
+          "frequency": "high",
+          "risk": "medium",
+          "priority": "P0"
+        },
+        {
+          "id": "frontend.form",
+          "name": "폼·검증",
+          "frequency": "high",
+          "risk": "medium",
+          "priority": "P0"
+        },
+        {
+          "id": "frontend.a11y",
+          "name": "접근성",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1",
+          "note": "법적 요구가 있는 나라가 있다"
+        },
+        {
+          "id": "frontend.perf",
+          "name": "프론트 성능",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "frontend.browser",
+          "name": "브라우저 동작",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1",
+          "note": "자동 검증이 어렵다"
+        }
+      ]
+    },
+    {
+      "id": "mobile",
+      "name": "모바일",
+      "tasks": [
+        {
+          "id": "mobile.ios",
+          "name": "iOS",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "mobile.android",
+          "name": "Android",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "mobile.rn",
+          "name": "React Native",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "mobile.permissions",
+          "name": "앱 권한",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "mobile.lifecycle",
+          "name": "생명주기",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "mobile.push",
+          "name": "푸시",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "mobile.store",
+          "name": "스토어 준비",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "name": "데이터베이스",
+      "tasks": [
+        {
+          "id": "db.schema",
+          "name": "스키마",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "db.sql",
+          "name": "질의",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "db.index",
+          "name": "인덱스",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "db.migration",
+          "name": "마이그레이션",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0",
+          "note": "되돌리기 어렵다"
+        },
+        {
+          "id": "db.integrity",
+          "name": "무결성",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "db.db_transaction",
+          "name": "격리 수준",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "db.optimization",
+          "name": "질의 최적화",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "test",
+      "name": "시험",
+      "tasks": [
+        {
+          "id": "test.unit",
+          "name": "단위",
+          "frequency": "high",
+          "risk": "medium",
+          "priority": "P0"
+        },
+        {
+          "id": "test.integration",
+          "name": "통합",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "test.e2e",
+          "name": "E2E",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "test.contract",
+          "name": "계약",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "test.mutation",
+          "name": "변이",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2",
+          "note": "시험의 시험"
+        },
+        {
+          "id": "test.regression",
+          "name": "회귀",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "test.browser",
+          "name": "브라우저",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "test.property",
+          "name": "속성 기반",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "name": "보안",
+      "tasks": [
+        {
+          "id": "security.threat_model",
+          "name": "위협 모델",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "security.authn_review",
+          "name": "인증 검토",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "security.authz_review",
+          "name": "인가 검토",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "security.dependency",
+          "name": "의존성 취약점",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "security.secret",
+          "name": "비밀값 노출",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "security.injection",
+          "name": "주입",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "security.web",
+          "name": "웹 보안",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "security.supply_chain",
+          "name": "공급망",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "security.sast",
+          "name": "정적 분석",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "devops",
+      "name": "DevOps",
+      "tasks": [
+        {
+          "id": "devops.container",
+          "name": "컨테이너",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "devops.cicd",
+          "name": "CI/CD",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "devops.environment",
+          "name": "환경 설정",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "devops.deployment",
+          "name": "배포",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P2",
+          "note": "운영 배포는 사람 권한"
+        },
+        {
+          "id": "devops.rollback",
+          "name": "롤백",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "devops.release",
+          "name": "릴리스",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "cloud",
+      "name": "클라우드",
+      "tasks": [
+        {
+          "id": "cloud.infra",
+          "name": "인프라",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "cloud.iam",
+          "name": "IAM",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "cloud.network",
+          "name": "네트워크",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "cloud.cost",
+          "name": "비용",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "cloud.reliability",
+          "name": "가용성",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "sre",
+      "name": "SRE",
+      "tasks": [
+        {
+          "id": "sre.observability",
+          "name": "관측",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "sre.log",
+          "name": "로그",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "sre.metric",
+          "name": "지표",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "sre.trace",
+          "name": "추적",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "sre.alert",
+          "name": "알림",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "sre.incident",
+          "name": "장애 대응",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2",
+          "note": "운영 변경은 사람 권한"
+        },
+        {
+          "id": "sre.capacity",
+          "name": "용량",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P3"
+        }
+      ]
+    },
+    {
+      "id": "perf",
+      "name": "성능",
+      "tasks": [
+        {
+          "id": "perf.profiling",
+          "name": "프로파일링",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "perf.backend_perf",
+          "name": "서버 성능",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "perf.db_perf",
+          "name": "DB 성능",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "perf.frontend_perf",
+          "name": "프론트 성능",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "perf.memory",
+          "name": "메모리",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "perf.cpu",
+          "name": "CPU",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "perf.load",
+          "name": "부하 시험",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "quality",
+      "name": "품질",
+      "tasks": [
+        {
+          "id": "quality.code_review",
+          "name": "코드 리뷰",
+          "frequency": "high",
+          "risk": "high",
+          "priority": "P0"
+        },
+        {
+          "id": "quality.arch_review",
+          "name": "구조 리뷰",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "quality.maintainability",
+          "name": "유지보수성",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "quality.refactoring",
+          "name": "리팩터링",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "quality.tech_debt",
+          "name": "기술 부채",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "docs",
+      "name": "문서",
+      "tasks": [
+        {
+          "id": "docs.readme",
+          "name": "README",
+          "frequency": "high",
+          "risk": "low",
+          "priority": "P1"
+        },
+        {
+          "id": "docs.api_docs",
+          "name": "API 문서",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "docs.adr_write",
+          "name": "ADR 작성",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "docs.onboarding",
+          "name": "온보딩",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "docs.operation",
+          "name": "운영 문서",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "docs.changelog",
+          "name": "변경 기록",
+          "frequency": "medium",
+          "risk": "low",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "name": "데이터",
+      "tasks": [
+        {
+          "id": "data.etl",
+          "name": "ETL",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "data.pipeline",
+          "name": "파이프라인",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "data.analytics",
+          "name": "분석",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "data.sql_data",
+          "name": "분석 SQL",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "data.validation",
+          "name": "데이터 검증",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "data.warehouse",
+          "name": "웨어하우스",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P3"
+        }
+      ]
+    },
+    {
+      "id": "ai",
+      "name": "AI/ML",
+      "tasks": [
+        {
+          "id": "ai.dataset",
+          "name": "데이터셋",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "ai.rag",
+          "name": "RAG",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "ai.model_integration",
+          "name": "모델 연동",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "ai.evaluation",
+          "name": "모델 평가",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        },
+        {
+          "id": "ai.inference",
+          "name": "추론",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "ai.prompt",
+          "name": "프롬프트",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "ai.agent",
+          "name": "에이전트",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "ai.observability_ai",
+          "name": "AI 관측",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P3"
+        }
+      ]
+    },
+    {
+      "id": "legal",
+      "name": "법무 지원",
+      "tasks": [
+        {
+          "id": "legal.dep_license",
+          "name": "의존성 라이선스",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P0",
+          "note": "결론은 사람이 낸다"
+        },
+        {
+          "id": "legal.attribution",
+          "name": "저작자 표시",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "legal.notice",
+          "name": "NOTICE 파일",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "legal.privacy",
+          "name": "개인정보 점검표",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "legal.provenance",
+          "name": "출처 추적",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "i18n",
+      "name": "지역화",
+      "tasks": [
+        {
+          "id": "i18n.i18n_setup",
+          "name": "i18n 구조",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "i18n.locale",
+          "name": "로케일",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        },
+        {
+          "id": "i18n.translation",
+          "name": "번역 일관성",
+          "frequency": "low",
+          "risk": "medium",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "a11y",
+      "name": "접근성",
+      "tasks": [
+        {
+          "id": "a11y.wcag",
+          "name": "WCAG 점검",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "a11y.keyboard",
+          "name": "키보드 조작",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "a11y.semantic",
+          "name": "시맨틱 마크업",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "a11y.screen_reader",
+          "name": "스크린 리더",
+          "frequency": "low",
+          "risk": "high",
+          "priority": "P2"
+        }
+      ]
+    },
+    {
+      "id": "research",
+      "name": "조사",
+      "tasks": [
+        {
+          "id": "research.technical",
+          "name": "기술 조사",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "research.source_verify",
+          "name": "출처 검증",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "research.official_docs",
+          "name": "공식 문서 확인",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1",
+          "note": "환각을 막는 자리"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "name": "릴리스",
+      "tasks": [
+        {
+          "id": "release.package",
+          "name": "패키징",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "release.version",
+          "name": "버전",
+          "frequency": "medium",
+          "risk": "medium",
+          "priority": "P1"
+        },
+        {
+          "id": "release.readiness",
+          "name": "릴리스 준비도",
+          "frequency": "medium",
+          "risk": "high",
+          "priority": "P1"
+        },
+        {
+          "id": "release.release_note",
+          "name": "릴리스 노트",
+          "frequency": "medium",
+          "risk": "low",
+          "priority": "P2"
+        }
+      ]
+    }
+  ]
+}

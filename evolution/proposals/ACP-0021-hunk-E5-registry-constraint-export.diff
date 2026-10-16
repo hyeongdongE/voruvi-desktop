@@ -1,0 +1,17 @@
+diff --git a/company/contracts/__init__.py b/company/contracts/__init__.py
+--- a/company/contracts/__init__.py
++++ b/company/contracts/__init__.py
+@@ -12,12 +12,13 @@
+ from .base import (ArtifactError, Field, RecordSpec, Spec, check, new, problems,
+                    register, spec_for)
+ from .claim import CLAIM, REFUTES, SUPPORTS, claim, refutes
+ from .criterion import CRITERION, criterion
+ from .feature import FEATURE, feature
+ from .insight import INSIGHT, insight
++from .constraint import CONSTRAINT, constraint
+ from .reference import DIGEST, digest
+ 
+ OPPORTUNITY_BRIEF = opportunity.ARTIFACT_TYPE
+ VALIDATION_REPORT = validation.ARTIFACT_TYPE
+ PRODUCT_SPEC = product.ARTIFACT_TYPE
+ DESIGN_SPEC = design.ARTIFACT_TYPE

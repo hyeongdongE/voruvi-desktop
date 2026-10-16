@@ -1,0 +1,458 @@
+diff --git a/harness/cli.py b/harness/cli.py
+--- a/harness/cli.py
++++ b/harness/cli.py
+@@ -50,12 +50,19 @@
+ 
+ 
+ def _pick_task(conn, task_id: int | None):
+-    """--task 가 없으면 다음에 처리해야 할 task 를 자동으로 고른다."""
++    """--task 가 없으면 다음에 처리해야 할 task 를 자동으로 고른다.
++
++    고른 task 에 열린 실행 단위가 있으면 **여기서 lease 를 다시 센다.**
++    task 를 만지는 명령은 전부 이 함수를 지나므로, 갱신을 한 자리에 두면
++    명령마다 흩어 놓지 않아도 된다.
++    """
+     if task_id is not None:
+-        return tasks.resolve_task(conn, task_id)
+-    task = tasks.next_task(conn)
+-    if task is None:
+-        raise TaskError("처리할 task 가 없다. `python -m harness board` 로 확인하라.")
++        task = tasks.resolve_task(conn, task_id)
++    else:
++        task = tasks.next_task(conn)
++        if task is None:
++            raise TaskError("처리할 task 가 없다. `python -m harness board` 로 확인하라.")
++    _touch_unit(task["id"])
+     return task
+ 
+ 
+@@ -276,15 +283,96 @@
+ 
+ 
+ def cmd_task_start(args) -> int:
+-    conn = db.connect()
++    """착수는 **관문 넷을 순서대로** 지난다 (#19).
++
++    회수 → 배타 → 시도 → (예산 + lease). 순서가 규율이다. 시도를 아끼려고
++    예산을 앞으로 당기고 싶어지지만, 그러면 한도가 한 칸 헐거워진다 —
++    이유는 (3) 에 적어 뒀다.
++    """
++    conn = db.connect()
++    root = _root()
++    durable, governor = _durable(), _governor()
++
++    #: (1) 죽은 실행을 회수한다. 크래시로 갇힌 시도를 되돌리는 유일한 통로다.
++    #:     쓸어 보지 못하면 착수하지 않는다 — 이 task 를 잡고 있는 죽은 자리가
++    #:     있는지 없는지 모르는 채로 미는 것이 가장 나쁘다 (fail-closed).
++    try:
++        swept = durable.sweep(conn, root=root)
++    except (durable.DurableError, OSError) as exc:
++        return _refused(exc)
++    for line in swept:
++        if line["reclaimed"]:
++            print(f"crash reclaim: {line['unit']} (task #{line['task_id']})"
++                  f" — {line['reason']}")
++        elif line["error"]:
++            print(f"회수 실패: {line['unit']} — {line['error']}")
++        elif line["verdict"] == durable.UNKNOWN:
++            print(f"판정 불가: {line['unit']} — {line['reason']}")
++
+     task = _pick_task(conn, args.id)
++
++    #: (2) 회수 뒤에도 살아 있는 자리가 있으면 **시도를 쓰기 전에** 멈춘다.
++    live = durable.unit_for_task(task["id"], root=root)
++    if live is not None:
++        print(f"task #{task['id']} 에 이미 살아 있는 실행 단위가 있다 — {live['id']}")
++        print("  같은 task 를 둘이 동시에 밀지 않는 것이 lease 의 목적이다.")
++        return 1
++
+     updated = tasks.start(conn, task["id"])
+     if updated["status"] == states.BLOCKED:
+         print(f"task #{task['id']} BLOCKED — {updated['blocked_reason']}")
+         return 1
++
++    #: (3) 예산 + lease 를 `governed_acquire` **하나로** 부른다.
++    #:
++    #:     `admit()` 의 `live_units` 부등호가 `>` 인 것은 **묻는 task 가 이미
++    #:     한 자리를 차지하고 있다**는 전제 위에 서 있다 (그 함수의 docstring).
++    #:     그래서 예산을 `tasks.start()` **앞으로** 당기면 한도가 한 칸
++    #:     헐거워진다 — 실측으로 자리 한도 4에서 다섯째 실행이 들어왔다.
++    #:     시도를 아끼려고 순서를 바꾸면 한도가 헐거워진다: 여기서는 한도가 이긴다.
++    #:
++    #:     넘었으면 `enforce()` 안에서 `tasks.block()` 이 사람 앞에 세운다.
++    #:     `BLOCKED` 해제는 `tasks.unblock()` 이고 그 함수가 전이 actor 를
++    #:     `"human"` 으로 못박는다 — 새 어휘를 만들지 않는다.
++    #:     lease 길이는 `durable.DEFAULT_LEASE_SECONDS` 를 그대로 쓴다.
++    #:     닻(ACP-0013)이 생기기 전에는 갱신이 불가능해서 TTL 을 길게 잡는
++    #:     수밖에 없었지만, 이제 `_pick_task()` 가 명령마다 갱신하고
++    #:     `judge()` 는 **닻이 살아 있으면 회수하지 않는다.** 길게 잡을 이유가
++    #:     사라졌고, 짧을수록 크래시를 빨리 잡는다.
++    try:
++        unit = governor.governed_acquire(conn, task["id"], root=root)
++    except governor.BudgetExhausted as exc:
++        print(str(exc))
++        return 1
++    except (governor.GovernorError, durable.DurableError, OSError) as exc:
++        tasks.block(conn, task["id"], f"실행 단위를 열지 못했다: {exc}",
++                    actor="orchestrator")
++        print(f"task #{task['id']} BLOCKED — 실행 단위를 열지 못했다: {exc}")
++        return 1
++
++    #: 폭주는 **판정만** 한다. 신호를 보내는 것은 `exec supervise` 의 일이다.
++    for signal in governor.detect(conn, root=root):
++        print(f"폭주 신호 [{signal.axis}] {signal.subject} — {signal.reason}")
++
+     print(f"task #{task['id']} → RUNNING"
+-          f" (attempt {updated['attempts']}/{updated['max_attempts']})")
++          f" (attempt {updated['attempts']}/{updated['max_attempts']},"
++          f" unit {unit['id']})")
+     print(f"objective: {updated['objective']}")
++
++    #: (4) 열린 채 끊긴 효과는 **다시 하지 않는다**. 적용됐는지 모르는 것을
++    #:     모르는 채로 재개하면 그 효과가 두 번 일어난다.
++    try:
++        state = durable.journal_state(
++            durable.run_id_for_task(task["id"]), root=root)
++    except (durable.DurableError, OSError) as exc:
++        state = {}
++        print(f"  journal 을 읽지 못했다 — {exc}")
++    for key in sorted(k for k, v in state.items()
++                      if v["phase"] == durable.OPEN):
++        print(f"  열린 효과 {key} — 적용됐는지 알 수 없다. 다시 하지 마라.")
++        print(f"    관찰한 사람이 답을 적는다: python -m harness exec resolve"
++              f" --task {task['id']} --key {key} --decision APPLIED|NOT_APPLIED")
++
+     for f in tasks.open_findings(conn, task["id"]):
+         print(f"  이번에 고쳐야 할 것 [{f['severity']}/{f['category']}] {f['detail']}")
+     return 0
+@@ -294,6 +382,7 @@
+     conn = db.connect()
+     task = _pick_task(conn, args.id)
+     tasks.transition(conn, task["id"], states.VERIFYING, "implementer", "구현 완료")
++    _release_unit(task["id"], "구현 완료 — RUNNING 을 떠난다")
+     print(f"task #{task['id']} → VERIFYING. `python -m harness test run` 으로 검증하라.")
+     return 0
+ 
+@@ -314,6 +403,7 @@
+     conn = db.connect()
+     task = _pick_task(conn, args.id)
+     tasks.block(conn, task["id"], args.reason)
++    _release_unit(task["id"], f"BLOCKED: {args.reason}")
+     print(f"task #{task['id']} → BLOCKED: {args.reason}")
+     return 0
+ 
+@@ -996,6 +1086,47 @@
+     return recovery
+ 
+ 
++def _durable():
++    """#19 실행 단위·저널. 부를 때 import 한다 (`_recovery` 참고)."""
++    from . import durable
++    return durable
++
++
++def _governor():
++    """#19 예산·폭주·정지. 부를 때 import 한다 (`_recovery` 참고)."""
++    from . import governor
++    return governor
++
++
++def _touch_unit(task_id: int) -> None:
++    """열린 실행 단위가 있으면 lease 를 **지금부터 다시 센다.**
++
++    닻(ACP-0013)이 살아 있는 동안에만 갱신된다. 갱신하지 못하는 것은 오류가
++    아니라 판정이다 — 이미 죽었다고 본 단위이고, 마무리는 `sweep()` 의
++    회수가 한다. 그래서 여기서 명령을 세우지 않는다.
++    """
++    durable = _durable()
++    try:
++        entry = durable.unit_for_task(task_id, root=_root())
++        if entry is not None:
++            durable.heartbeat(entry["id"], root=_root())
++    except (durable.DurableError, OSError) as exc:
++        print(f"[harness] lease 를 갱신하지 못했다 — {exc}", file=sys.stderr)
++
++
++def _release_unit(task_id: int, note: str) -> None:
++    """`RUNNING` 을 떠나는 자리에서 실행 단위를 놓는다.
++
++    없으면 아무것도 하지 않는다 — 놓을 것이 없는 것은 오류가 아니다.
++    """
++    durable = _durable()
++    entry = durable.unit_for_task(task_id, root=_root())
++    if entry is None:
++        return
++    durable.release(entry["id"], root=_root(), note=note)
++    print(f"  실행 단위 {entry['id']} 를 놓았다.")
++
++
+ def _refused(exc: Exception) -> int:
+     """예상된 거부·오류 하나. **사람 판단(2)이 아니라 실패(1)다.**"""
+     print(f"[harness] {exc}", file=sys.stderr)
+@@ -1187,6 +1318,115 @@
+         _print_human_required(report.action)
+         return EXIT_HUMAN
+     return EXIT_OK if report.ok else EXIT_FAIL
++
++
++# ------------------------------------------------------------ 실행 단위 (#19)
++
++def cmd_exec_sweep(args) -> int:
++    """죽은 실행 단위를 판정하고 회수한다. `task start` 와 **같은 통로**다."""
++    conn = db.connect()
++    durable = _durable()
++    try:
++        report = durable.sweep(conn, root=_root())
++    except (durable.DurableError, OSError) as exc:
++        return _refused(exc)
++    if not report:
++        print("실행 단위가 없다.")
++        return EXIT_OK
++    unjudged = 0
++    for line in report:
++        mark = "회수" if line["reclaimed"] else line["verdict"]
++        print(f"  [{mark}] {line['unit']}  task #{line['task_id']}"
++              f"  {line['reason']}")
++        if line["error"]:
++            print(f"      회수 실패: {line['error']}")
++        if line["verdict"] == durable.UNKNOWN or line["error"]:
++            unjudged += 1
++    #: 판정하지 못한 자리가 남았으면 성공이라고 답하지 않는다.
++    return EXIT_FAIL if unjudged else EXIT_OK
++
++
++def cmd_exec_supervise(args) -> int:
++    """한도·폭주선을 넘은 실행을 멈춘다 (`governor.supervise`).
++
++    죽이는 것은 등록된 자손 pid 뿐이다 — 그 관문은 `recovery` 쪽에 있고
++    여기서 더 약한 답을 새로 만들지 않는다.
++    """
++    conn = db.connect()
++    governor = _governor()
++    try:
++        report = governor.supervise(conn, root=_root(), stop=not args.no_stop)
++    except governor.GovernorError as exc:
++        return _refused(exc)
++    if not report:
++        print("살아 있는 실행 단위가 없다.")
++        return EXIT_OK
++    acted = 0
++    for line in report:
++        bits = []
++        if line["budget"]:
++            bits.append(f"예산 {line['budget']}")
++        if line["runaway"]:
++            bits.append("폭주 " + ",".join(line["runaway"]))
++        if line["stopped"]:
++            bits.append("정지됨")
++        print(f"  {line['unit']}  task #{line['task_id']}  "
++              + (" / ".join(bits) if bits else "정상"))
++        if line["error"]:
++            print(f"      {line['error']}")
++        if bits:
++            acted += 1
++    return EXIT_FAIL if acted else EXIT_OK
++
++
++def cmd_exec_provider_failure(args) -> int:
++    """외부 장애 한 건. **시도 예산을 먹지 않고** 다시 세운다.
++
++    먼저 실행 단위를 놓는다. `provider_retry` 는 살아 있는 단위가 있으면
++    거부하고(그 실행이 끝났다고 말할 근거가 그 함수에는 없다), 근거를 가진
++    것은 장애를 **관찰한** 이 명령이다. 그 함수의 docstring 이 가리키는
++    두 길("먼저 release 하거나 판정에 맡겨라") 중 앞의 것이다.
++    """
++    conn = db.connect()
++    durable = _durable()
++    _release_unit(args.task, f"provider 장애: {args.detail or args.status}")
++    try:
++        result = durable.provider_retry(
++            conn, args.task, status=args.status, detail=args.detail,
++            root=_root(), retry_after=args.retry_after)
++    except (durable.DurableError, OSError) as exc:
++        return _refused(exc)
++    print(f"task #{args.task}: {result['outcome']} ({result['decision']})")
++    print(f"  근거: {result['reason']}")
++    print(f"  provider 예산: {result['used']}/{result['budget']}")
++    if result["outcome"] == durable.ESCALATED:
++        print(f"  BLOCKED — {result['blocked_reason']}")
++        print("  해제는 사람의 일이다: python -m harness task unblock"
++              f" {args.task}")
++        return EXIT_FAIL
++    print(f"  {result['wait_seconds']:.0f}초 뒤에 다시 세운다"
++          f" (retry_at {result['retry_at']}). **이 명령은 잠들지 않는다.**")
++    return EXIT_OK
++
++
++def cmd_exec_resolve(args) -> int:
++    """열린 채 끊긴 효과에 **관찰의 답**을 적는다.
++
++    이 명령은 판정하지 않고 받아 적는다. `APPLIED`/`NOT_APPLIED` 밖의 값은
++    `durable.resolve_open` 이 거부한다 — 어휘의 근거를 두 곳에 두지 않는다.
++    """
++    durable = _durable()
++    run_id = durable.run_id_for_task(args.task)
++    try:
++        record = durable.resolve_open(
++            run_id, args.key, args.decision, root=_root(),
++            actor="human", reason=args.reason)
++    except (durable.DurableError, OSError) as exc:
++        return _refused(exc)
++    print(f"{run_id} / {args.key} ← {args.decision} (seq {record['seq']})")
++    print(f"  지금 상태: "
++          f"{durable.effect_status(run_id, args.key, root=_root())}")
++    return EXIT_OK
+ 
+ 
+ # --------------------------------------------------------------------- parse
+@@ -1458,6 +1698,33 @@
+     rc5 = rc.add_parser("restart", help="worker 를 새 폐기 사본에서 다시 등록")
+     rc5.add_argument("--worker", required=True)
+     rc5.set_defaults(fn=cmd_recover)
++
++    ex = sub.add_parser("exec", help="실행 단위 — 회수·정지·재개 (#19)"
++                        ).add_subparsers(dest="exec_cmd", required=True)
++    ex1 = ex.add_parser("sweep", help="죽은 실행 단위를 판정하고 회수한다")
++    ex1.set_defaults(fn=cmd_exec_sweep)
++    ex2 = ex.add_parser("supervise", help="한도·폭주를 넘은 실행을 멈춘다")
++    ex2.add_argument("--no-stop", action="store_true",
++                     help="판정만 하고 신호는 보내지 않는다")
++    ex2.set_defaults(fn=cmd_exec_supervise)
++    ex3 = ex.add_parser(
++        "provider-failure",
++        help="외부 장애로 끊긴 실행을 시도 소비 없이 다시 세운다")
++    ex3.add_argument("--task", type=int, required=True)
++    ex3.add_argument("--status", type=int,
++                     help="HTTP 상태 — durable.PROVIDER_STATUSES 가 판정한다")
++    ex3.add_argument("--detail", default="")
++    ex3.add_argument("--retry-after",
++                     help="provider 가 말한 대기 (초 또는 HTTP-date)")
++    ex3.set_defaults(fn=cmd_exec_provider_failure)
++    ex4 = ex.add_parser("resolve", help="열린 채 끊긴 효과에 관찰의 답을 적는다")
++    ex4.add_argument("--task", type=int, required=True)
++    ex4.add_argument("--key", required=True)
++    ex4.add_argument("--decision",
++                     help="durable.OBSERVATIONS 가 검사한다 "
++                          "(APPLIED / NOT_APPLIED)")
++    ex4.add_argument("--reason", default="")
++    ex4.set_defaults(fn=cmd_exec_resolve)
+     return p
+ 
+ 
+diff --git a/tests/test_durable.py b/tests/test_durable.py
+--- a/tests/test_durable.py
++++ b/tests/test_durable.py
+@@ -3247,22 +3247,34 @@
+ class GovernorBoundaryTest(GovernorTestBase):
+     """AC20 — 헌법 쪽 어휘를 넓히지 않는다."""
+ 
+-    def test_nothing_calls_this_module_yet(self):
+-        """지금 이것은 **부를 수 있는 판정**이지 지나가는 관문이 아니다."""
+-        callers = []
+-        for path in sorted((REPO_ROOT / "harness").glob("*.py")):
+-            if path.name == "governor.py":
+-                continue
+-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+-                names = []
+-                if isinstance(node, ast.Import):
+-                    names = [a.name for a in node.names]
+-                elif isinstance(node, ast.ImportFrom):
+-                    names = [a.name for a in node.names] + [node.module or ""]
+-                if any(name.split(".")[-1] == "governor" for name in names):
+-                    callers.append(f"{path.name}:{node.lineno}")
+-        self.assertEqual(callers, [],
+-                         "한계 절이 '아무것도 부르지 않는다' 고 적었는데 바뀌었다")
++    def test_cli_is_the_only_caller_of_this_module(self):
++        """배선된 뒤에도 **부르는 곳은 하나여야** 한다 (ACP-0011).
++
++        앞서 이 시험은 "아무도 부르지 않는다" 를 쟀다. 그것은 결함을 적어
++        둔 시험이었고 ACP-0011 이 그 결함을 없앴다. 없앴다고 시험을 지우면
++        그 자리에 아무 규율도 남지 않으므로, **더 센 것**으로 바꾼다:
++        관문을 부르는 곳이 여럿이면 "어디를 지나야 하는가" 에 답이 여럿이
++        되고 그중 하나만 빠뜨려도 관문이 아니다. 그래서 수를 센다.
++
++        `cli.py` 는 헌법 파일이라 에이전트가 두 번째 호출자를 만들 수 없다.
++        """
++        for target in ("durable", "governor"):
++            with self.subTest(module=target):
++                callers = []
++                for path in sorted((REPO_ROOT / "harness").glob("*.py")):
++                    if path.name in (f"{target}.py", "governor.py"):
++                        continue          # 계층 안쪽 import 는 세지 않는다
++                    tree = ast.parse(path.read_text(encoding="utf-8"))
++                    for node in ast.walk(tree):
++                        names = []
++                        if isinstance(node, ast.Import):
++                            names = [a.name for a in node.names]
++                        elif isinstance(node, ast.ImportFrom):
++                            names = ([a.name for a in node.names]
++                                     + [node.module or ""])
++                        if any(n.split(".")[-1] == target for n in names):
++                            callers.append(path.name)
++                self.assertEqual(sorted(set(callers)), ["cli.py"], callers)
+ 
+     def test_the_module_does_not_borrow_the_promotion_vocabulary(self):
+         self.assertFalse(hasattr(governor, "HUMAN_REQUIRED"))
+@@ -3315,7 +3327,7 @@
+         이름을 대고, 그 주장도 낡을 수 있다. 그래서 소스 전체에서 찾는다.
+         """
+         doc = inspect.getsource(governor)
+-        for name in ("nothing_calls_this_module_yet",
++        for name in ("cli_is_the_only_caller_of_this_module",
+                      "a_damaged_ledger_still_refuses_admission",
+                      "deleting_the_ledger_does_not_lower_the_occupancy_floor",
+                      "a_platform_without_proc_reports_no_runaway",
+diff --git a/tests/test_cli_plane.py b/tests/test_cli_plane.py
+--- a/tests/test_cli_plane.py
++++ b/tests/test_cli_plane.py
+@@ -323,9 +323,10 @@
+     `from .promotion import rollback as _r` 처럼 **이름을 골라 별칭으로**
+     끌어오면 빠져나간다 — 부르는 이름이 `_r` 이 되기 때문이다.
+ 
+-    그래서 미룬 import 는 형태 자체를 고정한다: 모듈 전체를 부르는 두 줄뿐이고,
+-    그 둘은 `_promotion()` `_recovery()` 안에 있다. 중간 wrapper 모듈을 함수
+-    안에서 부르는 길도 같이 닫힌다.
++    그래서 미룬 import 는 형태 자체를 고정한다: 모듈 전체를 부르는 **네
++    줄뿐이고**, 그 넷은 `_promotion()` `_recovery()` `_durable()` `_governor()`
++    안에 있다 (뒤의 둘은 ACP-0011 이 실행 경로를 배선하며 들어왔다). 중간
++    wrapper 모듈을 함수 안에서 부르는 길도 같이 닫힌다.
+     """
+     tree = ast.parse(source)
+     found: list = []
+@@ -1371,14 +1372,22 @@
+         """미룬 import 가 실제로 그 모듈을 준다 — 지연이 곧 부재는 아니다."""
+         self.assertIs(cli._promotion(), promotion)
+         self.assertIs(cli._recovery(), recovery)
++        from harness import durable, governor
++        self.assertIs(cli._durable(), durable)
++        self.assertIs(cli._governor(), governor)
+ 
+     #: 이 파일이 함수 안에서 부르는 harness import 전부. **모듈 전체를 부르는
+-    #: 두 줄뿐이다.** 이름을 골라 오는 형태(`from .promotion import rollback`)
++    #: 네 줄뿐이다.** 이름을 골라 오는 형태(`from .promotion import rollback`)
+     #: 는 별칭 한 번으로 이름 그물을 빠져나가므로 형태 자체를 고정한다.
++    #:
++    #: 뒤의 둘은 ACP-0011 이 넣었다. 재고가 늘어난 것은 **적어 두는 것**이지
++    #: 그물을 푸는 것이 아니다 — 형태 고정(모듈 전체 호출)은 그대로다.
+     DEFERRED_IMPORTS = [("_promotion", "from . import promotion"),
+-                        ("_recovery", "from . import recovery")]
+-
+-    def test_the_deferred_harness_imports_are_exactly_the_two_declared_ones(self):
++                        ("_recovery", "from . import recovery"),
++                        ("_durable", "from . import durable"),
++                        ("_governor", "from . import governor")]
++
++    def test_the_deferred_harness_imports_are_exactly_the_declared_ones(self):
+         self.assertEqual(deferred_harness_imports(CLI_SOURCE),
+                          self.DEFERRED_IMPORTS)
+ 
+@@ -1914,7 +1923,8 @@
+ })
+ 
+ #: #98 이 더한 것 전부.
+-ADDED_COMMANDS = frozenset({"candidate", "promote", "promotions", "recover"})
++ADDED_COMMANDS = frozenset({"candidate", "promote", "promotions", "recover",
++                            "exec"})  # exec 는 ACP-0011 이 넣었다
+ 
+ 
+ def top_level_commands() -> set:

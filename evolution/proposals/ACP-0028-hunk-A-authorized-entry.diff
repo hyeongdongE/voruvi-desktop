@@ -1,0 +1,26 @@
+--- a/company/db.py
++++ b/company/db.py
+@@ -344,6 +344,23 @@
+     return int(cur.lastrowid)
+ 
+ 
++def entry_was_authorized(conn: sqlite3.Connection, project_id: int,
++                         from_state: str, to_state: str) -> bool:
++    """이 간선을 **게이트를 통과해서** 지난 적이 있는가.
++
++    `gate_results` 는 통과도 실패도 남긴다. 통과한 줄이 하나도 없으면 그
++    상태를 그 길로 정당하게 얻은 것이 아니다 — 기록이 없던 시절의 것이거나
++    (legacy), 판정을 거치지 않고 얻은 것이다.
++    """
++    row = conn.execute(
++        "SELECT 1 FROM gate_results"
++        " WHERE project_id = ? AND from_state = ? AND to_state = ?"
++        " AND ok = 1 LIMIT 1",
++        (project_id, from_state, to_state),
++    ).fetchone()
++    return row is not None
++
++
+ # ------------------------------------------------------------------ 조회
+ 
+ def get_project(conn: sqlite3.Connection, project_id: int) -> sqlite3.Row | None:

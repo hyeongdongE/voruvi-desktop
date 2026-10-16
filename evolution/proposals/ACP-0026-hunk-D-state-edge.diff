@@ -1,0 +1,14 @@
+--- a/company/state.py
++++ b/company/state.py
+@@ -61,7 +61,10 @@ ALLOWED
+ ALLOWED: dict[str, frozenset[str]] = {
+     IDEA: frozenset({DISCOVERY}),
+     DISCOVERY: frozenset({VALIDATION}),
+-    VALIDATION: frozenset({PRODUCT_READY, PIVOT, KILLED}),
++    #: DISCOVERY 로 돌아가는 길은 **"더 알아본다" 판정이 있고, 그 판정이
++    #: 지금 보고서의 것이며, 아직 쓰이지 않았을 때만** 열린다. 게이트가 그
++    #: 셋을 본다 (`company/gates.py`).
++    VALIDATION: frozenset({PRODUCT_READY, PIVOT, KILLED, DISCOVERY}),
+     PRODUCT_READY: frozenset({DESIGNING}),
+     DESIGNING: frozenset({DESIGN_READY}),
+     DESIGN_READY: frozenset({BUILDING}),

@@ -1,0 +1,17 @@
+diff --git a/company/gates.py b/company/gates.py
+--- a/company/gates.py
++++ b/company/gates.py
+@@ -47,12 +47,13 @@
+ import sqlite3
+ from dataclasses import dataclass, field
+ 
+ from . import approvals, contracts, evidence, freshness, state
+ from .design import quality as design_quality
+ from .metrics import decision as metrics_decision
++from .product import lineage as product_lineage
+ 
+ #: 목표 상태 -> 그 상태로 넘어가기 위해 있어야 하는 Artifact
+ #:
+ #: 없는 상태는 요구 Artifact 가 없다는 뜻이다 (예: LAUNCHED). 상태를 넘기는
+ #: 것 자체가 일이 아니라, 일의 결과가 남아 있어야 넘어간다는 것이 규칙이다.
+ REQUIRED: dict[str, tuple[str, ...]] = {

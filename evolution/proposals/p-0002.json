@@ -1,0 +1,55 @@
+{
+  "ref": "p-0002",
+  "category": "SKILL",
+  "target": ".claude/skills/harness-loop",
+  "hypothesis": "리뷰에서 test_quality/major 지적이 서로 다른 task 2건에서 반복됐다. 루프 스킬에 이 실패 유형을 겨냥한 지침이 없기 때문이라고 본다. 지침을 추가하면 같은 지적이 다시 나오기 전에 걸러진다.",
+  "observation": {
+    "kind": "repeated_finding",
+    "key": "test_quality/major",
+    "occurrences": 2,
+    "task_ids": [
+      1,
+      2
+    ],
+    "evidence_ref": "task:1 task:2",
+    "samples": [
+      "실패 케이스 테스트가 없다. validation_requirements.checks 가 요구한 항목이다.",
+      "round-trip 테스트가 개행/공백이 없는 정상 문자열만 검사한다. 불변식을 주장하려면 깨질 만한 입력을 넣어야 한다."
+    ]
+  },
+  "fixtures": [
+    {
+      "id": "f-0002",
+      "signals": [
+        "checks",
+        "validation_requirements",
+        "실패",
+        "없다",
+        "요구한"
+      ],
+      "min_signals": 2,
+      "severity": "major",
+      "source_ref": "task:1",
+      "origin": "실패 케이스 테스트가 없다. validation_requirements.checks 가 요구한 항목이다."
+    },
+    {
+      "id": "f-0005",
+      "signals": [
+        "검사한다",
+        "공백이",
+        "깨질",
+        "넣어야",
+        "만한"
+      ],
+      "min_signals": 2,
+      "severity": "major",
+      "source_ref": "task:2",
+      "origin": "round-trip 테스트가 개행/공백이 없는 정상 문자열만 검사한다. 불변식을 주장하려면 깨질 만한 입력을 넣어야 한다."
+    }
+  ],
+  "created_at": "2026-08-18T13:08:39+00:00",
+  "evidence_verified": [
+    "task:1 (완료 확인)",
+    "task:2 (완료 확인)"
+  ]
+}

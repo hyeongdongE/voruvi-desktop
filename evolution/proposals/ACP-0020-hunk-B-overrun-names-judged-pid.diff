@@ -1,0 +1,35 @@
+diff --git a/harness/governor.py b/harness/governor.py
+--- a/harness/governor.py
++++ b/harness/governor.py
+@@ -806,20 +806,29 @@
+             continue                       # lease 시각을 읽지 못했다 — 판정 불가
+         overrun = -remaining
+         if overrun < RUNAWAY_OVERRUN_SECONDS:
+             continue
+         if durable.liveness(entry).verdict != durable.ALIVE:
+             continue                       # 죽었거나 판정 불가 — 폭주가 아니다
++        # `durable.liveness()` 는 닻(`anchor_pid`)이 있으면 닻을 본다. 그런데
++        # 이 문장은 취득 pid 를 적었다 — **판정하지 않은 pid 를 지목하는
++        # 진단문**이다. G0 파일럿에서 그 pid 를 `ps` 로 확인한 조사자가
++        # "거버너가 죽은 프로세스를 살아 있다고 오판한다" 는 틀린 결론을
++        # 48분간 유지했다. 진단문이 틀린 곳을 가리키면 조사가 그리로 간다.
++        judged = entry.get("anchor_pid") or entry.get("pid")
+         found.append(Signal(
+             LEASE_OVERRUN, str(entry.get("id")),
+-            f"lease 가 {overrun:.0f}초 전에 끊겼는데 pid {entry.get('pid')} 가 아직 "
++            f"lease 가 {overrun:.0f}초 전에 끊겼는데 pid {judged} 가 아직 "
+             f"살아 있다 (폭주선 {RUNAWAY_OVERRUN_SECONDS}초). 되살릴 수 없는 실행이다.",
+             {"overrun_seconds": round(overrun, 3),
+              "threshold": RUNAWAY_OVERRUN_SECONDS,
+              "unit": str(entry.get("id")),
+-             "task_id": entry.get("task_id"), "pid": entry.get("pid")}))
++             "task_id": entry.get("task_id"), "pid": judged,
++             # 취득 pid 도 남긴다. 닻이 있는 단위에서 이것이 죽어 있는 것은
++             # 정상이고, 그 사실이 기록에서 사라지면 안 된다.
++             "acquired_pid": entry.get("pid")}))
+     return found
+ 
+ 
+ def _descendant_signals(pid) -> list:
+     """한 pid 아래 프로세스가 너무 많다. `/proc` 이 없으면 **신호를 내지 않는다.**"""
+     number = recovery._assert_pid(os.getpid() if pid is None else pid)

@@ -1,0 +1,184 @@
+--- a/company/product/lead.py
++++ b/company/product/lead.py
+@@ -260,6 +260,72 @@
+ 
+     # -------------------------------------------------- PRODUCT_READY
+ 
++    def charter(self, project_id: int, *,
++                unvalidated_hypothesis: str,
++                behavioural_metrics: list[dict],
++                distribution: str,
++                exit_conditions: str,
++                known_refutations: list[str] | None = None) -> dict:
++        """Founder 가 승인할 실험의 헌장을 적는다.
++
++        **검증 결과가 아니다.** 판정을 읽기만 하고 바꾸지 않는다.
++
++        `known_refutations` 를 주지 않으면 **지금 ValidationReport 의 반박
++        관측을 그대로 옮긴다** — 지어내지도, 지우지도 않는다. 무엇을 알고도
++        만드는지가 이 칸이고, 비어 있으면 게이트가 거부한다.
++
++        직접 넘길 수도 있지만 **보고서에 없는 문장은 받지 않는다.** 받아 주면
++        이 함수가 반증을 지어내는 자리가 된다 — CLI 는 계획 파일의 값을 그대로
++        여기로 넘기므로, 막는 자리는 여기여야 한다 (독립 리뷰 지적 m4).
++
++        `source_artifacts` 는 여기서 정한다 — 지금 보고서와 지금 판정이다.
++        사람이 손으로 넣는 값이 아니다. 그래야 권한이 이 검증 주기에 묶인다.
++        """
++        report = self.company.artifact(project_id, contracts.VALIDATION_REPORT)
++        if report is None:
++            raise LeadError("ValidationReport 없이 실험을 정할 수 없다")
++        record = self.company.artifact(project_id, contracts.DECISION_RECORD)
++        if record is None:
++            raise LeadError(
++                "DecisionRecord 없이 실험을 정할 수 없다 — 무엇으로 판정했는지 "
++                "먼저 남겨야 한다")
++
++        in_report = {
++            str(claim.get("claim") or "").strip()
++            for claim in (report.get("evidence") or [])
++            if claim.get("stance") == contracts.REFUTES
++        }
++        refuted = [
++            line if isinstance(line, dict) else {"claim": str(line)}
++            for line in (known_refutations or [
++                {"claim": str(claim.get("claim") or "")}
++                for claim in (report.get("evidence") or [])
++                if claim.get("stance") == contracts.REFUTES
++            ])
++        ]
++        given = [str(line.get("claim") or "").strip() for line in refuted]
++        strayed = [line for line in given if line and line not in in_report]
++        if known_refutations and strayed:
++            raise LeadError(
++                f"보고서에 없는 반증을 헌장에 넣을 수 없다: {strayed[0]!r}. "
++                f"반증은 관측에서 나온다 — 지어낸 문장은 무엇을 알고도 만드는지를 "
++                f"말해 주지 않는다. 그 반박이 진짜면 먼저 관측으로 기록하라")
++        if not [line for line in given if line]:
++            raise LeadError(
++                "알려진 반증이 하나도 없다. 보고서에 반박 관측이 없으면 "
++                "`known_refutations` 를 사람이 적어야 한다 — 무엇을 알고도 "
++                "만드는지가 이 실험의 근거다. 지어내지 않는다")
++
++        return self.company.save_artifact(
++            project_id, contracts.EXPERIMENT_CHARTER,
++            unvalidated_hypothesis=str(unvalidated_hypothesis),
++            known_refutations=refuted,
++            behavioural_metrics=list(behavioural_metrics),
++            distribution=str(distribution),
++            exit_conditions=str(exit_conditions),
++            source_artifacts=[report["artifact_id"], record["artifact_id"]],
++        )
++
+     def specify(self, project_id: int,
+                 features: list[dict] | None = None,
+                 success_criteria: list[dict] | None = None,
+@@ -304,7 +370,19 @@
+             raise LeadError(
+                 "뒷받침되는 근거가 하나도 없다. 명세할 것이 아니라 더 알아볼 것이다"
+             )
+-        self._ensure_decision(project_id)
++        #: **실험 경로에서는 CONTINUE 를 요구하지 않는다.**
++        #:
++        #: 그 경로의 권한은 판정이 아니라 Founder 가 승인한 헌장이고, 그
++        #: 승인은 이미 `VALIDATION -> EXPERIMENT` 게이트가 받았다. 여기서
++        #: 다시 CONTINUE 를 요구하면 실험 제품은 명세될 수 없고, 그러면
++        #: `DESIGNING` 으로 갈 수 없어 경로가 막다른 골목이 된다
++        #: (독립 리뷰 실측).
++        #:
++        #: 검증을 우회하지 않는다 — 이렇게 만든 명세로도
++        #: `VALIDATION -> PRODUCT_READY` 는 열리지 않는다. 그 문은 verdict 를
++        #: 보고, verdict 는 그대로다.
++        if self.company.state_of(project_id) != state.EXPERIMENT:
++            self._ensure_decision(project_id)
+ 
+         derived = synthesis.insights_from(report)
+         merged = synthesis.merge_insights(derived, insights)
+--- a/company/lifecycle.py
++++ b/company/lifecycle.py
+@@ -20,6 +20,8 @@
+ 
+ from __future__ import annotations
+ 
++import json
++
+ import sqlite3
+ from pathlib import Path
+ 
+@@ -88,6 +90,33 @@
+     return lead(company(conn), sources, research_plan).validate(pid)
+ 
+ 
++def charter(conn: sqlite3.Connection, pid: int,
++            plan_path: str | Path) -> dict:
++    """실험 헌장을 만든다. **사람이 쓴 계획 파일**에서 읽는다.
++
++    무엇을 모르는 채로 만드는지, 무엇을 행동으로 잴지는 사람이 정한다 —
++    `specify()` 의 `features` 와 같은 규율이다. 반증만은 지어내지 않고
++    지금 ValidationReport 에서 그대로 옮긴다.
++
++    **관측 파일을 받지 않는다.** 헌장은 이미 저장된 보고서만 읽는다 — 읽지도
++    않을 파일을 요구하면 Founder 의 명령이 상관없는 산출물에 묶인다
++    (독립 리뷰 지적 m10).
++    """
++    raw = json.loads(Path(plan_path).read_text(encoding="utf-8"))
++    #: 관측 제공자를 **비워서** 만든다 — 헌장은 이미 저장된 보고서만 읽는다.
++    #: `lead()` 는 파일 제공자를 강제하므로 여기서는 부르지 않는다.
++    product = ProductGTMLead(
++        company(conn), product_skills.FixtureSourceProvider({}))
++    return product.charter(
++        pid,
++        unvalidated_hypothesis=raw["unvalidated_hypothesis"],
++        behavioural_metrics=raw["behavioural_metrics"],
++        distribution=raw["distribution"],
++        exit_conditions=raw["exit_conditions"],
++        known_refutations=raw.get("known_refutations"),
++    )
++
++
+ def decide(conn: sqlite3.Connection, pid: int, sources: str | Path) -> tuple[str, dict]:
+     """판정하고 **그 판정을 기록한다.**
+ 
+--- a/company/cli.py
++++ b/company/cli.py
+@@ -280,6 +280,15 @@
+     return 0
+ 
+ 
++def cmd_experiment(args) -> int:
++    conn = open_or_create(args)
++    charter = lifecycle.charter(conn, _pid(conn, args), args.plan)
++    print(f"ExperimentCharter {charter['artifact_id']} "
++          f"반증={len(charter['known_refutations'])} "
++          f"측정={len(charter['behavioural_metrics'])}")
++    return 0
++
++
+ def cmd_specify(args) -> int:
+     conn = open_or_create(args)
+     spec = lifecycle.specify(conn, _pid(conn, args), args.sources,
+@@ -447,6 +456,15 @@
+         sub.add_parser("decide", help="판정하고 DecisionRecord 로 남긴다")))
+     decide.set_defaults(fn=cmd_decide)
+ 
++    #: `--sources` 를 받지 않는다 — 헌장은 이미 저장된 보고서만 읽는다.
++    experiment = with_project(sub.add_parser(
++        "experiment",
++        help="ExperimentCharter 를 만든다 (Founder 승인 실험의 근거)"))
++    experiment.add_argument(
++        "--plan", required=True,
++        help="실험 계획 파일 (projects/<slug>/experiment.json)")
++    experiment.set_defaults(fn=cmd_experiment)
++
+     specify = with_research_plan(with_sources(with_project(
+         sub.add_parser("specify", help="사람이 정한 features 로 ProductSpec 을 적는다"))))
+     specify.add_argument("--inputs", required=True, help="사람 입력 파일")
+@@ -503,7 +521,7 @@
+ 
+     approve = with_project(sub.add_parser("approve", help="사람 승인을 남긴다"))
+     approve.add_argument("--subject", required=True,
+-                         help="승인 사안 (production release | scale investment | major pivot | shut down)")
++                         help="승인 사안 (production release | scale investment | major pivot | shut down | product experiment)")
+     approve.add_argument("--by", required=True, help="누가 결정했나")
+     approve.add_argument("--reject", action="store_true", help="반려로 남긴다")
+     approve.add_argument("--note", help="결정 메모")

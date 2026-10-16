@@ -1,0 +1,17 @@
+--- a/company/contracts/decision.py
++++ b/company/contracts/decision.py
+@@ -26,6 +26,14 @@ Field
+         Field("rationale", str),
+         Field("evidence", list),
+         # 측정 뒤의 판정은 아래 둘이 있어야 한다. 측정 전 판정(C3)에는 없다.
++        #: **이 판정이 어느 ValidationReport 에서 나왔는가.**
++        #:
++        #: `ProductSpec.source_artifacts` 와 같은 자리, 같은 이유다 — 판정의
++        #: 권한은 그것을 만든 보고서에 귀속된다. 이 칸이 없으면 "지금 보고서의
++        #: 판정인가" 를 구조로 물을 수 없고 문장이나 시각으로 짐작하게 된다.
++        #:
++        #: `schema_version` 은 올리지 않는다 (선택 칸, `product.py` 선례).
++        Field("source_artifacts", list, required=False),
+         Field("metrics_ref", str, required=False),
+         Field("next_hypothesis", str, required=False),
+     ),

@@ -1,0 +1,19 @@
+diff --git a/harness/cli.py b/harness/cli.py
+--- a/harness/cli.py
++++ b/harness/cli.py
+@@ -1549,6 +1549,15 @@
+     fd.add_argument("--task", type=int)
+     fd.set_defaults(fn=cmd_findings)
+ 
++    fr = fd_sub = fd.add_subparsers(dest="findings_cmd")
++    fres = fr.add_parser("resolve", help="지적사항 하나를 근거와 함께 닫는다")
++    fres.add_argument("--task", type=int)
++    fres.add_argument("--id", type=int, required=True, help="닫을 지적사항 번호")
++    fres.add_argument("--reason", required=True, help="왜 닫는가")
++    fres.add_argument("--evidence-run", type=int, required=True,
++                      help="그 판단을 받치는 통과 실행 (지금 지문의 것)")
++    fres.set_defaults(fn=cmd_findings_resolve)
++
+     ga = sub.add_parser("gate", help="완료 가능 여부만 확인")
+     ga.add_argument("--task", type=int)
+     ga.set_defaults(fn=cmd_gate)

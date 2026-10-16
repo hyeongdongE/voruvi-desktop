@@ -1,0 +1,17 @@
+diff --git a/company/contracts/__init__.py b/company/contracts/__init__.py
+--- a/company/contracts/__init__.py
++++ b/company/contracts/__init__.py
+@@ -33,12 +33,13 @@
+     PRODUCT_SPEC,
+     DESIGN_SPEC,
+     ENGINEERING_RESULT,
+     METRICS_SNAPSHOT,
+     DECISION_RECORD,
+     DESIGN_FEEDBACK,
++    RESEARCH_PLAN,
+ )
+ 
+ __all__ = [
+     "ALL_TYPES", "ArtifactError", "CLAIM", "Field", "RecordSpec", "Spec",
+     "CRITERION", "DIGEST", "FEATURE", "INSIGHT", "REFUTES", "SUPPORTS",
+     "claim", "criterion", "digest", "feature", "insight", "refutes",

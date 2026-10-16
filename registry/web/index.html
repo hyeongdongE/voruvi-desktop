@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verified Agent Catalog</title>
+<style>
+  :root {
+    --bg:#F6F6F3; --card:#fff; --ink:#171717; --sub:#767672; --line:#E4E4DE;
+    --ok:#17564A; --okSoft:#E3EEEA; --warn:#8A5A00; --warnSoft:#FBF1DD;
+    --bad:#9E2B1C; --badSoft:#F9E6E3;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",
+         "Noto Sans KR",sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lede { color:var(--sub); margin:0 0 8px; }
+  .note { color:var(--sub); font-size:13px; margin:0 0 24px; }
+  .legend { background:#fff; border:1px solid var(--line); border-radius:12px;
+            padding:16px; margin:0 0 24px; font-size:13px; }
+  .legend-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+                 gap:6px 16px; margin-top:8px; color:var(--sub); }
+  .legend code { background:var(--okSoft); color:var(--ok); padding:1px 6px;
+                 border-radius:4px; font-weight:700; }
+  .usable { font-size:12px; color:var(--sub); margin-top:6px; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px;
+          padding:7px 14px; font-size:13px; cursor:pointer; color:var(--ink); }
+  .chip[aria-pressed="true"] { border-color:var(--ok); background:var(--okSoft);
+          color:var(--ok); font-weight:700; }
+  .card { background:var(--card); border:1px solid var(--line);
+          border-radius:14px; padding:18px; margin-bottom:14px; }
+  .card.verified { border-left:4px solid var(--ok); }
+  .card.review_required { border-left:4px solid var(--warn); }
+  .card.rejected { border-left:4px solid var(--bad); }
+  .card.unverified { border-left:4px solid var(--line); }
+  .head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .name { font-weight:700; font-size:17px; }
+  .ver { color:var(--sub); font-size:13px; font-variant-numeric:tabular-nums; }
+  .badge { font-size:11px; font-weight:800; padding:3px 9px; border-radius:6px;
+           letter-spacing:.3px; }
+  .badge.verified { background:var(--okSoft); color:var(--ok); }
+  .badge.review_required { background:var(--warnSoft); color:var(--warn); }
+  .badge.rejected { background:var(--badSoft); color:var(--bad); }
+  .badge.unverified { background:#EDEDEA; color:var(--sub); }
+  .desc { margin:8px 0 12px; }
+  .row { display:flex; gap:8px; margin:6px 0; font-size:13px; }
+  .key { color:var(--sub); min-width:112px; flex-shrink:0; }
+  .tag { display:inline-block; background:#F1F1ED; border-radius:5px;
+         padding:2px 8px; margin:0 4px 4px 0; font-size:12px; }
+  .tag.human { background:var(--warnSoft); color:var(--warn); font-weight:700; }
+  details { margin-top:10px; }
+  summary { cursor:pointer; color:var(--ok); font-size:13px; font-weight:600; }
+  .checks { margin-top:10px; }
+  .check { display:flex; gap:8px; padding:5px 0; border-top:1px solid var(--line);
+           font-size:13px; }
+  .check b { min-width:96px; }
+  .pass { color:var(--ok); } .fail { color:var(--bad); }
+  .why { color:var(--bad); font-size:13px; margin-top:8px; }
+  .empty { color:var(--sub); padding:40px 0; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Agent Catalog</h1>
+  <p class="lede">지금 어떤 Agent 를 쓸 수 있고, <b>왜 믿을 수 있는지</b> 보는 곳입니다.</p>
+  <p class="note">사고파는 곳이 아닙니다. 검증은 <b>이 기계에서</b> 등록된 버전에
+    대해 실제로 돌려 본 결과이고, 버전이 바뀌면 다시 확인합니다.</p>
+
+  <div class="legend">
+    <b>검증은 다섯 가지를 실제로 돌려 봅니다</b>
+    <div class="legend-grid">
+      <div><code>static</code> 요구하는 권한이 하는 일과 맞는가</div>
+      <div><code>isolation</code> 격리된 임시 저장소에서 실제로 도는가</div>
+      <div><code>permission</code> 선언하지 않은 권한을 요구하지 않는가</div>
+      <div><code>capability</code> 선언한 일을 실제로 해내는가</div>
+      <div><code>capability_proof</code> <b>자기 자리의 일</b>을 해내는가</div>
+    </div>
+    <p class="note" style="margin:10px 0 0">
+      <code>capability</code> 는 매번 다른 표식을 저장소에 심고 그걸 대게 합니다 —
+      말만 하고 일하지 않는 Agent 를 가려냅니다.<br>
+      <code>capability_proof</code> 는 <b>Agent 마다 다른 과제</b>입니다. 검토자에게는
+      결함을 심어 둔 코드를 주고 그것만 정확히 짚는지 보고(없는 문제를 지어내면
+      떨어집니다), 구현자에게는 고치게 한 뒤 <b>그 코드를 실제로 실행</b>해 봅니다.
+      기획자에게는 목표에 없는 기능을 지어내는지 봅니다.</p>
+  </div>
+
+  <div class="filters" id="filters"></div>
+  <div id="list"><p class="empty">불러오는 중…</p></div>
+</div>
+<script>
+const LABEL = { verified:"Verified", review_required:"Review Required",
+                rejected:"Rejected", unverified:"미검증" };
+let ALL = [], active = null;
+
+function statusOf(a) {
+  return a.verification ? a.verification.status : "unverified";
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, c =>
+    ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+}
+function card(a) {
+  const st = statusOf(a), v = a.verification;
+  const caps = a.capabilities.map(c => `<span class="tag">${esc(c)}</span>`).join("");
+  const perms = a.permissions.map(p => `<span class="tag">${esc(p)}</span>`).join("");
+  const human = (a.human_only || []).map(p =>
+    `<span class="tag human">사람 승인: ${esc(p)}</span>`).join("");
+  const checks = v ? Object.entries(v.checks).map(([k, ok]) => `
+      <div class="check"><b>${esc(k)}</b>
+        <span class="${ok ? "pass" : "fail"}">${ok ? "통과" : "탈락"}</span>
+        <span>${esc((v.evidence || {})[k] || "")}</span></div>`).join("") : "";
+  const reasons = v && v.reasons.length
+    ? `<div class="why">${v.reasons.map(esc).join("<br>")}</div>` : "";
+  return `
+  <div class="card ${st}">
+    <div class="head">
+      <span class="name">${esc(a.name)}</span>
+      <span class="ver">v${esc(a.version)}</span>
+      <span class="badge ${st}">${LABEL[st]}</span>
+    </div>
+    <p class="desc">${esc(a.description)}</p>
+    <div class="row"><span class="key">Capability</span><span>${caps}</span></div>
+    <div class="row"><span class="key">Permission</span><span>${perms}${human}</span></div>
+    <div class="row"><span class="key">제작자</span><span>${esc(a.author) || "(밝히지 않음)"}
+      ${a.source ? " · " + esc(a.source) : ""}</span></div>
+    <div class="row"><span class="key">마지막 검증</span><span>${
+      v ? esc(v.verified_at) + " (v" + esc(v.version) + ")" : "아직 없음"}</span></div>
+    ${reasons}
+    ${v ? `<details${st === "verified" ? " open" : ""}>
+        <summary>왜 ${LABEL[st]} 인가 — 검증 근거</summary>
+        <div class="checks">${checks}</div></details>` : ""}
+    ${a.agent_id === "overreaching-reviewer" ? `<p class="usable">
+      이 Agent 는 <b>거부 사례</b>로 함께 보여 드립니다. 실제 작업에는
+      참여하지 않습니다.</p>` : ""}
+  </div>`;
+}
+function render() {
+  const list = document.getElementById("list");
+  const shown = active ? ALL.filter(a => a.capabilities.includes(active)) : ALL;
+  list.innerHTML = shown.length
+    ? shown.map(card).join("")
+    : `<p class="empty">해당하는 Agent 가 없습니다.</p>`;
+  document.querySelectorAll("#filters .chip").forEach(c =>
+    c.setAttribute("aria-pressed", String(c.dataset.cap === (active || ""))));
+}
+async function boot() {
+  try {
+    const [agents, vocab] = await Promise.all([
+      fetch("/api/agents").then(r => r.json()),
+      fetch("/api/capabilities").then(r => r.json()),
+    ]);
+    ALL = agents.agents;
+    const f = document.getElementById("filters");
+    f.innerHTML = [{ cap:"", label:`전체 (${ALL.length})` }]
+      .concat(vocab.capabilities.map(c => ({ cap:c, label:c })))
+      .map(x => `<button class="chip" data-cap="${x.cap}">${esc(x.label)}</button>`)
+      .join("");
+    f.addEventListener("click", e => {
+      const b = e.target.closest(".chip"); if (!b) return;
+      active = b.dataset.cap || null; render();
+    });
+    render();
+  } catch (err) {
+    document.getElementById("list").innerHTML =
+      `<p class="empty">Registry 에 닿지 못했습니다. <code>python -m registry serve</code> 가 떠 있는지 확인해 주세요.</p>`;
+  }
+}
+boot();
+</script>
+</body>
+</html>

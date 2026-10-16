@@ -1,0 +1,10 @@
+name: tracestat
+description: trace JSONL 을 읽어 agent/tool 별 성공·실패 수를 센다
+network: []
+filesystem:
+  read:
+    - _workspace
+  write:
+    - _workspace/tmp
+secrets: []
+risk: low

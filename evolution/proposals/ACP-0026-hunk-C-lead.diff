@@ -1,0 +1,21 @@
+--- a/company/product/lead.py
++++ b/company/product/lead.py
+@@ -198,6 +198,8 @@
+                 and not evidence.is_model_origin(c.get("source", ""))
+                 and c.get("evidence")],
+             verdict=_verdict(len(supporting), len(refuting)),
++            #: 이 보고서가 선 조사. 재진입 권한의 소진을 이것으로 판정한다.
++            source_artifacts=[brief["artifact_id"]],
+         )
+         self._record(
+             project_id, "ok",
+@@ -251,6 +253,9 @@
+                        f"뒷받침되는 근거 "
+                        f"{len(_weigh(_judged(report), report['hypothesis'])[0])}건"),
+             evidence=list(report["evidence"]),
++            #: **어느 보고서에서 나온 판정인가.** 게이트가 이것으로 "지금
++            #: 보고서의 판정인가" 를 묻는다 — 문장도 시각도 보지 않는다.
++            source_artifacts=[report["artifact_id"]],
+         )
+ 
+     # -------------------------------------------------- PRODUCT_READY

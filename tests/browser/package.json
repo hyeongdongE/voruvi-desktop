@@ -1,0 +1,10 @@
+{
+  "name": "ai-company-browser-quality",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Headless browser evidence capture for existing AI Company Tasks",
+  "dependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "playwright": "1.55.0"
+  }
+}

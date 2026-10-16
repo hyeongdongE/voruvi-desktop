@@ -1,0 +1,16 @@
+{
+  "goal": "logical company goal",
+  "completed": [],
+  "current": "current atomic work",
+  "next": ["next action"],
+  "changed_files": [],
+  "git": {"head": "full commit", "branch": "branch", "dirty": false, "changed_files": []},
+  "tasks": {"completed": [], "active": [], "blocked": []},
+  "decisions": [],
+  "findings": [],
+  "evidence": [],
+  "tests": {"last_run": "command", "result": "NOT_RUN"},
+  "background_processes": [],
+  "unresolved_questions": [],
+  "required_authority": []
+}

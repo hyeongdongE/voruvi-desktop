@@ -1,0 +1,83 @@
+# --------------------------------------------- 셸 합성 (state tamper 면제 한정)
+#
+# 아래 넷은 **면제를 주지 않는 조건**이지 새 탐지 규칙이 아니다.
+# `DB_TAMPER` 도 `DB_TAMPER_ALLOWED` 도 내용이 그대로다.
+#
+# root cause 는 탐지 실패가 아니었다 - 면제를 무시하고 스캔하면 모든 합성에서
+# 규칙이 payload 를 잡는다. 면제 단위(구간)가 임의의 추가 명령을 담을 수 있는데
+# 면제 판정이 그 단위의 **맨 앞만** 본 것이 전부였다.
+
+#: 면제를 **취소**하는 셸 중첩 구문.
+#:
+#: 여는 자리와 닫는 자리가 짝을 이루므로 정규식 분할로 독립 명령을 뽑아낼 수
+#: 없다. 그래서 나누는 대신 면제를 주지 않고 구간 전체를 검사한다.
+#:
+#: 여기 있는 것은 **셸 문법**이지 프로그램 이름이 아니다. 셸이 명령을 들여오는
+#: 구문은 유한하고 닫혀 있지만 프로그램 목록은 무한하다. 어떤 프로그램이
+#: 실행하든 payload 는 명령 문자열 안에 남아 있고 규칙이 그것을 본다.
+COMMAND_NESTING = re.compile(r"\$\(|\$\{|`|<<|\(|\{")
+
+#: 명령 경계로서의 줄바꿈. **줄 이음(`\` + 개행)은 제외한다** - 그것은 두 명령이
+#: 아니라 한 명령이 두 줄에 걸친 것이다.
+#:
+#: 이것으로 **쪼개지 않는다.** 면제 판정에만 쓴다. 쪼개면 `DB_TAMPER` 의 다중
+#: 낱말 규칙(`\bUPDATE\s+tasks\b` - `\s` 는 개행에 매칭된다)이 두 구간으로
+#: 갈라져 아무것도 안 걸린다. 실측으로 그렇게 차단이 허용으로 뒤집혔다.
+COMMAND_NEWLINE = re.compile(r"(?<!\\)\n")
+
+#: 상태 DB 파일 경로. `DB_TAMPER` 의 경로 규칙 둘과 같은 대상이다.
+STATE_DB_PATH = re.compile(r"harness\.db|company\.db", re.IGNORECASE)
+
+#: 줄 이음. 셸에서 `\` + 개행은 **아무 자리에서나** 지워지고 한 줄이 된다.
+#:
+#: 그래서 판정 전에 **먼저 없앤다.** 연산자 뒤(`> \<개행> <DB>`)만 받도록
+#: 정규식을 넓히면 연산자 **안**(`>\<개행>>`)과 fd 토큰 안(`1<\<개행>>`)이
+#: 남는다 - 실측으로 그 형태가 실제 bash 에서 상태 DB 에 append 됐다.
+#: 자리마다 정규식을 늘리는 대신 자리와 무관하게 제거하는 쪽이 닫힌다.
+LINE_CONTINUATION = re.compile(r"\\\n")
+
+#: 리다이렉트 **대상**.
+#:
+#: `REDIRECT_TO` 를 쓰지 않는 이유: 그쪽은 `(?<![-=<>!])` 로 `<>`(읽기·쓰기)를
+#: 일부러 제외하는데, 실측으로 `cat src 1<> <상태 DB>` 는 대상 앞부분을
+#: 덮어쓴다. 면제 취소 판정에는 그 형태도 봐야 한다.
+#:
+#: 대상 문자 클래스는 `\` 를 **포함한다.** 빼면 `_workspace\<DB>` 같은
+#: Windows 표기와 `_work\space/<DB>`(셸에서 이스케이프가 녹아 진짜 DB 가
+#: 된다)를 놓친다. `policy.py` 의 SEP 주석이 같은 원칙을 적어 두었다 -
+#: "경로 구분자는 / 와 \ 를 모두 받아야 한다".
+REDIRECT_TARGET = re.compile(
+    r"(?:\d*<>|\d*>>?|>&|&>|>\|)\s*([\'\"]?)([^\s|;&\'\"]+)\1"
+)
+
+
+def _line_is_exempt(line: str) -> bool:
+    """이 줄 하나가 '읽기뿐' 인가."""
+    # 줄 이음을 먼저 없앤다 - 셸이 그렇게 하기 때문이다. 자리마다 따로
+    # 받으려 하면 연산자 안·fd 토큰 안 같은 자리가 계속 남는다.
+    line = LINE_CONTINUATION.sub("", line)
+    if not DB_TAMPER_ALLOWED.match(line):
+        return False
+    if COMMAND_NESTING.search(line):
+        return False
+    for match in REDIRECT_TARGET.finditer(line):
+        if STATE_DB_PATH.search(normalize(match.group(2))):
+            return False
+    return True
+
+
+def exempt_from_tamper_scan(segment: str) -> bool:
+    """이 구간을 state tamper 검사에서 빼도 되는가.
+
+    면제는 "이 구간은 읽기뿐" 이라는 뜻이다. **모든 줄이 각각** 그 조건을
+    만족할 때만 준다. 한 줄이라도 아니면 구간 전체를 검사한다 - 쪼개지 않으므로
+    여러 낱말에 걸친 규칙이 잘리지 않는다.
+    """
+    return all(
+        _line_is_exempt(line)
+        for line in COMMAND_NEWLINE.split(segment)
+        if line.strip()
+    )
+
+
+# ------------------------------------------------------- 사람 전용 authority

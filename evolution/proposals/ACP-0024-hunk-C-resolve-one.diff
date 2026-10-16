@@ -1,0 +1,79 @@
+diff --git a/harness/tasks.py b/harness/tasks.py
+--- a/harness/tasks.py
++++ b/harness/tasks.py
+@@ -423,13 +423,69 @@
+     ).fetchall()
+ 
+ 
+-def resolve_findings(conn: sqlite3.Connection, task_id: int) -> int:
+-    cur = conn.execute(
+-        "UPDATE findings SET resolved = 1 WHERE task_id = ? AND resolved = 0",
++def resolve_finding(conn: sqlite3.Connection, task_id: int, finding_id: int,
++                    *, reason: str, evidence_run: int, fingerprint: str) -> None:
++    """지적 **하나**를 닫는다. 근거 없이는 닫히지 않는다.
++
++    앞서는 `resolve_findings(task_id)` 가 그 task 의 미해결 지적을 **한 번에**
++    resolved=1 로 바꿨고, `review pass` 가 그것을 무조건 불렀다. 그래서
++    `validate.py` 의 "미해결 blocker/major 가 있으면 acceptance 실패" 가지가
++    **닿을 수 없는 코드**가 됐다 — PASS 가 기록되는 순간 미해결이 0건이 되므로
++    그 조건이 참이 될 수 없다. 판정을 무력화한 것은 코드가 아니라 데이터였다.
++
++    그래서 넷을 요구한다.
++
++    1. **어느 지적인가** — 하나씩 지목한다. 통째로 닫는 길은 없다.
++    2. **어느 task 의 것인가** — 남의 task 의 지적을 닫지 못한다.
++    3. **무엇을 근거로** — 지금 지문에서 통과한 실행을 가리켜야 한다.
++       문장만으로는 닫히지 않는다.
++    4. **언제·어느 지문에서** — 낡은 근거로 닫는 것을 막는다.
++    """
++    row = conn.execute(
++        "SELECT * FROM findings WHERE id = ?", (finding_id,)
++    ).fetchone()
++    if row is None:
++        raise TaskError(f"지적사항 #{finding_id} 이 없다")
++    if row["task_id"] != task_id:
++        raise TaskError(
++            f"지적사항 #{finding_id} 은 task #{row['task_id']} 것이다. "
++            f"task #{task_id} 에서 닫을 수 없다"
++        )
++    if row["resolved"]:
++        raise TaskError(f"지적사항 #{finding_id} 은 이미 해소됐다")
++    if not (reason or "").strip():
++        raise TaskError("해소에는 이유가 필요하다")
++    run = conn.execute(
++        "SELECT * FROM runs WHERE id = ?", (evidence_run,)
++    ).fetchone()
++    if run is None:
++        raise TaskError(f"근거 실행 run#{evidence_run} 이 없다")
++    if run["task_id"] != task_id:
++        raise TaskError(
++            f"run#{evidence_run} 은 task #{run['task_id']} 것이다 — "
++            f"다른 task 의 실행을 근거로 쓸 수 없다"
++        )
++    if run["result"] != "pass":
++        raise TaskError(f"run#{evidence_run} 은 통과 기록이 아니다 ({run['result']})")
++    if run["fingerprint"] != fingerprint:
++        raise TaskError(
++            f"run#{evidence_run} 은 지문 {run['fingerprint']} 의 기록인데 "
++            f"지금은 {fingerprint} 다 — 낡은 근거로 닫을 수 없다"
++        )
++    conn.execute("UPDATE findings SET resolved = 1 WHERE id = ?", (finding_id,))
++    conn.execute(
++        "INSERT INTO finding_resolutions(finding_id, task_id, fingerprint,"
++        " reason, evidence_run, resolved_at) VALUES (?, ?, ?, ?, ?, ?)",
++        (finding_id, task_id, fingerprint, reason.strip(), evidence_run, db.now()),
++    )
++    conn.commit()
++
++
++def resolutions(conn: sqlite3.Connection, task_id: int) -> list[sqlite3.Row]:
++    return conn.execute(
++        "SELECT * FROM finding_resolutions WHERE task_id = ? ORDER BY id",
+         (task_id,),
+-    )
+-    conn.commit()
+-    return cur.rowcount
++    ).fetchall()
+ 
+ 
+ # --------------------------------------------------------------------- views

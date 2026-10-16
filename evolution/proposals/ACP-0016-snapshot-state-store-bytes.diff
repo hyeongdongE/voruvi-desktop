@@ -1,0 +1,38 @@
+diff --git a/tests/test_recovery.py b/tests/test_recovery.py
+--- a/tests/test_recovery.py
++++ b/tests/test_recovery.py
+@@ -3789,10 +3789,30 @@
+                 stores = sum((files / rel).stat().st_size
+                              for rel, _tables in state_digest.STATE_STORES
+                              if (files / rel).is_file())
+-                self.assertGreater(
+-                    stores, total // 2,
+-                    f"{home.name}: 저장된 {total} 바이트 중 상태 저장소 사본이"
+-                    f" {stores} 바이트")
++                #: **바이트 기대는 형식에 따라 갈린다.**
++                #:
++                #: ACP-0007 hunk B 가 적용된 뒤에 찍힌 스냅샷은 상태 저장소를
++                #: **사본 없이 해시로만** 기록한다. 그래서 "사본이 절반을
++                #: 넘는다" 는 단언은 hunk B 가 없앤 바로 그 결함을 요구하는
++                #: 것이 되고, 새 스냅샷이 하나라도 생기는 순간 영원히 실패한다
++                #: (실측: 첫 새 스냅샷이 생기자 승격 후 검증이 RECOVERY_REQUIRED
++                #: 로 끝났다 — `promo-20260827T014456-1ad1c9b5`).
++                #:
++                #: 지키려던 것은 "되돌릴 근거가 스냅샷에 있다" 이고, 그 근거는
++                #: 두 형식 모두에서 `state_stores` 의 sha256 이다. 그래서 그
++                #: 요구는 **양쪽 모두에 그대로** 걸고, 바이트만 형식에 맞춘다.
++                recorded = {e["path"] for e in manifest["state_stores"]}
++                self.assertEqual(
++                    recorded, {rel for rel, _t in state_digest.STATE_STORES})
++                for entry in manifest["state_stores"]:
++                    with self.subTest(store=entry["path"]):
++                        self.assertTrue(entry.get("sha256"), entry)
++                if stores:
++                    #: 옛 형식(hunk B 이전): 사본이 스냅샷의 대부분이었다.
++                    self.assertGreater(
++                        stores, total // 2,
++                        f"{home.name}: 저장된 {total} 바이트 중 상태 저장소"
++                        f" 사본이 {stores} 바이트")
+ 
+ 
+ class ProposalArtifactTest(unittest.TestCase):

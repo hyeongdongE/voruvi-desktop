@@ -1,0 +1,216 @@
+diff --git a/harness/durable.py b/harness/durable.py
+--- a/harness/durable.py
++++ b/harness/durable.py
+@@ -252,12 +252,12 @@
+   계층이 응답 코드를 직접 이 함수에 넘기는 것이고, 그 계층은 아직 이
+   저장소에 없다. 지금 이 함수가 주는 것은 "분류가 존재하고, 분류가 예산을
+   가르고, 두 예산이 섞이지 않는다" 까지다.
+-- **아무것도 자동으로 부르지 않는다.** `harness/durable.py` 를 import 하는
+-  모듈은 이 저장소에 없다(실측: `grep -rl durable harness/ docs/` 는 이
+-  파일 자신만 돌려준다). 실행 루프가 이
+-  판정을 지나가게 하려면 `cli.py`·`tasks.py`(둘 다 헌법 파일)가 이 모듈을
+-  불러야 하고, 그것은 사람의 패치다. 이 모듈은 **부를 수 있는 판정**이지
+-  아직 **지나가는 관문**이 아니다.
++- **이제 실행 경로가 지나간다** (ACP-0011). `harness/cli.py` 가
++  `task start` 에서 `sweep()` 과 `acquire()` 를, `task verify`/`task block`
++  에서 `release()` 를, `_pick_task()` 에서 `heartbeat()` 를 부른다. 부르는
++  곳은 `cli.py` **하나**이고 그 파일은 헌법 파일이다 (실측: 시험
++  `test_cli_is_the_only_caller_of_this_module`). 그 전까지 이 모듈은
++  **부를 수 있는 판정**이었지 지나가는 관문이 아니었다.
+ - **`recovery` 에 의도적으로 얹혀 있다.** 같은 질문에 더 약한 답을 새로
+   만들면 약한 쪽이 통로가 된다. 그래서 네 곳을 그대로 쓴다 —
+   `recovery._assert_descendant`(취득 시점의 출처 확인),
+@@ -444,6 +444,7 @@
+ 
+ __all__ = [
+     "DurableError",
++    "session_anchor",
+     "EXECUTION_DIR",
+     "ACTIVE",
+     "RELEASED",
+@@ -745,6 +746,58 @@
+     return "descendant"
+ 
+ 
++def session_anchor(pid=None) -> dict | None:
++    """이 실행을 띄운 **오래 사는 주체**를 조상 사슬에서 찾는다.
++
++    ## 규칙은 하나다 — 내 세션 밖에 있는 가장 가까운 조상
++
++    자율 실행에서 명령 하나는 **자기 세션에 격리돼** 뜬다(`setsid`). 그래서
++    "내 세션을 벗어나는 첫 조상" 은 정확히 그 명령을 띄운 주체다. 이 저장소
++    에서 실제로 잰 사슬:
++
++        python(cli)  sess 4120805
++        bash -c      sess 4120805   (세션 리더, 명령과 함께 죽는다)
++        claude       sess  342891   <- 세션이 다르다. **닻**. 그때 4.9일째였다
++        bash         sess  342891
++        tmux         sess  342890   (ppid 1)
++
++    ## 왜 인자로 받지 않는가
++
++    pid 를 받으면 두 길이 함께 열린다 — 곧 죽을 pid 를 적어 두고 회수(=시도
++    환불)를 받는 길, 영원히 사는 pid 를 적어 두고 회수를 막는 길.
++    `_assert_owned` 가 막는 것이 바로 그것이다. 조상 사슬과 세션 경계는
++    커널이 정하고 이 프로세스가 바꿀 수 없으므로, **고를 수 없는 값**이다.
++
++    ## 무엇을 닻으로 쓰지 않는가
++
++    pid 1 의 직계 자식(데몬·고아 뿌리, 위 사슬의 `tmux`)에는 매지 않는다.
++    그런 것은 사람이 로그아웃해도 남아서, 거기 매인 단위는 **영영 회수되지
++    않는다.** 닻을 찾지 못하면 `None` 이고 그때는 취득 프로세스 자신이
++    주체다 — 예전 그대로다. 판정하지 못한 것을 지어내지 않는다.
++    """
++    number = recovery._assert_pid(os.getpid() if pid is None else pid)
++    try:
++        mine = os.getsid(number)
++    except (OSError, AttributeError):
++        return None                       # 세션을 묻지 못하면 닻이 없다
++    fields = recovery._proc_stat_fields(number)
++    if not fields:
++        return None
++    current, seen = int(fields[1]), {number}
++    while current > 1 and current not in seen:
++        seen.add(current)
++        fields = recovery._proc_stat_fields(current)
++        if not fields:
++            return None                   # 사슬을 끝까지 읽지 못했다
++        parent, session = int(fields[1]), int(fields[3])
++        if session != mine:
++            if parent <= 1:
++                return None               # 데몬 뿌리에는 매지 않는다
++            return {"pid": current, "key": f"starttime:{fields[19]}"}
++        current = parent
++    return None
++
++
+ def _identity(pid: int) -> str | None:
+     """지금 그 pid 의 신원. 없으면 `""`, **판정하지 못하면 `None`.**"""
+     try:
+@@ -801,6 +854,17 @@
+             f"거부: 그런 프로세스가 없다 — pid {number}\n"
+             "  취득 시점에 살아 있지 않은 pid 에는 lease 를 주지 않는다.")
+     origin = _assert_owned(number)
++    #: 닻은 **취득 프로세스 자신이 주체일 때만** 쓴다.
++    #:
++    #: `pid=` 로 자손을 지목한 호출은 "저 프로세스가 이 일을 하고 있다" 고
++    #: 말한 것이고, 그 프로세스는 실제로 살아 있는 주체다. 그것을 조상으로
++    #: 갈아치우면 **그 자손이 죽어도 죽었다고 말하지 못한다** (실측: 그렇게
++    #: 했더니 `test_a_killed_process_is_detected_as_dead` 와
++    #: `test_heartbeat_refuses_when_the_owner_is_gone` 이 무너졌다).
++    #:
++    #: 닻이 필요한 것은 `origin == "self"` 인 경우뿐이다 — CLI 가 자기 자신을
++    #: 주체로 적는데 그 자신이 명령과 함께 곧 죽는, 바로 그 자리다.
++    anchor = session_anchor(number) if origin == "self" else None
+ 
+     started = _now()
+     entry = {
+@@ -814,6 +878,8 @@
+         "pid": number,
+         "pid_key": identity,
+         "origin": origin,
++        "anchor_pid": anchor["pid"] if anchor else None,
++        "anchor_key": anchor["key"] if anchor else "",
+         "state": ACTIVE,
+         "lease_seconds": int(lease_seconds),
+         "acquired_at": _iso(started),
+@@ -821,7 +887,9 @@
+         "lease_expires_at": _iso(started + timedelta(seconds=lease_seconds)),
+         "events": [],
+     }
+-    _event(entry, "acquire", f"task #{task_id} attempt {attempt} pid {number}")
++    _event(entry, "acquire",
++           f"task #{task_id} attempt {attempt} pid {number}"
++           + (f" 닻 {anchor['pid']}" if anchor else " 닻 없음"))
+     return _save(entry, root)
+ 
+ 
+@@ -837,12 +905,17 @@
+     if entry["state"] != ACTIVE:
+         raise DurableError(
+             f"거부: {entry['state']} 인 단위의 lease 는 갱신하지 않는다 — {entry['id']}")
+-    identity = _identity(entry["pid"])
+-    if identity is not None and str(entry.get("pid_key") or "") and \
+-            identity != entry["pid_key"]:
+-        raise DurableError(
+-            f"거부: 소유 프로세스가 이미 없다 — {entry['id']} (pid {entry['pid']})\n"
+-            f"  취득 시점 {entry['pid_key']!r} / 지금 {identity!r}")
++    #: 갱신은 "아직 살아 있다" 는 주장이다. 그래서 **주체에게** 다시 묻는다.
++    #: 판정을 여기서 새로 쓰지 않고 `liveness()` 를 그대로 쓴다 — 같은 질문에
++    #: 답이 둘이면 어느 쪽이 답인지가 규칙이 아니라 취향이 된다.
++    #: 판정하지 못했으면(`UNKNOWN`) 갱신을 허용한다: 모르는 것을 죽음으로
++    #: 취급하지 않는다.
++    verdict = liveness(entry)
++    if verdict.verdict == DEAD:
++        raise DurableError(
++            f"거부: 소유 프로세스가 이미 없다 — {entry['id']}\n"
++            f"  {verdict.reason}\n"
++            "  죽은 단위의 lease 는 갱신하지 않는다. 회수(reclaim)에 맡겨라.")
+     if lease_seconds is not None:
+         if not isinstance(lease_seconds, int) or isinstance(lease_seconds, bool) \
+                 or lease_seconds < 0:
+@@ -1003,24 +1076,37 @@
+ 
+ 
+ def liveness(entry: dict) -> Judgement:
+-    """그 pid 의 프로세스가 아직 그 프로세스인가. 사실 하나만 본다."""
+-    pid = entry.get("pid")
++    """**실행 주체**가 아직 그 프로세스인가. 사실 하나만 본다.
++
++    주체는 닻(`anchor_pid`)이 있으면 닻이고, 없으면 취득 프로세스다. 닻이
++    있는 단위에서 취득 프로세스의 죽음은 **정상**이다 (명령 하나가 끝난 것뿐
++    이다). 그것을 죽음의 근거로 쓰면 살아 있는 작업이 회수된다.
++    """
++    anchored = bool(entry.get("anchor_pid"))
+     try:
+-        number = recovery._assert_pid(pid)
++        number = recovery._assert_pid(
++            entry.get("anchor_pid") if anchored else entry.get("pid"))
+     except recovery.RecoveryError as exc:
+         return Judgement(UNKNOWN, f"pid 를 읽지 못했다 — {exc}")
+-    recorded = str(entry.get("pid_key") or "")
++    recorded = str((entry.get("anchor_key") if anchored
++                    else entry.get("pid_key")) or "")
+     if not recorded:
+         return Judgement(UNKNOWN, "취득 시점의 신원이 기록에 없다")
+     current = _identity(number)
+     if current is None:
+         return Judgement(UNKNOWN, "이 플랫폼에서는 pid 신원을 확인할 수 없다 (/proc 이 없다)")
+     if current == "":
+-        return Judgement(DEAD, f"그런 프로세스가 없다 — pid {number}")
++        #: 닻이 없을 때의 문장은 **예전 그대로** 둔다 — 다른 시험이 이
++        #: 문장을 잰다. 뜻이 같아도 문구를 바꾸면 그 시험이 무너진다.
++        return Judgement(DEAD,
++                         f"실행 주체가 사라졌다 — pid {number}" if anchored
++                         else f"그런 프로세스가 없다 — pid {number}")
+     if current != recorded:
+         return Judgement(
+             DEAD, f"pid 가 재사용됐다 — {number} (취득 {recorded} / 지금 {current})")
+-    return Judgement(ALIVE, f"프로세스가 살아 있다 — pid {number}")
++    return Judgement(ALIVE,
++                     f"실행 주체가 살아 있다 — pid {number}" if anchored
++                     else f"프로세스가 살아 있다 — pid {number}")
+ 
+ 
+ def judge(entry: dict, *, now: datetime | None = None) -> Judgement:
+diff --git a/harness/governor.py b/harness/governor.py
+--- a/harness/governor.py
++++ b/harness/governor.py
+@@ -120,12 +120,11 @@
+ 
+ ## 이 모듈이 강제하지 못하는 것 (한계 — 문장마다 실측이다)
+ 
+-- **아무것도 자동으로 부르지 않는다.** `harness/governor.py` 를 import 하는
+-  코드는 이 저장소에 없다 (실측: `grep -rl "import governor" harness/ company/`
+-  는 아무것도 돌려주지 않는다. 시험 `nothing_calls_this_module_yet` 이 같은
+-  것을 잰다). `durable` 과 같은 자리다 — 실행 루프가 이 관문을 지나가게
+-  하려면 `cli.py`·`tasks.py`(둘 다 헌법 파일)가 이 모듈을 불러야 하고 그것은
+-  사람의 패치다. 지금 이것은 **부를 수 있는 판정**이지 지나가는 관문이 아니다.
++- **이제 실행 경로가 지나간다** (ACP-0011). `harness/cli.py` 가
++  `task start` 에서 `governed_acquire()` 와 `detect()` 를, `exec supervise`
++  에서 `supervise()` 를 부른다. 부르는 곳은 `cli.py` **하나**이고 그 파일은
++  헌법 파일이다 (실측: 시험 `test_cli_is_the_only_caller_of_this_module`).
++  그 전까지 이것은 **부를 수 있는 판정**이었지 지나가는 관문이 아니었다.
+ - **예산은 시작을 막지 못하고 lease 를 막는다.** `attempts` 를 올리는 자리도
+   `RUNNING` 으로 보내는 자리도 `tasks.start()` 하나이고 `tasks.py` 는 헌법
+   파일이다. 그래서 `enforce()` 가 막는 것은 **실행 단위 취득**이고, 넘친

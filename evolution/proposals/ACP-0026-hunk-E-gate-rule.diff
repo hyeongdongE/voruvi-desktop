@@ -1,0 +1,75 @@
+--- a/company/gates.py
++++ b/company/gates.py
+@@ -137,6 +137,58 @@ QUALITY
+         _design_ready_problems,
+     ),
+ }
++#: **"더 알아본다" 판정 위에서만, 그 판정이 지금 것일 때만, 한 번만 열린다.**
++#:
++#: 실측(프로젝트 #5 Lumina): `decide -> MORE_RESEARCH` 는 상태를 VALIDATION 에
++#: 두는데 `discover` 는 DISCOVERY 에서만 돈다. 그래서 "더 알아보라" 는 판정을
++#: 받고 관측 17건을 모아도 그 조사를 OpportunityBrief 에 반영할 길이 없었다.
++#:
++#: 세 가지를 본다. 앞의 둘이 없으면 **stale authority** 이고, 셋째가 없으면
++#: **authority replay** 다. 둘 다 실측으로 도달했다:
++#:
++#:   판정만 보면   -> 새 검증 주기에서도 옛 MORE_RESEARCH 가 문을 연다
++#:   소산까지 보면 -> 같은 보고서로 두 번 되돌아갈 수 있다 (실제 전이 성공)
++#:
++#: 셋째 조건은 **권한의 소진**을 구조로 정의한다. 재진입의 효과는 새 조사이므로,
++#: 그 조사가 이미 일어났다면 보고서는 지금 조사 위에 선 것이 아니다.
++#:
++#: 판정 근거는 **artifact id 두 개의 포함 여부**뿐이다 — 문장도, 시각도,
++#: 생성 순서도 보지 않는다. 밝히지 않은 예전 기록은 **닫는 쪽**으로 판정한다.
++MORE_RESEARCH_DECISION = "iterate"
++
++
++def _more_research_reentry_problems(decision_record: dict,
++                                    report: dict,
++                                    brief: dict) -> list[str]:
++    made = str((decision_record or {}).get("decision") or "")
++    if made != MORE_RESEARCH_DECISION:
++        return [
++            f"다시 조사하러 돌아가려면 '더 알아본다' 판정이 있어야 한다 — "
++            f"지금 DecisionRecord 의 판정은 {made or '(없음)'!r} 다"
++        ]
++
++    came_from = [str(item) for item
++                 in ((decision_record or {}).get("source_artifacts") or [])]
++    now_report = str((report or {}).get("artifact_id") or "")
++    if now_report not in came_from:
++        return [
++            f"그 판정은 지금 보고서에서 나온 것이 아니다 — 판정의 출처는 "
++            f"{came_from or '(밝히지 않음)'} 인데 지금 보고서는 {now_report!r} 다. "
++            f"다시 알아보려면 지금 보고서 위에서 새로 판정해야 한다"
++        ]
++
++    stood_on = [str(item) for item
++                in ((report or {}).get("source_artifacts") or [])]
++    now_brief = str((brief or {}).get("artifact_id") or "")
++    if now_brief not in stood_on:
++        return [
++            f"이 판정으로는 이미 다시 조사했다 — 보고서가 선 조사는 "
++            f"{stood_on or '(밝히지 않음)'} 인데 지금 조사는 {now_brief!r} 다. "
++            f"다시 알아보려면 지금 조사 위에서 새로 검증하고 판정해야 한다"
++        ]
++    return []
++
++
+ #: 명세는 **validated 판정 위에서만** 서고, 자기가 어느 보고서에서 나왔는지
+ #: 말해야 한다.
+ #:
+@@ -162,6 +214,13 @@ QUALITY
+ QUALITY[(state.VALIDATION, state.PRODUCT_READY)] = (
+     (contracts.PRODUCT_SPEC, contracts.VALIDATION_REPORT),
+     product_lineage.gate_problems,
++)
++
++#: 다시 조사하러 돌아가는 문. 판정이 열고, 한 번 쓰면 닫힌다.
++QUALITY[(state.VALIDATION, state.DISCOVERY)] = (
++    (contracts.DECISION_RECORD, contracts.VALIDATION_REPORT,
++     contracts.OPPORTUNITY_BRIEF),
++    _more_research_reentry_problems,
+ )
+
+ #: 출시는 성공 기준 위에서만 이뤄진다. 만드는 것까지는 기준 없이도 된다.

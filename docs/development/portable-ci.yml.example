@@ -1,0 +1,33 @@
+# DRAFT ONLY. Not in .github/workflows; NOT activated or run on GitHub.
+# Enable only AFTER clean-source migration, Actions-cost approval, and review of
+# full immutable action SHAs. Official action tag SHA lookup was unavailable in
+# this session; placeholders intentionally make this non-deployable as-is.
+name: portable-source-checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@REPLACE_WITH_REVIEWED_FULL_COMMIT_SHA
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@REPLACE_WITH_REVIEWED_FULL_COMMIT_SHA
+        with:
+          python-version: '3.12'
+      - name: Deterministic disposable tests only
+        run: |
+          python --version
+          node --version
+          python -m unittest tests.test_migration_audit tests.test_knowledge_schema tests.test_verification_contract tests.test_registry_seed_sync -q
+          node --test tests/browser/assurance_model.test.js tests/browser/verification_presentation.test.js tests/browser/knowledge_workspace.test.js
+# No secrets, SSH, cloud auth, sudo, canonical DB/Vault/Root evidence, Provider
+# calls, deployment, artifact export, self-hosted runner or pull_request_target.
+# These checks cannot grant Company Gate VERIFIED or independent Review PASS.

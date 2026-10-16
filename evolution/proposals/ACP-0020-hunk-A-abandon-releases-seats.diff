@@ -1,0 +1,44 @@
+diff --git a/harness/cli.py b/harness/cli.py
+--- a/harness/cli.py
++++ b/harness/cli.py
+@@ -96,21 +96,40 @@
+     conn = db.connect()
+     goal = tasks.resolve_goal(conn, args.id)
+     pending = [
+         t for t in tasks.goal_tasks(conn, goal["id"])
+         if t["status"] != states.COMPLETED
+     ]
++    # 접는 goal 의 task 를 그대로 두면, RUNNING 인 것이
++    # `governor.occupancy()` 의 실행 자리를 영원히 차지한다. 그 자리는 goal 이
++    # 접혔는지 묻지 않고 세어지므로 다음 실행이 `live_units` 한도에 걸려
++    # 거부된다 (G0 파일럿 실측: goal #24 를 접은 뒤 task #119 가 104분간
++    # RUNNING 으로 남았고, 접은 지 57분 만에 정상 task 셋이 5/4 로 막혔다).
++    #
++    # 새 장치는 만들지 않는다. 아래 두 걸음은 `cmd_task_block` 이 이미 쓰는
++    # 것과 같다 — 접는 것은 task 하나를 막는 일이 goal 크기로 커진 것뿐이다.
++    closed = []
++    for task in pending:
++        if task["status"] == states.BLOCKED:
++            continue
++        tasks.block(conn, task["id"],
++                    f"goal #{goal['id']} 중단: {args.reason}",
++                    actor="orchestrator")
++        _release_unit(task["id"], f"goal #{goal['id']} 중단")
++        closed.append(task["id"])
+     conn.execute(
+         "UPDATE goals SET status = 'abandoned', updated_at = ? WHERE id = ?",
+         (db.now(), goal["id"]),
+     )
+     conn.commit()
+     db.log_event(conn, "cli", "goal abandon", args.reason, task_id=None)
+     print(f"goal #{goal['id']} 중단: {args.reason}")
+     if pending:
+         print(f"미완료로 남은 task {len(pending)}개: {[t['id'] for t in pending]}")
++    if closed:
++        print(f"실행 자리를 비우려고 BLOCKED 로 보낸 task: {closed}")
+     return 0
+ 
+ 
+ # --------------------------------------------------------------------- plan
+ 
+ PLAN_HELP = """계획 JSON 형식:

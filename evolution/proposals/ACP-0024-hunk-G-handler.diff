@@ -1,0 +1,27 @@
+diff --git a/harness/cli.py b/harness/cli.py
+--- a/harness/cli.py
++++ b/harness/cli.py
+@@ -519,6 +519,23 @@
+     return 1
+ 
+ 
++def cmd_findings_resolve(args) -> int:
++    """지적사항 하나를 닫는다. **통째로 닫는 길은 두지 않는다.**"""
++    conn = db.connect()
++    task = _pick_task(conn, args.task)
++    tasks.resolve_finding(
++        conn, task["id"], args.id,
++        reason=args.reason, evidence_run=args.evidence_run,
++        fingerprint=fingerprint.worktree_fingerprint(_root()),
++    )
++    print(f"지적사항 #{args.id} 해소 (run#{args.evidence_run} 근거)")
++    left = tasks.open_findings(conn, task["id"])
++    print(f"남은 미해결: {len(left)}건")
++    for f in left:
++        print(f"  #{f['id']} [{f['severity']}/{f['category']}] {f['detail']}")
++    return 0
++
++
+ def cmd_findings(args) -> int:
+     conn = db.connect()
+     task = _pick_task(conn, args.task)

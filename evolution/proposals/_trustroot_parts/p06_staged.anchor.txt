@@ -1,0 +1,6 @@
+STAGED_EXEC = re.compile(
+    r"(?i)(?:^|[|;&]\s*)\s*"
+    r"(python\d?|py|node|bun|deno|bash|sh|zsh|ksh|pwsh|powershell|perl|ruby|Rscript"
+    r"|env|nohup|xargs)\b"
+    r"|(?:^|[|;&]\s*)\s*\.{0,2}[/\\]"
+)

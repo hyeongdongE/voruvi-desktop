@@ -1,0 +1,14 @@
+diff --git a/harness/cli.py b/harness/cli.py
+--- a/harness/cli.py
++++ b/harness/cli.py
+@@ -583,7 +583,9 @@
+         return 1
+ 
+     tasks.transition(conn, task["id"], states.COMPLETED, "gate", "게이트 통과")
+-    tasks.resolve_findings(conn, task["id"])
++    #: 완료도 지적을 닫지 않는다. 완료 게이트는 **미해결 blocker/major 가 없을
++    #: 때만** 통과하므로(`validate.py`), 여기 남아 있는 것은 minor 뿐이고
++    #: 그것은 닫힌 것이 아니라 **남기기로 한 것**이다. 지우면 그 사실이 사라진다.
+     promoted = tasks.refresh_ready(conn, task["goal_id"])
+     print(f"\ntask #{task['id']} COMPLETED.")
+     if promoted:

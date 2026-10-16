@@ -1,0 +1,20 @@
+diff --git a/.claude/settings.json b/.claude/settings.json
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -57,12 +57,16 @@
+       "Edit(./company/contracts/**)",
+       "Write(./company/contracts/**)",
+       "Edit(./company/design/quality.py)",
+       "Write(./company/design/quality.py)",
+       "Edit(./company/metrics/decision.py)",
+       "Write(./company/metrics/decision.py)",
++      "Edit(./company/product/lineage.py)",
++      "Write(./company/product/lineage.py)",
++      "Edit(./company/research/necessity.py)",
++      "Write(./company/research/necessity.py)",
+       "Edit(./.mcp.json)",
+       "Write(./.mcp.json)",
+       "Edit(./.claude/skills/**)",
+       "Write(./.claude/skills/**)",
+       "Edit(./tools/**)",
+       "Write(./tools/**)",

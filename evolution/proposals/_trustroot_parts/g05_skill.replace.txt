@@ -1,0 +1,2 @@
+    if (policy.touches_beyond_reading(command, policy.ACTIVE_SKILLS)
+            or policy.writes_to_rule(command, policy.ACTIVE_SKILLS)):

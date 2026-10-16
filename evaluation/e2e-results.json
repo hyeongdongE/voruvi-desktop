@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "agent": "repo-analyst",
+  "rows": [
+    {
+      "repo": "click",
+      "url": "https://github.com/pallets/click.git",
+      "ref": "8.1.7",
+      "license": "BSD-3-Clause",
+      "files": 171,
+      "truth": {
+        "runners": [
+          "pytest"
+        ],
+        "test_dirs": [
+          "tests"
+        ],
+        "evidence": [
+          "tox.ini 에 pytest 가 있다",
+          "setup.cfg 에 pytest 가 있다"
+        ]
+      },
+      "result": "PASS",
+      "why": "시험 도구 ['pytest'] 와 시험 위치 ['tests'] 를 맞혔고, 없는 경로를 대지 않았다",
+      "seconds": 11.4
+    },
+    {
+      "repo": "requests",
+      "url": "https://github.com/psf/requests.git",
+      "ref": "v2.32.3",
+      "license": "Apache-2.0",
+      "files": 154,
+      "truth": {
+        "runners": [
+          "pytest"
+        ],
+        "test_dirs": [
+          "tests"
+        ],
+        "evidence": [
+          "tox.ini 에 pytest 가 있다",
+          "pyproject.toml 에 pytest 가 있다",
+          "Makefile 에 pytest 가 있다"
+        ]
+      },
+      "result": "PASS",
+      "why": "시험 도구 ['pytest'] 와 시험 위치 ['tests'] 를 맞혔고, 없는 경로를 대지 않았다",
+      "seconds": 12.8
+    },
+    {
+      "repo": "packaging",
+      "url": "https://github.com/pypa/packaging.git",
+      "ref": "24.1",
+      "license": "Apache-2.0",
+      "files": 110,
+      "truth": {
+        "runners": [
+          "pytest"
+        ],
+        "test_dirs": [
+          "tests"
+        ],
+        "evidence": [
+          "noxfile.py 에 pytest 가 있다"
+        ]
+      },
+      "result": "PASS",
+      "why": "시험 도구 ['pytest'] 와 시험 위치 ['tests'] 를 맞혔고, 없는 경로를 대지 않았다",
+      "seconds": 10.2
+    },
+    {
+      "repo": "chalk",
+      "url": "https://github.com/chalk/chalk.git",
+      "ref": "v5.3.0",
+      "license": "MIT",
+      "files": 60,
+      "truth": {
+        "runners": [
+          "ava",
+          "npm test"
+        ],
+        "test_dirs": [
+          "test"
+        ],
+        "evidence": [
+          "package.json scripts.test = 'xo && c8 ava && tsd'"
+        ]
+      },
+      "result": "PASS",
+      "why": "시험 도구 ['ava', 'npm test'] 와 시험 위치 ['test'] 를 맞혔고, 없는 경로를 대지 않았다",
+      "seconds": 11.4
+    }
+  ],
+  "summary": {
+    "PASS": 4
+  }
+}

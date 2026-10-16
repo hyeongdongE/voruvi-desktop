@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "require_complete_roster": true,
+  "departments": [
+    {
+      "department_id": "product-analysis",
+      "display_name": "Product & Analysis",
+      "description": "Frames product work and inspects repository facts before execution.",
+      "mapped_categories": ["foundation", "product"],
+      "mapped_capabilities": ["product.plan", "repo.analyze"],
+      "human_only": false,
+      "sort_order": 10,
+      "mapping_rationale": "Backed by the product-planner and repo-analyst production manifests."
+    },
+    {
+      "department_id": "design",
+      "display_name": "Design",
+      "description": "Defines user experience and interface design artifacts.",
+      "mapped_categories": ["design"],
+      "mapped_capabilities": ["ux.design", "ui.design"],
+      "human_only": false,
+      "sort_order": 20,
+      "mapping_rationale": "Backed by the UX and UI design production manifests."
+    },
+    {
+      "department_id": "engineering",
+      "display_name": "Engineering",
+      "description": "Designs technical structure and implements application, data, and performance work.",
+      "mapped_categories": ["architecture", "implementation"],
+      "mapped_capabilities": ["arch.design", "backend.implement", "db.migrate", "frontend.implement", "perf.optimize"],
+      "human_only": false,
+      "sort_order": 30,
+      "mapping_rationale": "Backed by architecture and implementation production manifests."
+    },
+    {
+      "department_id": "quality-security",
+      "display_name": "Quality & Security",
+      "description": "Tests, challenges, and independently reviews implementation quality and security.",
+      "mapped_categories": ["adversarial", "quality", "security"],
+      "mapped_capabilities": ["a11y.review", "quality.review", "security.review", "supply.review", "test.mutate", "test.run", "test.write"],
+      "human_only": false,
+      "sort_order": 40,
+      "mapping_rationale": "Backed by test, adversarial, code-review, and security-review production manifests."
+    },
+    {
+      "department_id": "operations-documentation",
+      "display_name": "Operations & Documentation",
+      "description": "Prepares releases and deployment material and maintains operator-facing documentation.",
+      "mapped_categories": ["documentation", "infra"],
+      "mapped_capabilities": ["deploy.prepare", "docs.write", "release.prepare"],
+      "human_only": false,
+      "sort_order": 50,
+      "mapping_rationale": "Backed by release-engineer and technical-writer production manifests."
+    },
+    {
+      "department_id": "human-governance",
+      "display_name": "Human Governance",
+      "description": "Human-only Authority and approval boundary; it is not staffed by AI employees.",
+      "mapped_categories": [],
+      "mapped_capabilities": [],
+      "human_only": true,
+      "sort_order": 60,
+      "mapping_rationale": "Backed by the existing Human Authority and Gate workflow boundary."
+    }
+  ],
+  "employees": [
+    {"employee_id":"emp_backend_implementer","display_name":"Rowan","department_id":"engineering","job_title":"Backend Engineer","agent_manifest_id":"backend-implementer","avatar_key":"avatar_backend_01","sort_order":10,"enabled":true},
+    {"employee_id":"emp_code_reviewer","display_name":"Mina","department_id":"quality-security","job_title":"Code Reviewer","agent_manifest_id":"code-reviewer","avatar_key":"avatar_review_01","sort_order":10,"enabled":true},
+    {"employee_id":"emp_database_implementer","display_name":"Dae","department_id":"engineering","job_title":"Database Engineer","agent_manifest_id":"database-implementer","avatar_key":"avatar_database_01","sort_order":20,"enabled":true},
+    {"employee_id":"emp_frontend_implementer","display_name":"Iris","department_id":"engineering","job_title":"Frontend Engineer","agent_manifest_id":"frontend-implementer","avatar_key":"avatar_frontend_01","sort_order":30,"enabled":true},
+    {"employee_id":"emp_performance_engineer","display_name":"Theo","department_id":"engineering","job_title":"Performance Engineer","agent_manifest_id":"performance-engineer","avatar_key":"avatar_performance_01","sort_order":40,"enabled":true},
+    {"employee_id":"emp_product_planner","display_name":"Hana","department_id":"product-analysis","job_title":"Product Planner","agent_manifest_id":"product-planner","avatar_key":"avatar_product_01","sort_order":10,"enabled":true},
+    {"employee_id":"emp_release_engineer","display_name":"Omar","department_id":"operations-documentation","job_title":"Release Engineer","agent_manifest_id":"release-engineer","avatar_key":"avatar_release_01","sort_order":10,"enabled":true},
+    {"employee_id":"emp_repo_analyst","display_name":"Sora","department_id":"product-analysis","job_title":"Repository Analyst","agent_manifest_id":"repo-analyst","avatar_key":"avatar_analysis_01","sort_order":20,"enabled":true},
+    {"employee_id":"emp_security_reviewer","display_name":"Nia","department_id":"quality-security","job_title":"Security Reviewer","agent_manifest_id":"security-reviewer","avatar_key":"avatar_security_01","sort_order":20,"enabled":true},
+    {"employee_id":"emp_solution_architect","display_name":"Leon","department_id":"engineering","job_title":"Solution Architect","agent_manifest_id":"solution-architect","avatar_key":"avatar_architecture_01","sort_order":50,"enabled":true},
+    {"employee_id":"emp_technical_writer","display_name":"June","department_id":"operations-documentation","job_title":"Technical Writer","agent_manifest_id":"technical-writer","avatar_key":"avatar_docs_01","sort_order":20,"enabled":true},
+    {"employee_id":"emp_test_adversary","display_name":"Kai","department_id":"quality-security","job_title":"Test Adversary","agent_manifest_id":"test-adversary","avatar_key":"avatar_adversary_01","sort_order":30,"enabled":true},
+    {"employee_id":"emp_test_engineer","display_name":"Maya","department_id":"quality-security","job_title":"Test Engineer","agent_manifest_id":"test-engineer","avatar_key":"avatar_test_01","sort_order":40,"enabled":true},
+    {"employee_id":"emp_ui_designer","display_name":"Ava","department_id":"design","job_title":"UI Designer","agent_manifest_id":"ui-designer","avatar_key":"avatar_ui_01","sort_order":10,"enabled":true},
+    {"employee_id":"emp_ux_designer","display_name":"Eli","department_id":"design","job_title":"UX Designer","agent_manifest_id":"ux-designer","avatar_key":"avatar_ux_01","sort_order":20,"enabled":true}
+  ]
+}

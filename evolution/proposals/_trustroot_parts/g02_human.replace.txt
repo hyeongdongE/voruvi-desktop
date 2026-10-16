@@ -1,0 +1,18 @@
+    found.extend(_scan(command, policy.HUMAN_AUTHORITY, "human_authority"))
+    # 표기 사본으로 한 번 더. 따옴표 한 쌍으로 낱말을 쪼개면 규칙이 payload 를
+    # 못 보는데, 셸은 그것을 그대로 이어 붙여 실행한다 (실측으로 승인이 생겼다).
+    spelled = policy.unspell(command)
+    if spelled != command:
+        found.extend(_scan(spelled, policy.HUMAN_AUTHORITY, "human_authority"))
+    # 따옴표를 존중해 나눈 구간으로 한 번 더. `-c` 안의 `;` 는 명령 경계가
+    # 아닌데 문자열 규칙은 그것을 경계로 보았고, 그래서 payload 가 빠져나갔다.
+    for segment in policy.shell_segments(command):
+        found.extend(_scan(segment, policy.HUMAN_AUTHORITY_SEGMENT, "human_authority"))
+        seg_spelled = policy.unspell(segment)
+        if seg_spelled != segment:
+            found.extend(
+                _scan(seg_spelled, policy.HUMAN_AUTHORITY_SEGMENT, "human_authority")
+            )
+    # 이력 되감기 - 대상 경로가 명령에 없어도 보호 파일이 원복된다.
+    found.extend(_scan(command, policy.VCS_ROLLBACK, "vcs_rollback"))
+    return found

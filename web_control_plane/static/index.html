@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Company 오피스</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">AI 오피스로 바로가기</a>
+  <header class="topbar">
+    <div class="brand"><p class="eyebrow">실제 상태로 움직이는 디지털 회사</p><h1>AI Company</h1></div>
+    <dl class="top-metrics" aria-label="회사 상태 요약">
+      <div><dt>작업 중</dt><dd id="header-working">0</dd></div>
+      <div><dt>대기 중</dt><dd id="header-available">0</dd></div>
+      <div><dt>차단</dt><dd id="header-blocked">0</dd></div>
+      <div><dt>확인 필요</dt><dd id="header-attention">0</dd></div>
+    </dl>
+    <div class="connection">
+      <span id="connection-status" class="status" data-state="INITIALIZING"
+            role="status" aria-live="polite">INITIALIZING</span>
+      <span id="last-sync">동기화 대기 중</span>
+    </div>
+  </header>
+  <div class="workspace">
+    <nav class="side-nav" aria-label="회사 화면">
+      <button id="assurance-open" type="button" data-shell-view="assurance" aria-selected="false">검증 작업 공간</button>
+      <button id="brain-open" type="button" data-shell-view="brain" aria-selected="false">Second Brain</button>
+      <button type="button" data-shell-view="office" aria-selected="true">오피스</button>
+      <button type="button" data-shell-view="tasks" aria-selected="false">업무</button>
+      <button type="button" data-shell-view="system" aria-selected="false">시스템</button>
+    </nav>
+    <main id="main" class="main-stage">
+      <section id="brain-workspace" class="view-panel brain-workspace" data-shell-panel="brain" hidden lang="en" aria-labelledby="brain-title">
+        <header class="brain-heading"><div><p class="assurance-kicker">YOUR KNOWLEDGE, CONNECTED</p><h2 id="brain-title">Second Brain</h2><p id="brain-subtitle">Explore your sources. Keep knowledge separate from proof.</p></div><label><span id="brain-language-label">Language</span><select id="brain-language" aria-label="Second Brain language"><option value="en">English</option><option value="ko">한국어</option></select></label></header>
+        <div class="brain-toolbar"><label><span id="brain-project-label">Project</span><select id="brain-project" aria-label="Second Brain project"><option value="">Choose a project</option></select></label><button id="brain-refresh" type="button">Refresh knowledge</button><button id="brain-account" type="button">Account access</button></div>
+        <p id="brain-status" class="brain-notice" role="status" aria-live="polite">Sign in with existing Project access to explore knowledge.</p>
+        <section class="brain-managed" aria-labelledby="brain-managed-title">
+          <div><p class="assurance-kicker" id="brain-storage-kicker">YOUR PROJECT LIBRARY</p><h3 id="brain-managed-title">Managed Knowledge</h3><p id="brain-managed-status">Select a Project to check storage access.</p></div>
+          <div class="brain-managed-actions"><button id="brain-managed-disconnect" type="button" hidden>Disconnect managed access</button><button id="brain-managed-reconnect" type="button" hidden>Reconnect retained library</button></div>
+          <p id="brain-source-boundary">Linked Source: read-only connection. Preview: temporary text only. Managed Knowledge: explicitly approved server copy, not verified knowledge.</p>
+        </section>
+        <details id="brain-issues" class="brain-connection" hidden><summary id="brain-issues-title">Source issues</summary><ul id="brain-issues-list"></ul></details>
+        <div class="brain-metrics"><div><span id="brain-notes-label">Knowledge & sources</span><strong id="brain-note-count">0</strong></div><div><span id="brain-links-label">Recorded relationships</span><strong id="brain-edge-count">0</strong></div><div><span id="brain-growth-label">Verified improvement</span><strong id="brain-improvement">NOT MEASURED</strong></div></div>
+        <details id="brain-connection" class="brain-connection"><summary id="brain-connection-title">Read a local Markdown folder</summary><p id="brain-privacy">Read-only snapshot, not continuous sync. Selected text is processed by this server only after consent. No AI calls. Hidden/config files and detected secrets are excluded; review sensitive files before choosing.</p><label class="brain-consent"><input id="brain-consent" type="checkbox"><span id="brain-consent-label">Allow transient processing of the selected Markdown files. Nothing is saved or promoted.</span></label><label for="brain-folder" id="brain-folder-label">Choose a folder</label><input id="brain-folder" type="file" webkitdirectory multiple accept=".md,.markdown"><p id="brain-folder-limit">Up to 20 Markdown files / 10 KB text per preview. Reselect to compare changes. Persistent Local Runner is not available.</p><button id="brain-disconnect" type="button">Clear snapshot</button></details>
+        <section id="brain-import-panel" class="brain-connection brain-import" aria-labelledby="brain-import-title" hidden>
+          <p class="assurance-kicker" id="brain-import-kicker">PREVIEW → MANAGED COPY</p><h3 id="brain-import-title">Choose what to keep</h3><p id="brain-import-diff"></p>
+          <div id="brain-import-files" class="brain-import-files"></div>
+          <p id="brain-retention">Only checked files will be stored as plaintext copies on this service, in a private owner-and-Project folder. Archive marks a copy inactive; history stays readable while connected. Disconnect revokes further access but does not erase data. Permanent erasure is not available yet. Local changes and deletions never overwrite or delete these copies automatically. Do not import secrets or sensitive personal data.</p>
+          <label class="brain-consent"><input id="brain-import-consent" type="checkbox"><span id="brain-import-consent-label">I approve storing these selected raw copies and retaining their version history. This is not validation, promotion or permission to send them to an Agent.</span></label>
+          <div class="brain-managed-actions"><button id="brain-import" type="button" disabled>Import selected files</button><span id="brain-import-summary" role="status"></span></div>
+        </section>
+        <section id="brain-runner-status" class="brain-context-record" aria-live="polite"></section>
+        <details id="brain-task-context-panel" class="brain-connection brain-task-context" hidden><summary id="brain-task-context-title">Knowledge for a Task</summary>
+          <p id="brain-task-context-policy">Prepare bounded reference excerpts for one approved Task. Raw references need explicit selection; preparation does not run an Agent or grant execution permission.</p>
+          <label for="brain-context-task" id="brain-context-task-label">Task</label><select id="brain-context-task"></select><button id="brain-context-open-task" type="button">Open Task &amp; verification</button>
+          <p id="brain-context-status" role="status"></p><div id="brain-context-criteria"></div><div id="brain-context-choices" class="brain-import-files"></div>
+          <label class="brain-consent"><input id="brain-context-canonical" type="checkbox"><span id="brain-context-canonical-label">Also search permitted current Canonical knowledge. Never auto-select Raw or Superseded notes.</span></label>
+          <label class="brain-consent"><input id="brain-context-consent" type="checkbox"><span id="brain-context-consent-label">Allow selected excerpts (up to 2,000 characters each / 6 KB total) as untrusted references for this exact Task contract. This does not approve AI execution or change requirements.</span></label>
+          <button id="brain-context-prepare" type="button" disabled>Prepare Task context</button>
+          <div id="brain-context-history"></div>
+        </details>
+        <div class="brain-controls"><label class="brain-search"><span id="brain-search-label">Search knowledge</span><input id="brain-search" type="search" placeholder="Search notes, lessons, and sources" maxlength="160"></label><label><span id="brain-filter-label">Type</span><select id="brain-filter"><option value="all">All types</option><option value="source">Local sources</option><option value="experience">Experience</option><option value="concept">Concepts</option></select></label><label><span id="brain-edge-filter-label">Relationship</span><select id="brain-edge-filter"><option value="all">All relationships</option><option value="WIKILINK">Wikilink</option><option value="KNOWLEDGE_LINK">Knowledge link</option><option value="CONTEXT_INCLUDED">Prepared Task context</option><option value="TASK_EXPERIENCE">Task → Experience</option><option value="SOURCE_EVIDENCE">Source → Evidence</option><option value="SUPERSEDED_BY">Superseded by</option></select></label></div>
+        <div class="brain-tabs" role="group" aria-label="Knowledge views"><button id="brain-list-tab" type="button" aria-pressed="true">Explorer</button><button id="brain-graph-tab" type="button" aria-pressed="false">Graph</button><button id="brain-evolution-tab" type="button" aria-pressed="false">Evolution</button></div>
+        <div class="brain-layout"><section class="brain-canvas" aria-label="Knowledge explorer"><div id="brain-list"></div><div id="brain-graph-panel" hidden><div class="brain-zoom"><button id="brain-zoom-in" type="button" aria-label="Zoom in">+</button><button id="brain-zoom-out" type="button" aria-label="Zoom out">−</button><button id="brain-reset" type="button">Reset view</button><span id="brain-drag-hint">Drag to pan · select a node</span></div><svg id="brain-graph" viewBox="0 0 900 600" role="group" aria-label="Knowledge relationship graph"></svg><p id="brain-graph-legend">Links reflect recorded relationships, not validation or causality.</p></div><div id="brain-evolution" hidden></div></section><aside id="brain-detail" class="brain-detail" aria-live="polite"><h3>Select a note</h3><p>Its actual source, revision and relationships will appear here.</p></aside></div>
+      </section>
+      <section id="assurance-workspace" class="view-panel assurance-workspace" data-shell-panel="assurance" hidden lang="en" aria-labelledby="assurance-title">
+        <header class="assurance-heading">
+          <div class="assurance-identity"><img id="assurance-logo" alt="AI Supervisor" width="512" height="512" src="data:image/png;base64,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"><div><p class="assurance-kicker">AI SUPERVISOR</p><h2 id="assurance-title">Understand the outcome.</h2><p>ORCHESTRATE. VERIFY. LEARN.</p></div></div>
+          <span class="assurance-mode">INTERNAL PREVIEW</span>
+          <button id="assurance-browse" type="button" aria-expanded="false" aria-controls="assurance-navigation">Projects and history</button>
+        </header>
+        <div class="supervisor-grid">
+        <aside id="assurance-navigation" class="supervisor-sidebar" aria-label="Workspace navigation">
+          <div id="verification-project-picker" hidden><label for="verification-project">Project</label><select id="verification-project" aria-label="Project"></select></div>
+          <p class="assurance-kicker" data-ui="workspace">WORKSPACE</p>
+          <h3 data-ui="workHistory">Your work, in context</h3>
+          <button id="assurance-new" type="button" data-ui="newRequest">+ New request</button>
+          <p id="assurance-project" class="assurance-meta">Configured project</p>
+        <div class="assurance-controls">
+          <div><label for="assurance-task">Recorded work</label><select id="assurance-task" aria-label="Recorded work"><option value="">Select a task</option></select></div>
+          <button id="assurance-refresh" type="button">Refresh records</button>
+        </div>
+        <nav id="assurance-recent" aria-label="Recent tasks"></nav>
+        <div class="supervisor-sidebar-footer"><label for="assurance-language">Language / 언어</label><select id="assurance-language" aria-label="Interface language"><option value="en">English</option><option value="ko">한국어</option></select><button id="assurance-settings" type="button" data-ui="settings">Access and approvals</button><p class="assurance-meta" data-ui="scopeNote">Only records in this server's configured scope.</p></div>
+        </aside>
+        <div class="supervisor-main">
+        <p class="assurance-intro" data-ui="intro">From a clear request to evidence you can trust.</p>
+        <p id="assurance-sync" class="assurance-meta" role="status" aria-live="polite">Open the workspace to load canonical records.</p>
+        <p id="assurance-error" class="assurance-alert" role="alert" hidden></p>
+        <details id="verification-connections" class="provider-connections" hidden>
+          <summary data-ui="toolConnections">AI tool connections</summary>
+          <p id="verification-connection-fee" class="assurance-meta"></p>
+          <p id="verification-connection-policy" class="assurance-meta"></p>
+          <ul id="verification-connection-options"></ul>
+          <p id="verification-deterministic-path" class="assurance-meta"></p>
+        </details>
+        <div class="assurance-mobile-tabs" role="group" aria-label="Workspace panels"><button id="assurance-request-tab" type="button" aria-pressed="true">Request and context</button><button id="assurance-evidence-tab" type="button" aria-pressed="false">Checks and evidence</button></div>
+        <div id="assurance-layout" class="assurance-layout" data-mobile-pane="request">
+          <section class="assurance-context" aria-labelledby="assurance-request-title">
+            <div class="assurance-section-heading"><p class="assurance-kicker" data-ui="conversation">REQUEST AND ACTIVITY</p><h3 id="assurance-request-title" data-ui="headline">What would you like to get done?</h3><p class="assurance-meta" data-ui="honestContext">Your original request, followed by actual system records. Not a simulated AI conversation.</p></div>
+            <div id="assurance-thread" class="assurance-thread" tabindex="0" role="region" aria-label="Original request and recorded context"><p class="assurance-empty">Select recorded work to see the original request. This is not an AI chat session.</p></div>
+            <div id="assurance-composer-slot"></div>
+            <form id="assurance-search-form" class="assurance-search"><label for="assurance-query">Find in this task's records</label><div><input id="assurance-query" type="search" maxlength="300" autocomplete="off" placeholder="Search a criterion, finding or evidence ID"><button type="submit">Find</button></div><p class="assurance-meta">Local text search only. No model call, approval or revalidation.</p></form>
+            <ul id="assurance-search-results" class="assurance-search-results" tabindex="0" aria-label="Matching records" aria-live="polite"></ul>
+          </section>
+          <section class="assurance-evidence" aria-labelledby="assurance-evidence-title">
+            <div class="assurance-section-heading"><p class="assurance-kicker" data-ui="inspector">WORK INSPECTOR</p><h3 id="assurance-evidence-title" data-ui="criteriaEvidence">Criteria and evidence</h3></div>
+            <div id="assurance-verdict" class="assurance-verdict"><strong>UNKNOWN</strong><p>Select a task. Completion and current verification are different.</p></div>
+            <section id="verification-controls" hidden aria-labelledby="verification-controls-title">
+              <h4 id="verification-controls-title" data-ui="approvalPanel">Requirements and approval</h4>
+              <section class="verification-execution" aria-label="Execution status and next step">
+                <p id="verification-progress" class="assurance-kicker">NOT REQUESTED</p>
+                <dl class="verification-stages" aria-label="Separate server verification decisions">
+                  <div><dt data-ui="testStage">Tests</dt><dd id="verification-stage-test">Unknown</dd></div>
+                  <div><dt data-ui="reviewStage">Independent Review</dt><dd id="verification-stage-review">Unknown</dd></div>
+                  <div><dt data-ui="completionStage">Final completion</dt><dd id="verification-stage-completion">Not complete</dd></div>
+                </dl>
+                <p id="verification-next" class="assurance-meta"></p>
+                <p id="verification-cost" class="assurance-meta">Actual cost is not recorded yet.</p>
+                <details id="verification-review-prerequisites" hidden><summary data-ui="reviewPrerequisites">Why Review cannot run</summary><ul id="verification-review-blockers" class="verification-review-blockers"></ul></details>
+                <details><summary data-ui="executionProfile">Approved execution profile</summary><p id="verification-profile" class="assurance-meta"></p></details>
+              </section>
+              <label for="verification-criteria" data-ui="completionCriteria">Completion criteria</label><textarea id="verification-criteria" rows="4" maxlength="15000"></textarea>
+              <p id="verification-version" class="assurance-meta"></p>
+              <details><summary>Target Commit and provenance</summary><p id="verification-target" class="assurance-meta"></p></details>
+              <button id="verification-save" type="button" data-ui="saveVersion">Save a new version</button>
+              <details id="verification-budget" open><summary>Spending permission</summary>
+              <label for="verification-cap" data-ui="executionCap">Maximum for this execution (USD)</label><input id="verification-cap" inputmode="decimal" value="0.00" autocomplete="off">
+              <label for="verification-limit" data-ui="projectCap">Project spending ceiling (USD)</label><input id="verification-limit" inputmode="decimal" value="0.00" autocomplete="off">
+              </details>
+              <button id="verification-approve" type="button" data-ui="approveBudget">Approve criteria and budget</button>
+              <button id="verification-run" type="button" disabled data-ui="runVerification">Run verification</button>
+              <button id="verification-cancel" type="button" hidden data-ui="cancelExecution">Cancel test execution</button>
+              <button id="verification-refresh" type="button" data-ui="refreshExecution">Refresh execution status</button>
+              <button id="verification-revalidate" type="button" hidden>Prepare revalidation</button>
+              <p id="verification-status" role="status" aria-live="polite">Approval is separate from execution and verification.</p>
+            </section>
+            <details id="assurance-recorded-details" open><summary>Detailed verification records</summary>
+            <h4>Acceptance criteria</h4><ol id="assurance-criteria" class="assurance-records"><li>No task selected.</li></ol>
+            <h4>Recorded checks</h4><ul id="assurance-runs" class="assurance-records"><li>No task selected.</li></ul>
+            <h4>Findings</h4><ul id="assurance-findings" class="assurance-records"><li>No task selected.</li></ul>
+            <h4>Evidence references</h4><ul id="assurance-evidence-refs" class="assurance-records"><li>No task selected.</li></ul>
+            <details class="assurance-history"><summary>State history and provenance</summary><ul id="assurance-history" class="assurance-records"></ul></details>
+            </details>
+            <p class="assurance-boundary">Access and approvals opens the existing authorized System view. Submitting a request does not approve criteria, start verification or complete work. Recorded evidence is not a claim of current freshness.</p>
+          </section>
+        </div>
+        </div>
+        </div>
+      </section>
+      <section class="view-panel office-home" data-shell-panel="office" aria-labelledby="office-visual-title">
+        <div class="office-heading">
+          <div><p class="eyebrow">실시간 회사 공간</p><h2 id="office-visual-title">AI 오피스</h2></div>
+          <p id="monitor-message" class="monitor-message" aria-live="polite">회사 원본 상태를 불러오는 중…</p>
+        </div>
+        <div id="office-renderer-panel" class="office-renderer" data-renderer-state="loading">
+          <div class="office-renderer-toolbar">
+            <p id="office-renderer-status" role="status" aria-live="polite">AI 오피스를 불러오는 중…</p>
+            <div class="office-tools">
+              <span class="truth-note">Office Projection v1 · 상태 표시 전용</span>
+            </div>
+          </div>
+          <div id="office-stage" class="office-stage" tabindex="0"
+               aria-label="AI 오피스. 한 손가락으로 이동하고, 오므려 확대하고, 탭하여 상세 정보를 엽니다. 두 번 탭하면 전체 보기로 돌아갑니다."></div>
+          <p id="office-renderer-detail" class="office-renderer-detail" hidden aria-live="polite"></p>
+          <p class="office-help">드래그 이동 · 오므려 확대 · 탭 상세보기 · 두 번 탭 전체보기<span class="truth-help">화면 동작은 회사 상태를 변경하지 않습니다.</span></p>
+        </div>
+        <section class="work-composer" aria-labelledby="work-composer-title">
+          <button id="work-composer-toggle" class="work-composer-toggle" type="button"
+                  aria-expanded="false">업무 지시하기</button>
+          <form id="work-request-form" class="work-request-form">
+            <div class="composer-copy"><h3 id="work-composer-title">어떤 업무를 진행할까요?</h3>
+              <p>요청은 Provider가 아니라 Company의 공식 업무로 접수됩니다.</p></div>
+            <label class="sr-only" for="work-request-instruction">업무 내용</label>
+            <textarea id="work-request-instruction" maxlength="3000" rows="2"
+                      placeholder="업무 내용을 구체적으로 입력하세요." required></textarea>
+            <label for="work-request-criteria">완료 기준 (선택 사항, 한 줄에 하나)</label>
+            <textarea id="work-request-criteria" maxlength="3000" rows="2"
+                      placeholder="복잡한 업무라면 확인할 결과를 한 줄씩 적어주세요."></textarea>
+            <div class="composer-actions"><button id="work-request-cancel" class="quiet-button" type="button">취소</button>
+              <button id="work-request-submit" type="submit">업무 요청</button></div>
+            <p id="work-request-status" role="status" aria-live="polite">인증된 운영자 세션이 필요합니다.</p>
+          </form>
+        </section>
+      </section>
+
+      <section class="view-panel detail-view" data-shell-panel="tasks" hidden aria-labelledby="tasks-title">
+        <div class="view-heading"><p class="eyebrow">회사 원본 업무 흐름</p><h2 id="tasks-title">업무</h2></div>
+        <div class="task-groups" aria-label="업무 상태 요약">
+          <span>진행 중 <strong id="tasks-active-count">0</strong></span>
+          <span>확인 필요 <strong id="tasks-attention-count">0</strong></span>
+          <span>차단됨 <strong id="tasks-blocked-count">0</strong></span>
+          <span>완료 <strong id="tasks-completed-count">0</strong></span>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>ID</th><th>상태</th><th>업무 요청</th>
+          <th>원본 / 신뢰도</th></tr></thead><tbody id="tasks-body"></tbody></table></div>
+        <section aria-labelledby="projects-title"><h3 id="projects-title">프로젝트</h3>
+          <ul id="projects-list" class="stack"></ul></section>
+      </section>
+
+      <section class="view-panel detail-view" data-shell-panel="system" hidden aria-labelledby="system-title">
+        <div class="view-heading"><p class="eyebrow">시스템 · 진단</p><h2 id="system-title">회사 시스템</h2></div>
+        <section class="summary" aria-labelledby="attention-title"><h3 id="attention-title">확인 필요와 상태 표시</h3>
+          <ul id="attention-list" class="stack"><li>현재 확인할 항목 없음</li></ul>
+          <ul id="office-anomalies-list" class="stack"><li>상태 표시 이상 없음</li></ul>
+        </section>
+        <section class="summary" aria-labelledby="company-title">
+          <h3 id="company-title">회사</h3>
+          <dl class="facts">
+            <div><dt>세션</dt><dd id="session-id">—</dd></div>
+            <div><dt>세션 상태</dt><dd id="session-state">—</dd></div>
+            <div><dt>상태 버전</dt><dd id="session-version">—</dd></div>
+            <div><dt>프로젝트</dt><dd id="project-summary">—</dd></div>
+            <div><dt>목표</dt><dd id="goal-summary">—</dd></div>
+            <div><dt>소속 직원</dt><dd id="roster-count">0</dd></div>
+            <div><dt>활성 배정</dt><dd id="active-employees">0</dd></div>
+          </dl>
+        </section>
+        <section class="summary" aria-labelledby="renderer-diagnostics-title">
+          <h3 id="renderer-diagnostics-title">렌더러 진단</h3>
+          <p class="meta">선택형 로컬 성능 측정이며 회사 상태를 변경하지 않습니다.</p>
+          <button id="office-diagnostics" class="quiet-button" type="button">오피스 진단 정보 다운로드</button>
+        </section>
+        <section class="summary operator-auth" aria-labelledby="operator-auth-title">
+          <h3 id="operator-auth-title">사람 운영자 세션</h3>
+          <p class="meta">일반 Company 명령과 프로젝트 답변용 인증입니다. 신뢰 루트 후보 채택은 아래에서 허용된 Tailscale Founder 접속으로 바로 진행할 수 있습니다.</p>
+          <form id="operator-auth-form" autocomplete="off">
+            <label for="operator-exchange-code">일회용 교환 코드</label>
+            <div class="inline-control">
+              <input id="operator-exchange-code" name="exchange_code" type="password"
+                     required maxlength="256" autocomplete="off" spellcheck="false">
+              <button type="submit">인증</button>
+            </div>
+          </form>
+          <p id="operator-auth-status" role="status" aria-live="polite">인증되지 않음</p>
+        </section>
+        <section id="human-gate-panel" class="summary human-gate" aria-labelledby="human-gate-title">
+          <h3 id="human-gate-title">사람 승인</h3>
+          <p class="meta">실제로 저장된 승인 대기 항목만 처리할 수 있습니다. 판단 주체는 인증된 HumanPrincipal에서 서버가 결정합니다.</p>
+          <div id="human-gate-items" class="stack"><p>인증된 승인 대기 항목 없음</p></div>
+          <label for="human-gate-subject">승인 대기 항목</label>
+          <select id="human-gate-subject" disabled>
+            <option value="">저장된 승인 대기 항목 없음</option>
+          </select>
+          <label for="human-gate-note">판단 메모</label>
+          <textarea id="human-gate-note" maxlength="1000" rows="3"></textarea>
+          <div class="gate-actions">
+            <button id="human-gate-approve" type="button" disabled>승인</button>
+            <button id="human-gate-reject" type="button" disabled>거절</button>
+          </div>
+          <p id="human-gate-status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="summary human-gate" aria-labelledby="project-clarification-title">
+          <h3 id="project-clarification-title">프로젝트 차단 질문</h3>
+          <p class="meta">프로젝트 사실관계에 대한 인증된 답변입니다. Company 승인이나 Product Review PASS를 대신하지 않습니다.</p>
+          <div id="project-clarification-items" class="stack"></div>
+          <label for="project-clarification-id">질문 ID</label>
+          <input id="project-clarification-id" autocomplete="off" spellcheck="false" maxlength="80">
+          <button id="project-clarification-preview" type="button">현재 질문 확인</button>
+          <p id="project-clarification-question"></p>
+          <label for="project-clarification-answer">답변</label>
+          <textarea id="project-clarification-answer" maxlength="4000" rows="3"></textarea>
+          <button id="project-clarification-submit" type="button" disabled>인증된 답변 기록</button>
+          <p id="project-clarification-status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="summary human-gate" aria-labelledby="trust-root-adoption-title">
+          <h3 id="trust-root-adoption-title">검토된 신뢰 루트 채택</h3>
+          <p class="meta">후보 확인 시 허용된 Tailscale Founder 접속으로 채택 전용 세션을 엽니다. 정확한 후보·manifest·소스 지문만 승인하며 기준선은 즉시 갱신하지 않습니다.</p>
+          <label for="trust-root-candidate-id">후보 ID</label>
+          <input id="trust-root-candidate-id" autocomplete="off" spellcheck="false" maxlength="28">
+          <button id="trust-root-preview" type="button">검토 내용 보기</button>
+          <div id="trust-root-details" class="stack" aria-live="polite"></div>
+          <button id="trust-root-approve" type="button" disabled>검토된 현재 신뢰 루트 채택 승인</button>
+          <p id="trust-root-status" role="status" aria-live="polite">후보와 정식 Review를 확인한 뒤 승인할 수 있습니다.</p>
+        </section>
+        <div class="grid">
+          <section aria-labelledby="sources-title"><h3 id="sources-title">원본 상태</h3>
+            <ul id="sources-list" class="stack"></ul></section>
+          <section aria-labelledby="office-title"><h3 id="office-title">오피스 투영</h3>
+            <dl class="facts compact-facts">
+              <div><dt>작업 중 직원</dt><dd id="office-active-employees">0</dd></div>
+              <div><dt>사람 승인</dt><dd id="office-human-approvals">0</dd></div>
+            </dl>
+            <h3 id="office-zones-title">공간</h3><ul id="office-zones-list" class="stack"></ul>
+            <h3 id="office-employees-title">작업 중 직원</h3><ul id="office-employees-list" class="stack"></ul>
+          </section>
+        </div>
+        <section aria-labelledby="organization-title"><h3 id="organization-title">조직</h3>
+          <p class="meta">안정적인 직원 프로필입니다. 업무 중 표시는 명시적 활성 배정이 있을 때만 나타납니다.</p>
+          <div id="departments-list" class="departments"></div>
+          <h3>활성 배정</h3>
+          <ul id="assignments-list" class="stack"><li>현재 활성 배정 없음</li></ul>
+        </section>
+      </section>
+    </main>
+    <aside id="office-detail-drawer" class="office-detail-drawer" hidden
+           aria-labelledby="office-detail-title" aria-live="polite">
+      <header>
+        <div><p class="eyebrow">원본 상태 상세</p><h2 id="office-detail-title">오피스 상세</h2></div>
+        <button id="office-detail-close" class="quiet-button" type="button"
+                aria-label="오피스 상세 닫기">닫기</button>
+      </header>
+      <p id="office-detail-subtitle" class="drawer-subtitle"></p>
+      <dl id="office-detail-facts" class="facts drawer-facts"></dl>
+      <section aria-labelledby="office-detail-evidence-title">
+        <h3 id="office-detail-evidence-title">근거 자료</h3>
+        <ul id="office-detail-evidence" class="stack"></ul>
+      </section>
+      <section id="task-detail-extended" hidden>
+        <h3>사용자 요청</h3><p id="task-detail-request" class="preserved-text"></p>
+        <h3>진행 상황</h3><ol id="task-detail-timeline" class="timeline"></ol>
+        <h3>결과</h3><div id="task-detail-result" class="preserved-text"></div>
+        <h3>검증과 리뷰</h3><ul id="task-detail-runs" class="stack"></ul>
+        <h3>제약과 남은 문제</h3><ul id="task-detail-limitations" class="stack"></ul>
+      </section>
+      <p class="meta">원본 상태를 읽어 표시합니다. 이 상세 화면 자체는 배정이나 상태를 변경하지 않습니다.</p>
+    </aside>
+  </div>
+  <noscript>회사 원본 상태를 불러오려면 JavaScript가 필요합니다.</noscript>
+</body>
+</html>

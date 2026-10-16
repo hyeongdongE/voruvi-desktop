@@ -1,0 +1,6 @@
+    for segment in _segments(command):
+        if frag not in normalize(segment):
+            continue
+        if _all_lines_read_only(segment):
+            continue
+        return True

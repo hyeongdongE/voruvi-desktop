@@ -1,0 +1,1 @@
+def _line_is_exempt(line: str) -> bool:

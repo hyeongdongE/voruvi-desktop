@@ -1,0 +1,102 @@
+--- a/harness/promotion.py
++++ b/harness/promotion.py
+@@ -1405,11 +1405,46 @@
+     trust_root: list = field(default_factory=list)
+ 
+ 
++def _derived_or_inert(rel: str) -> bool:
++    """신뢰 뿌리 **디렉터리**를 펼칠 때 담지 않는 것. 두 갈래뿐이다.
++
++        `__pycache__/**.pyc`    같은 스냅샷 안의 `.py` 에서 다시 만들어지는
++                                파생물. 되쓸 근거가 아니라 되쓴 뒤 다시 생기는
++                                것이고, 정상 재컴파일 · 캐시 청소마다 해시가
++                                달라져 `recovery._check_trust_root` 가 손상을
++                                외친다 (실측: 캐시 청소 한 번에 findings 16개).
++        `.git/hooks/*.sample`   git 이 실행하지 않는 예시 파일 (실측 git
++                                2.43.0: `exit 1` 하는 `pre-commit.sample` 이
++                                있어도 커밋은 rc 0, 접미사를 떼면 rc 1).
++
++    `.git/config` 도, 접미사가 없는 진짜 훅도 빼지 않는다 — 그 둘은 실행 경로
++    위에 있다. 새로 심긴 진짜 훅은 "스냅샷에 없는 신뢰 파일" 로 계속 걸린다.
++
++    실측(#113 T4, canonical): 79개 -> 49개. 뺀 30개(캐시 16 · 예시 훅 14)는
++    `mutation_safety._is_volatile()` 이 이미 canonical 서명에서 빼는 것들이다.
++
++    **대가도 측정했다.** `.pyc` 는 import 경로 위에 있다 — 헤더 16바이트를
++    두고 본문만 바꾼 캐시가 그대로 import 된다(CPython 3.12.3). 범위에서
++    빼면 `trust_root` 축은 그 변조를 더는 보지 못한다. 그래서 이 필터는
++    "신뢰 뿌리 디렉터리에 컴파일 캐시를 두지 않는다" 와 짝지어야 한다.
++    `tests/test_recovery.py::SnapshotScopeTest` 가 셋을 다 잰다.
++    """
++    parts = rel.split("/")
++    if "__pycache__" in parts or rel.endswith(".pyc"):
++        return True
++    if parts[:2] == [".git", "hooks"] and rel.endswith(".sample"):
++        return True
++    return False
++
++
+ def trust_root_files(root: Path) -> list:
+     """`policy.TRUSTED_HARNESS_PATHS` 가 가리키는 **실재하는 파일** 목록.
+ 
+     목록에는 디렉터리(`.claude/hooks/`)와 파일이 섞여 있다. 목록 자체는
+     `policy.py` 가 소유한다 — 여기서 다시 적지 않는다.
++
++    디렉터리를 펼칠 때만 `_derived_or_inert()` 로 거른다. **선언에 이름이
++    적힌 파일 경로는 무엇이든 그대로 담는다** — 목록의 소유자는 `policy.py`다.
+     """
+     root = Path(root).resolve()
+     found: set = set()
+@@ -1417,8 +1452,11 @@
+         target = root / rel.rstrip("/")
+         if target.is_dir():
+             for path in sorted(target.rglob("*")):
+-                if path.is_file():
+-                    found.add(str(path.relative_to(root)).replace("\\", "/"))
++                if not path.is_file():
++                    continue
++                name = str(path.relative_to(root)).replace("\\", "/")
++                if not _derived_or_inert(name):
++                    found.add(name)
+         elif target.is_file():
+             found.add(rel.rstrip("/"))
+     return sorted(found)
+@@ -1456,7 +1494,7 @@
+ 
+     targets = [_capture(root, home, rel) for rel in sorted(items)]
+     trust = [_capture(root, home, rel) for rel in trust_root_files(root)]
+-    stores = [_capture(root, home, rel)
++    stores = [_capture_digest(root, rel)
+               for rel, _tables in state_digest.STATE_STORES]
+ 
+     body = _json({
+@@ -1693,6 +1731,29 @@
+     _write_bytes(home / FILES_NAME / rel, body)
+     return {"path": rel, "existed": True,
+             "sha256": hashlib.sha256(body).hexdigest()}
++
++
++def _capture_digest(root: Path, rel: str) -> dict:
++    """`_capture` 와 같은 항목을 남기되 **사본은 뜨지 않는다.**
++
++    상태 저장소에 쓴다. `rollback()` 은 상태 저장소를 되돌리지 않고(그
++    docstring 이 이유를 적는다) `recovery._restore_trust_root()` 도
++    `trust_root` 만 되쓴다 — 실측: `files/_workspace/*.db` 를 지우고 복원해도
++    결과가 같다(`SnapshotScopeTest`). 즉 이 사본을 읽는 복원 경로는 **없다.**
++
++    그런데 canonical 의 유일한 LKG 에서 이 사본이 저장된 8,927,576 바이트 중
++    8,122,368 바이트(91.0%)다. 되돌릴 근거가 아닌 것이 스냅샷의 91% 를 차지
++    하고, 그것도 상태 저장소 통째의 사본이 에이전트가 쓸 수 있는 자리에 놓인다.
++
++    판정은 그대로다 — manifest 항목(`path` `existed` `sha256`)도
++    `state_digest` 도 바뀌지 않고, `check_identity()` 는 지금도 사본이 아니라
++    이 값들로 판정한다. 잃는 것은 **사람이 볼 사후 자료** 하나다.
++    """
++    source = root / rel
++    if not source.is_file():
++        return {"path": rel, "existed": False, "sha256": None}
++    return {"path": rel, "existed": True,
++            "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+ 
+ 
+ # -------------------------------------------------------- 원자적 반영 (AC5)

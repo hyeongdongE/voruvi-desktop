@@ -1,0 +1,14 @@
+--- a/harness/policy.py
++++ b/harness/policy.py
+@@ -130,8 +130,11 @@
+     "_workspace/lkg/",
+     "_workspace/lkg-self/",
+     "_workspace/promotions/",
+     "_workspace/workers/",
++    #: 실행 단위 기록 (`harness/durable.py`). 회수 상한의 근거는 DB 지만,
++    #: 위조 기록을 **놓는 일 자체**를 막는 것은 이 한 줄뿐이다.
++    "_workspace/execution/",
+ )
+ 
+ 
+ def root_shadows_stdlib(path: str) -> str | None:

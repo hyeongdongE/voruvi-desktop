@@ -1,0 +1,4 @@
+        if (MUTATING_COMMANDS.search(segment)
+                or SED_INPLACE.search(segment)
+                or GIT_MUTATORS.search(segment)):
+            return True

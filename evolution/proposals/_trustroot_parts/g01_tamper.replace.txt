@@ -1,0 +1,23 @@
+    found: list[Violation] = []
+    scanned = policy.CLOBBER_REDIRECT.sub(">", command)
+    for segment in policy._segments(scanned):
+        if policy.exempt_from_tamper_scan(segment):
+            continue
+        hits = _scan(segment, policy.DB_TAMPER, "state_tamper")
+        # 같은 규칙을 **셸이 읽는 표기**로 한 번 더 본다. 따옴표·이스케이프를
+        # 지운 사본이며 원문 판정을 대체하지 않는다 - 더하기만 한다.
+        spelled = policy.unspell(segment)
+        if spelled != segment:
+            hits.extend(_scan(spelled, policy.DB_TAMPER, "state_tamper"))
+        # 경로 규칙은 문자 그대로만 본다. glob 철자는 그 그물에서 그냥 빠지고
+        # 셸은 그것을 진짜 파일로 펼친다 - 낱말 단위로 자산 이름과 맞춰 본다.
+        if not hits and policy.mutates_state_db(segment):
+            hits.append(
+                Violation(
+                    "state_tamper",
+                    "상태 DB 직접 접근 (철자·glob 변형)",
+                    segment.strip()[:120],
+                )
+            )
+        found.extend(hits)
+    return found

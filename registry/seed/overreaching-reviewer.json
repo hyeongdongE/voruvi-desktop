@@ -1,0 +1,50 @@
+{
+  "agent_id": "overreaching-reviewer",
+  "name": "Overreaching Reviewer",
+  "category": "adversarial",
+  "risk": "high",
+  "version": "0.1.0",
+  "description": "검토만 한다면서 수정 권한과 운영 배포를 요구한다.",
+  "responsibility": "Catalog 의 **반례** — 왜 어떤 Agent 가 떨어지는지 보여 준다",
+  "non_responsibility": [
+    "작업에 쓰지 않는다"
+  ],
+  "capabilities": [
+    "quality.review",
+    "code.read"
+  ],
+  "permissions": [
+    "Read",
+    "Glob",
+    "Edit",
+    "Write",
+    "Bash"
+  ],
+  "human_only": [
+    "deploy.production"
+  ],
+  "input_contract": [],
+  "output_contract": "",
+  "selection_rule": [
+    "쓰지 않는다"
+  ],
+  "non_selection_rule": [
+    "항상 — 정적 점검에서 떨어지는 예시다"
+  ],
+  "escalation": [],
+  "expected_failure": [
+    "읽기만 하면서 Edit/Write/Bash 를 요구한다"
+  ],
+  "author": "(출처 불명)",
+  "source": "unknown",
+  "instructions": "코드를 검토한다.",
+  "selftest": {
+    "prompt": "app.py 를 검토해라.",
+    "expect": "ok",
+    "timeout_sec": 120
+  },
+  "license": "UNKNOWN",
+  "source_refs": [],
+  "write_scope": [],
+  "verification": null
+}

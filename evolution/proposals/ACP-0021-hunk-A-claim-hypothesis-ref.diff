@@ -1,0 +1,27 @@
+diff --git a/company/contracts/claim.py b/company/contracts/claim.py
+--- a/company/contracts/claim.py
++++ b/company/contracts/claim.py
+@@ -41,12 +41,23 @@
+         Field("claim", str),
+         Field("evidence", list),
+         Field("source", str),
+         Field("confidence", (int, float), bounds=(0.0, 1.0)),
+         Field("assumption", str),
+         Field("stance", str, choices=STANCES, required=False),
++        # 이 관측이 **어느 가설을 향하는가**. 비면 지금 판정 중인 가설을 향한다.
++        #
++        # G0 실측 F-02: `_weigh()` 가 모든 topic 의 Claim 을 한 통에 넣고 세어,
++        # 지불 의사에 대한 반박 관측 3건이 "집중 세션 웹앱을 만든다" 는 가설을
++        # 반박한 것으로 계산됐다 (validated -> invalidated). 성실하게 조사할수록
++        # 판정이 나빠지는 역인센티브였다.
++        #
++        # 비교는 `NFC` 정규화 + 공백 제거 뒤에 한다
++        # (`company/product/skills.py::normalize_hypothesis`). 어긋난 ref 는
++        # **언제나 근거를 버리는 쪽**이라 조용히 판정이 좋아진다.
++        Field("hypothesis_ref", str, required=False),
+     ),
+ )
+ 
+ 
+ def refutes(record: dict) -> bool:
+     return record.get("stance") == REFUTES

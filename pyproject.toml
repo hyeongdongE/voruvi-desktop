@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aisupervisor"
+dynamic = ["version"]
+description = "목표만 주면 필요한 Agent 를 찾아 검증하고, 권한과 협업 순서까지 구성한다"
+readme = {file = "PYPI.md", content-type = "text/markdown"}
+requires-python = ">=3.10"
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Topic :: Software Development :: Build Tools",
+  "Topic :: Software Development :: Quality Assurance",
+]
+# 외부 의존성 0 — stdlib 만 쓴다. 설치하는 사람이 치를 값이 없어야 한다.
+dependencies = []
+
+[project.scripts]
+supervisor = "supervisor.cli:main"
+agent-registry = "registry.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "supervisor.__version__"}
+
+[tool.setuptools]
+packages = ["supervisor", "supervisor.adapters", "registry", "company_session"]
+
+[tool.setuptools.package-data]
+registry = ["seed/*.json", "web/*.html"]

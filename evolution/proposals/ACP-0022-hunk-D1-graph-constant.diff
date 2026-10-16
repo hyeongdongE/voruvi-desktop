@@ -1,0 +1,17 @@
+diff --git a/company/graph/definition.py b/company/graph/definition.py
+--- a/company/graph/definition.py
++++ b/company/graph/definition.py
+@@ -329,12 +329,13 @@
+         evidence=(("DecisionRecord", "evidence", 1),),
+     ),
+ )
+ 
+ #: 품질 판정 함수 이름. 게이트가 실제로 부르는 것과 같아야 한다.
+ DESIGN_QUALITY = "company.design.quality.problems"
++LINEAGE_QUALITY = "company.product.lineage.gate_problems"
+ LAUNCH_QUALITY = "company.metrics.decision.launch_problems"
+ METRICS_QUALITY = "company.metrics.decision.problems"
+ 
+ #: 사람 승인 사안. 이름은 `company/approvals.py` 가 정의한 것이다.
+ PRODUCTION_RELEASE = "production release"
+ SCALE_INVESTMENT = "scale investment"

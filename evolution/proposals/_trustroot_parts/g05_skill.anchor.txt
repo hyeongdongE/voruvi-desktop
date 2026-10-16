@@ -1,0 +1,1 @@
+    if policy.touches_beyond_reading(command, policy.ACTIVE_SKILLS):

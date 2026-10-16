@@ -1,0 +1,55 @@
+{
+  "ref": "p-0005",
+  "category": "PROMPT",
+  "target": ".claude/agents/reviewer.md",
+  "hypothesis": "리뷰에서 acceptance/blocker 지적이 서로 다른 task 2건에서 반복됐다. .claude/agents/reviewer.md 에 이 실패 유형을 겨냥한 지침이 없기 때문이라고 본다. 지침을 추가하면 같은 지적이 다시 나오기 전에 걸러진다.",
+  "observation": {
+    "kind": "repeated_finding",
+    "key": "acceptance/blocker",
+    "occurrences": 2,
+    "task_ids": [
+      1,
+      2
+    ],
+    "evidence_ref": "task:1 task:2",
+    "samples": [
+      "예외 메시지가 '무엇이 틀렸는지' 알려주지 않는다. 입력이 무엇이었고 어떤 형식을 기대했는지 없이 'invalid commit message' 뿐이다.",
+      "subject 끝에 개행이 있으면 round-trip 이 깨진다. format_header('feat','추가\\n') 는 'feat: 추가\\n' 를 만들지만 parse_header 가 이를 subject='추가' 로 읽는다. 정규식의 $ 가 문자열 끝의 개행 앞에서도 매치하기 때문이다."
+    ]
+  },
+  "fixtures": [
+    {
+      "id": "f-0001",
+      "signals": [
+        "commit",
+        "invalid",
+        "message",
+        "기대했는지",
+        "메시지가"
+      ],
+      "min_signals": 2,
+      "severity": "blocker",
+      "source_ref": "task:1",
+      "origin": "예외 메시지가 '무엇이 틀렸는지' 알려주지 않는다. 입력이 무엇이었고 어떤 형식을 기대했는지 없이 'invalid commit message' 뿐이다."
+    },
+    {
+      "id": "f-0004",
+      "signals": [
+        "feat",
+        "format_header",
+        "parse_header",
+        "subject",
+        "개행이"
+      ],
+      "min_signals": 2,
+      "severity": "blocker",
+      "source_ref": "task:2",
+      "origin": "subject 끝에 개행이 있으면 round-trip 이 깨진다. format_header('feat','추가\\n') 는 'feat: 추가\\n' 를 만들지만 parse_header 가 이를 subject='추가' 로 읽는다. 정규식의 $ 가 문자열 끝의 개행 앞에서도 매치하기 때문이다."
+    }
+  ],
+  "created_at": "2026-08-18T13:40:27+00:00",
+  "evidence_verified": [
+    "task:1 (완료 확인)",
+    "task:2 (완료 확인)"
+  ]
+}

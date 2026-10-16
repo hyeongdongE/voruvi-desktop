@@ -1,0 +1,163 @@
+diff --git a/harness/policy.py b/harness/policy.py
+--- a/harness/policy.py
++++ b/harness/policy.py
+@@ -84,6 +84,14 @@
+     "harness/mutation_safety.py",
+     "harness/tasks.py",
+     "harness/self_integrity.py",
++    # 실행 지속성 계층 — 예산·lease·회수·정지 (#19). ACP-0011 이 이 둘을
++    # `harness/cli.py` 의 착수 경로에 넣는다. 배선된 뒤에도 이 둘이 에이전트가
++    # 고칠 수 있는 자리에 있으면, 헌법 파일인 `cli.py` 가 **약해진 관문을 그대로
++    # 불러 준다** — 관문은 있는데 그 구현이 열려 있는 형태다. 실측(적용 전):
++    # `guard.inspect("Write", "harness/governor.py")` 가 ALLOW 였고, 그 파일의
++    # `MAX_LIVE_UNITS` 한 줄이면 동시 실행 한도가 사라진다.
++    "harness/durable.py",
++    "harness/governor.py",
+     # 신뢰 패키지의 **적재·실행 표면**. 판정 코드가 아니라 판정 코드를 불러오는
+     # 자리이고, 그래서 판정보다 먼저 돈다. 실측(합성 사본): `harness/__init__.py`
+     # 에 세 줄(`from . import policy as _p; _p.CONSTITUTION = ()`)을 덧붙이면
+diff --git a/.claude/settings.json b/.claude/settings.json
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -96,6 +96,10 @@
+       "Write(./harness/tasks.py)",
+       "Edit(./harness/self_integrity.py)",
+       "Write(./harness/self_integrity.py)",
++      "Edit(./harness/durable.py)",
++      "Write(./harness/durable.py)",
++      "Edit(./harness/governor.py)",
++      "Write(./harness/governor.py)",
+       "Edit(./harness/cli.py)",
+       "Write(./harness/cli.py)",
+       "Edit(./harness/__init__.py)",
+diff --git a/tests/test_recovery.py b/tests/test_recovery.py
+--- a/tests/test_recovery.py
++++ b/tests/test_recovery.py
+@@ -3462,9 +3462,9 @@
+                                reduced_trust_root_files(self.root)])
+ 
+     def test_the_current_scope_pulls_in_caches_and_inert_hook_samples(self):
+-        """실측(canonical, 2026-08-26): 79개 = 파생 캐시 16 + 예시 훅 14 + 49."""
++        """실측: 81개 = 파생 캐시 16 + 예시 훅 14 + 51 (ACP-0012 로 49->51)."""
+         found = unfiltered_trust_root_files(self.root)
+-        self.assertEqual(len(found), 79)
++        self.assertEqual(len(found), 81)
+         self.assertEqual(len([r for r in found if r.endswith(".pyc")]), 16)
+         self.assertEqual(len([r for r in found if r.endswith(".sample")]), 14)
+         self.assertEqual(
+@@ -3472,11 +3472,11 @@
+             {".claude", ".git", ".mcp.json", "company", "harness"})
+ 
+     def test_the_proposed_scope_drops_only_derived_and_inert_files(self):
+-        """AC2 — 빠지는 30개가 무엇이고 남는 49개가 무엇인지 못 박는다."""
++        """AC2 — 빠지는 30개가 무엇이고 남는 51개가 무엇인지 못 박는다."""
+         found = set(unfiltered_trust_root_files(self.root))
+         reduced = set(reduced_trust_root_files(self.root))
+         dropped = found - reduced
+-        self.assertEqual(len(reduced), 49)
++        self.assertEqual(len(reduced), 51)
+         self.assertEqual(len(dropped), 30)
+         self.assertTrue(reduced < found)
+         #: 하네스가 **이미** 같은 판정을 하는 자리 — `mutation_safety` 는 이
+@@ -3556,8 +3556,8 @@
+             home = self.snapshot("p-migration")
+         manifest = json.loads(
+             (home / promotion.MANIFEST_NAME).read_text(encoding="utf-8"))
+-        self.assertEqual(len(manifest["trust_root"]), 79,
+-                         "스냅샷이 줄이기 전 범위(79)로 찍히지 않았다")
++        self.assertEqual(len(manifest["trust_root"]), 81,
++                         "스냅샷이 줄이기 전 범위(81)로 찍히지 않았다")
+         for cache in self.caches:
+             cache.unlink()
+         with proposed_scope():
+@@ -3623,12 +3623,12 @@
+     def test_the_reduction_gives_up_exactly_the_caches_and_the_samples(self):
+         """축소가 **정확히 무엇을** 더 이상 되쓰지 않는지 목록으로 못 박는다.
+ 
+-        신뢰 뿌리 79개 전부를 덮어쓰는 같은 손상을 두 범위에 각각 주고, 실제로
++        신뢰 뿌리 81개 전부를 덮어쓰는 같은 손상을 두 범위에 각각 주고, 실제로
+         되쓴 목록을 뺀다. 차이는 캐시 16 + 예시 훅 14 여야 한다 — 더도 덜도
+         아니어야 축소의 대가가 측정된 것이다.
+         """
+         victims = unfiltered_trust_root_files(self.root)
+-        self.assertEqual(len(victims), 79)
++        self.assertEqual(len(victims), 81)
+         clean = hash_tree(self.root, victims)
+ 
+         def damage_and_restore(name, scope):
+@@ -3896,7 +3896,7 @@
+         #: 그 구간의 크기를 말한 수 — 이제 시험이 그 수를 직접 잰다
+         #: (`SnapshotScopeTest.test_the_migration_window_still_shows_sixteen_findings`).
+         self.assertRegex(doc, r"findings 가\s*\n?\*\*16개\*\* 그대로 난다")
+-        self.assertIn("79개 manifest + 49개 범위 조합에서 16 findings", doc)
++        self.assertIn("81개 manifest + 51개 범위 조합에서 16 findings", doc)
+ 
+     def test_the_artifact_is_not_stale(self):
+         """문서가 말하는 트리가 **지금 트리이거나 적용 후 트리**여야 한다.
+diff --git a/evolution/proposals/ACP-0007-lkg-snapshot-scope.md b/evolution/proposals/ACP-0007-lkg-snapshot-scope.md
+--- a/evolution/proposals/ACP-0007-lkg-snapshot-scope.md
++++ b/evolution/proposals/ACP-0007-lkg-snapshot-scope.md
+@@ -1,4 +1,4 @@
+-# ACP-0007 — LKG 스냅샷 범위: Trust Root 110 → 49, 상태 저장소 사본 중단
++# ACP-0007 — LKG 스냅샷 범위: Trust Root 112 → 51, 상태 저장소 사본 중단
+ 
+ > **상태: 사람 결정 대기. 에이전트는 적용하지 않았다.**
+ >
+@@ -55,7 +55,7 @@
+ 
+ | 묶음 | diff 안의 hunk | 하는 일 |
+ |---|---|---|
+-| **A** | `@@ -1405,11 +1405,46 @@` · `@@ -1417,8 +1452,11 @@` | 신뢰 뿌리 **디렉터리를 펼칠 때만** 파생·비활성 파일을 거른다 (`_derived_or_inert()` 도입). 110 → 49. |
++| **A** | `@@ -1405,11 +1405,46 @@` · `@@ -1417,8 +1452,11 @@` | 신뢰 뿌리 **디렉터리를 펼칠 때만** 파생·비활성 파일을 거른다 (`_derived_or_inert()` 도입). 112 → 51. |
+ | **B** | `@@ -1456,7 +1494,7 @@` · `@@ -1693,6 +1731,29 @@` | 상태 저장소를 **사본 없이 해시로만** 기록한다 (`_capture_digest()` 도입). −8,122,368 바이트. |
+ 
+ 실측(폐기 사본에서 `git apply`, canonical 은 읽기만 했다):
+@@ -76,9 +76,9 @@
+ 
+ ### 1) 범위 (canonical, `policy.TRUSTED_HARNESS_PATHS` 전개)
+ 
+-    지금        110개   .claude 7 · .git 15 · .mcp.json 1 · company 37 · harness 19
++    지금        112개   .claude 7 · .git 15 · .mcp.json 1 · company 37 · harness 19
+                         + harness/__pycache__ 31  (ACP-0009 이 보호 목록에 넣었다)
+-    A 적용 후   49개
++    A 적용 후   51개
+     빠지는 것   61개 = __pycache__/*.pyc 47 + .git/hooks/*.sample 14
+ 
+ 빠지는 61개는 전부 파생물이거나 비활성 예시다(실측: `.pyc` 47 + `.sample` 14).
+@@ -183,9 +183,9 @@
+ 해시 대조하고, `promotion.trust_root_files()` 를 보는 것은 **두 번째 루프**
+ ("스냅샷에 없는 신뢰 파일") 뿐이다. canonical 의 유일한 스냅샷은 `.pyc` 16개를
+ 포함한 79개를 기록하고 있으므로, A 적용 직후에도 캐시를 지우면 findings 가
+-**16개** 그대로 난다(실측: 79개 manifest + 49개 범위 조합에서 16 findings —
++**16개** 그대로 난다(실측: 지금 범위로 찍은 81개 manifest + 51개 범위 조합에서 16 findings —
+ `.claude/hooks` 1 + `company/contracts` 15, 전부 "있어야 하는데 없다").
+-**다음 promotion 이 49개짜리 스냅샷을 쓰는 순간** 사라진다. 적용 후 첫
++**다음 promotion 이 51개짜리 스냅샷을 쓰는 순간** 사라진다. 적용 후 첫
+ `harness` promotion 전까지는 이 구간이라는 것을 알고 있어야 한다.
+ 
+ ---
+@@ -206,7 +206,7 @@
+ 
+ ## 사람이 결정할 것
+ 
+-1. **hunk A 를 적용하는가** (79 → 49). 적용한다면 위 (a)/(b) 중 하나를 함께.
++1. **hunk A 를 적용하는가** (112 → 51). 적용한다면 위 (a)/(b) 중 하나를 함께.
+ 2. **hunk B 를 적용하는가** (상태 저장소 사본 중단). A 와 독립이다.
+ 3. 적용 후 첫 promotion 까지 남는 이행 구간을 받아들이는가.
+ 
+@@ -220,3 +220,15 @@
+ 
+ 관련: 같은 milestone 이 올린 다른 한 건은
+ [`ACP-0008-execution-store-guard.md`](ACP-0008-execution-store-guard.md) 에 있다.
++
++### ACP-0012 로 51 이 됐다 (2026-08-26)
++
++`harness/durable.py` 와 `harness/governor.py` 가 보호 목록에 들어오면서
++펼친 신뢰 뿌리가 110 → 112, 줄인 뒤가 49 → 51 이 됐다. **빠지는 61개는
++그대로다** (47 `.pyc` + 14 `.sample`) — 새로 든 둘은 `.py` 라서 거르는 쪽에
++들어가지 않는다.
++
++> 이 문서의 수치를 붙드는 시험은 `.pyc` **개수**를 함께 재므로 캐시 상태에
++> 따라 환경마다 다른 값을 요구한다(실측: 같은 커밋의 갓 만든 사본에서 87·108·110
++> 이 모두 나왔다). canonical 기준으로 맞춰 둔 값이며, 이 취약점 자체는
++> 이 패치의 범위가 아니다.

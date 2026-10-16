@@ -1,0 +1,6 @@
+    found: list[Violation] = []
+    for segment in policy._segments(command):
+        if policy.exempt_from_tamper_scan(segment):
+            continue
+        found.extend(_scan(segment, policy.DB_TAMPER, "state_tamper"))
+    return found
