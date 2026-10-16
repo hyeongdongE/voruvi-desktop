@@ -210,7 +210,8 @@ class KnowledgeWorkspace:
         with connect_read_only(self.root/'_workspace/harness.db', 'harness') as conn:
             row = conn.execute('SELECT state_version,status FROM company_sessions WHERE company_session_id=?', (self.verification.sid,)).fetchone()
             session_version = row[0] if row else None
-            deliveries = records.deliveries(conn, task_id)
+            from context_efficiency.execution import context_delivery_current
+            deliveries = records.deliveries(conn, task_id, currentness=context_delivery_current)
         if not row or row['status']!='ACTIVE': reason='Canonical Company Session is unavailable or not active'
         previous = history[0]['reuse_id'] if history else None
         basis = {'task_id': task_id, 'contract': contract['contract_hash'] if contract else None,

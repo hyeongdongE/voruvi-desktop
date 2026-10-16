@@ -20,7 +20,6 @@ from . import verification_contract as contract
 from . import verification_sandbox as sandbox
 from deploy.authority.source_snapshot import _git
 from supervisor.adapters.base import ExecutionCostType
-from knowledge.errors import KnowledgeError
 
 
 class LocalContextDelivery:
@@ -53,14 +52,13 @@ class LocalContextDelivery:
             raise contract.ContractError('Local context connection disconnected')
         if datetime.now(timezone.utc) >= self.expires_at:
             raise contract.ContractError('Local context authentication expired; reauthenticate')
-        from knowledge.errors import KnowledgeError
         try:
             unsigned = dict(self.manifest); claimed = unsigned.pop('integrity_hash', None)
             if contract.digest(unsigned) != claimed:
                 raise contract.ContractError('Prepared Context manifest integrity mismatch')
             self.authorize()
             self.compiled.before_execution()
-        except (PermissionError, KnowledgeError, ValueError) as exc:
+        except (PermissionError, RuntimeError, ValueError) as exc:
             raise contract.ContractError('Local context authorization/staleness: ' + str(exc)) from exc
         if hashlib.sha256(self.compiled.text.partition('\n')[2].encode()).hexdigest() != self.manifest['provider_view_sha256']:
             raise contract.ContractError('Compiled context integrity changed')
@@ -126,55 +124,14 @@ class LocalContextDelivery:
 
 
 def customer_context_exists(conn, task_id):
-    from knowledge.gateway import Gateway
-    return Gateway.has_customer_context(conn, task_id)
+    from context_efficiency.execution import customer_context_exists as context_exists
+    return context_exists(conn, task_id)
 
 
 def context_delivery_current(conn, root, report):
-    """Exact input freshness for existing Test evidence, not a new Gate."""
-    from knowledge.gateway import Gateway
-    delivery = report['context_delivery']
-    gateway = Gateway(root, company_session_id=report['contract']['company_session_id'])
-    records = gateway.task_contexts(scope_id=delivery['scope_id'])
-    history = records.manifests(conn, report['task_id'])
-    if not history or history[0]['reuse_id'] != delivery['context_id']:
-        return False
-    manifest = history[0]['manifest']
-    unsigned = dict(manifest); claimed = unsigned.pop('integrity_hash', None)
-    if contract.digest(unsigned) != claimed:
-        return False
-    if (manifest['integrity_hash'] != delivery['context_manifest_hash']
-            or manifest['references'] != delivery['references']
-            or manifest['contract_hash'] != report['contract']['contract_hash']
-            or manifest['project_id'] != report['contract']['project_id']
-            or (report.get('context_receipt') or {}).get('context_received') != delivery['package_sha256']):
-        return False
-    path = Path(root)/'deploy/knowledge_workspaces.json'
-    if path.is_symlink() or not path.is_file() or path.stat().st_size>24000:
-        return False
-    config=json.loads(path.read_text())
-    if (contract.digest(config) != delivery['knowledge_configuration_sha256']
-            or manifest['project_id'] not in config.get('managed_project_ids',[])):
-        return False
-    space=conn.execute('SELECT * FROM knowledge_managed_spaces WHERE space_id=? AND project_id=?',
-                       (delivery['scope_id'],manifest['project_id'])).fetchone()
-    if not space or not space['active']:
-        return False
-    managed=gateway.managed_sources(owner_id=space['owner_id'],project_id=space['project_id'])
-    view=managed.view()
-    if view['revision'] != manifest['store_revision'] or not view['active']:
-        return False
-    notes={n['id']:n for n in view['notes']}
-    canonical=[r for r in manifest['references'] if r['selection']=='CANONICAL_SEARCH']
-    if canonical:
-        binding=config['projects'].get(str(manifest['project_id']))
-        if not binding or not all(r['id'] in binding['note_ids'] for r in canonical):
-            return False
-        linked=Gateway(root,vault=Path(binding['vault_root'])).workspace_view(
-            note_ids=binding['note_ids'],task_ids=[report['task_id']])
-        notes.update({n['id']:n for n in linked['notes'] if n['status']=='canonical' and n['trust']!='contested'})
-    return all(r['id'] in notes and all(notes[r['id']][k]==r[k] for k in ('version','content_hash','status'))
-               for r in manifest['references'])
+    from context_efficiency.execution import context_delivery_current as delivery_current
+    return delivery_current(conn, root, report)
+
 
 
 def profile(root, project_id):
@@ -301,7 +258,7 @@ def test_evidence_valid(conn, root, task_id, run):
                 and run["head_ref"] == item["target_commit"]
                 and evidence["producer"] == "harness.verification_execution"
                 and evidence["company_session_id"] == item["company_session_id"])
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, sqlite3.Error, durable.DurableError, KnowledgeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, sqlite3.Error, durable.DurableError, RuntimeError):
         return False
 
 

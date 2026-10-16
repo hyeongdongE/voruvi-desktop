@@ -25,7 +25,37 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from . import verification_sandbox as sandbox
 from .verification_execution import capture_commit
 from .fingerprint import worktree_fingerprint, head_ref
-from knowledge.managed import directory, digest
+from contextlib import contextmanager
+from .verification_contract import digest
+
+
+# Keep the component-wise security boundary independent of optional Knowledge.
+@contextmanager
+def _state_directory(path, *, create=False, private_root=None):
+    """Walk each absolute component without symlinks; never chmod ancestors."""
+    fd=os.open(path.anchor,os.O_RDONLY|os.O_DIRECTORY)
+    try:
+        walked=Path(path.anchor)
+        for part in path.parts[1:]:
+            try:
+                child=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
+            except FileNotFoundError:
+                if not create: raise
+                try: os.mkdir(part,mode=0o700,dir_fd=fd)
+                except FileExistsError: pass
+                child=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
+            os.close(fd);fd=child
+            walked/=part
+            if private_root is not None and (walked==private_root or private_root in walked.parents):
+                info=os.fstat(fd)
+                if info.st_uid!=os.geteuid() or info.st_mode & 0o077:
+                    raise ValueError("Runner ancestor is not private")
+        info=os.fstat(fd)
+        if info.st_uid!=os.geteuid() or info.st_mode & 0o077:
+            raise ValueError("Runner directory is not private")
+        yield fd
+    finally:
+        os.close(fd)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -39,10 +69,10 @@ class State:
         if self.root!=self.root.resolve():raise ValueError('Exact non-symlink state directory required')
         self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         # Existing component-wise O_NOFOLLOW/private-directory boundary.
-        with directory(self.root,private_root=self.root):pass
+        with _state_directory(self.root,private_root=self.root):pass
 
     def read(self,name):
-        with directory(self.root,private_root=self.root) as fd:
+        with _state_directory(self.root,private_root=self.root) as fd:
             try:handle=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
             except FileNotFoundError:return None
             with os.fdopen(handle,'rb') as stream:
@@ -53,7 +83,7 @@ class State:
 
     def write(self,name,value):
         data=json.dumps(value,sort_keys=True,ensure_ascii=False).encode()
-        with directory(self.root,private_root=self.root) as fd:
+        with _state_directory(self.root,private_root=self.root) as fd:
             temp='pending_'+secrets.token_hex(16)
             handle=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd)
             try:
@@ -64,7 +94,7 @@ class State:
                 except FileNotFoundError:pass
 
     def lock(self):
-        with directory(self.root,private_root=self.root) as fd:
+        with _state_directory(self.root,private_root=self.root) as fd:
             lock=os.open('process.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600,dir_fd=fd)
         try:
             info=os.fstat(lock)

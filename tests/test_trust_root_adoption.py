@@ -309,6 +309,9 @@ class CandidateContractTests(unittest.TestCase):
             'web_control_plane/task_detail.py': 'read-only UI task-detail projection',
             'web_control_plane/knowledge.py': 'scoped Gateway projection and explicit RAW source import; no execution/promotion/Authority writes',
             'knowledge/errors.py': 'Knowledge exception definitions, no admission decisions',
+            # Founder-only public_provider_readiness() projection; pairing and
+            # execution still require the existing protected authorization.
+            'deploy/authority/preflight.py': 'operator-only readiness metadata; no execution or outcome admission',
         }
         frontier = set()
         def local(name):

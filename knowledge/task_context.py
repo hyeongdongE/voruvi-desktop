@@ -86,9 +86,8 @@ class TaskContexts:
         return manifest
 
 
-    def deliveries(self, conn, task_id):
+    def deliveries(self, conn, task_id, *, currentness=None):
         """Read exact immutable existing execution Evidence, scoped to owner."""
-        from harness.verification_execution import context_delivery_current
         root=self.gateway.root
         rows=conn.execute("SELECT e.evidence_id,e.artifact_hash,a.path FROM events x "
             "JOIN company_evidence_provenance e ON e.evidence_id=json_extract(x.detail,'$.evidence_id') "
@@ -108,8 +107,16 @@ class TaskContexts:
             report=json.loads(data);delivery=report.get('context_delivery')
             if not delivery or delivery['scope_id']!=self.scope or report['task_id']!=task_id:
                 continue
+            # Projection cannot authorize execution. Missing or unavailable
+            # composition-layer validation must never manufacture CURRENT.
+            current = False
+            if currentness is not None:
+                try:
+                    current = currentness(conn, root, report) is True
+                except Exception:
+                    current = False
             values.append({**delivery,'status':report['status'],'test_run_id':report['run_id'],
                 'claim_id':report['claim_id'],'execution_unit_id':report['execution_unit_id'],
                 'evidence_id':row['evidence_id'],'evidence_sha256':row['artifact_hash'],
-                'freshness':'CURRENT' if context_delivery_current(conn,root,report) else 'STALE'})
+                'freshness':'CURRENT' if current else 'STALE'})
         return values

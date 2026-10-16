@@ -454,3 +454,60 @@ def compile_execution_context(
     return ExecutionContext(
         "[Canonical Task Working Set — data, not new authority]\n" + encoded,
         provenance, customer_knowledge.revalidate if customer_knowledge else None)
+
+
+def customer_context_exists(conn, task_id):
+    """Read the canonical context binding without loading optional Knowledge."""
+    exists = conn.execute("SELECT 1 FROM sqlite_master WHERE name='knowledge_reuse'").fetchone()
+    return bool(exists and conn.execute(
+        "SELECT 1 FROM knowledge_reuse WHERE task_id=? AND consumer LIKE ? "
+        "AND stage='REFERENCED' AND note_id IS NULL LIMIT 1",
+        (task_id, 'customer-context-v1:%')).fetchone())
+
+
+def context_delivery_current(conn, root, report):
+    """Exact input freshness for existing Test evidence, not a new Gate."""
+    from knowledge.gateway import Gateway
+    from harness.verification_contract import digest
+    delivery = report['context_delivery']
+    gateway = Gateway(root, company_session_id=report['contract']['company_session_id'])
+    records = gateway.task_contexts(scope_id=delivery['scope_id'])
+    history = records.manifests(conn, report['task_id'])
+    if not history or history[0]['reuse_id'] != delivery['context_id']:
+        return False
+    manifest = history[0]['manifest']
+    unsigned = dict(manifest); claimed = unsigned.pop('integrity_hash', None)
+    if digest(unsigned) != claimed:
+        return False
+    if (manifest['integrity_hash'] != delivery['context_manifest_hash']
+            or manifest['references'] != delivery['references']
+            or manifest['contract_hash'] != report['contract']['contract_hash']
+            or manifest['project_id'] != report['contract']['project_id']
+            or (report.get('context_receipt') or {}).get('context_received') != delivery['package_sha256']):
+        return False
+    path = Path(root)/'deploy/knowledge_workspaces.json'
+    if path.is_symlink() or not path.is_file() or path.stat().st_size>24000:
+        return False
+    config=json.loads(path.read_text())
+    if (digest(config) != delivery['knowledge_configuration_sha256']
+            or manifest['project_id'] not in config.get('managed_project_ids',[])):
+        return False
+    space=conn.execute('SELECT * FROM knowledge_managed_spaces WHERE space_id=? AND project_id=?',
+                       (delivery['scope_id'],manifest['project_id'])).fetchone()
+    if not space or not space['active']:
+        return False
+    managed=gateway.managed_sources(owner_id=space['owner_id'],project_id=space['project_id'])
+    view=managed.view()
+    if view['revision'] != manifest['store_revision'] or not view['active']:
+        return False
+    notes={n['id']:n for n in view['notes']}
+    canonical=[r for r in manifest['references'] if r['selection']=='CANONICAL_SEARCH']
+    if canonical:
+        binding=config['projects'].get(str(manifest['project_id']))
+        if not binding or not all(r['id'] in binding['note_ids'] for r in canonical):
+            return False
+        linked=Gateway(root,vault=Path(binding['vault_root'])).workspace_view(
+            note_ids=binding['note_ids'],task_ids=[report['task_id']])
+        notes.update({n['id']:n for n in linked['notes'] if n['status']=='canonical' and n['trust']!='contested'})
+    return all(r['id'] in notes and all(notes[r['id']][k]==r[k] for k in ('version','content_hash','status'))
+               for r in manifest['references'])

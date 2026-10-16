@@ -1,0 +1,82 @@
+{
+  "fixture_kind": "SYNTHETIC_STRUCTURAL_EXAMPLE_NOT_HISTORICAL_EVIDENCE",
+  "historical_pilot_restored": false,
+  "bad_design": {
+    "artifact_id": "synthetic-wsl-design",
+    "project_id": 1,
+    "user_flows": [
+      {
+        "flow_id": "a",
+        "steps": [
+          "entry",
+          "overview"
+        ]
+      },
+      {
+        "flow_id": "b",
+        "steps": [
+          "entry",
+          "overview"
+        ]
+      }
+    ],
+    "screen_specs": [
+      {
+        "screen_id": "entry",
+        "purpose": "제품에 들어와 자기 작업 공간을 식별한다",
+        "primary_action": "작업 공간 열기",
+        "related_features": [
+          "synthetic-a",
+          "synthetic-b"
+        ]
+      },
+      {
+        "screen_id": "overview",
+        "purpose": "지금까지의 현황을 확인한다",
+        "primary_action": "새로고침",
+        "related_features": [
+          "synthetic-a",
+          "synthetic-b"
+        ]
+      }
+    ]
+  },
+  "good_design": {
+    "artifact_id": "synthetic-wsl-specific-design",
+    "project_id": 1,
+    "user_flows": [
+      {
+        "flow_id": "a",
+        "steps": [
+          "entry",
+          "work"
+        ]
+      },
+      {
+        "flow_id": "b",
+        "steps": [
+          "entry",
+          "history"
+        ]
+      }
+    ],
+    "screen_specs": [
+      {
+        "screen_id": "work",
+        "purpose": "합성 집중 세션을 시작한다",
+        "primary_action": "합성 세션 시작",
+        "related_features": [
+          "synthetic-a"
+        ]
+      },
+      {
+        "screen_id": "history",
+        "purpose": "합성 세션 기록을 확인한다",
+        "primary_action": "합성 기록 열기",
+        "related_features": [
+          "synthetic-b"
+        ]
+      }
+    ]
+  }
+}
