@@ -5,10 +5,21 @@ tables.  Its default monitor surface is read-only; an optional authenticated
 command plane delegates only to explicit sanctioned canonical adapters.
 """
 
-from .snapshot import SnapshotBuilder, SnapshotLimits, SnapshotScope
-from .organization import OrganizationBuilder, ProfileRegistry
-from .office_projection import OfficeBuilder, OfficeLimits
+# Projection imports are lazy so pure request contracts remain usable by the
+# native desktop without importing the POSIX execution authority.
+from importlib import import_module
 
-__all__ = ["SnapshotBuilder", "SnapshotLimits", "SnapshotScope",
-           "OrganizationBuilder", "ProfileRegistry", "OfficeBuilder",
-           "OfficeLimits"]
+_EXPORTS = {
+    "SnapshotBuilder": "snapshot", "SnapshotLimits": "snapshot", "SnapshotScope": "snapshot",
+    "OrganizationBuilder": "organization", "ProfileRegistry": "organization",
+    "OfficeBuilder": "office_projection", "OfficeLimits": "office_projection",
+}
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name):
+    if name not in _EXPORTS:
+        raise AttributeError(name)
+    value = getattr(import_module(f"{__name__}.{_EXPORTS[name]}"), name)
+    globals()[name] = value
+    return value

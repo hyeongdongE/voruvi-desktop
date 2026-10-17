@@ -1,0 +1,54 @@
+{
+  "name": "ai-supervisor-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Supervisor native local development desktop",
+  "author": "AI Supervisor",
+  "main": "main.cjs",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "pack": "electron-builder --win dir",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-kr": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0"
+  },
+  "devDependencies": {
+    "electron": "44.8.0",
+    "electron-builder": "26.15.3"
+  },
+  "build": {
+    "appId": "local.ai-supervisor.desktop",
+    "productName": "AI Supervisor Development",
+    "asar": true,
+    "files": [
+      "*.cjs",
+      "renderer/**/*",
+      "package.json",
+      "node_modules/@fontsource/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/engine",
+        "to": "engine"
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

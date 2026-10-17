@@ -441,9 +441,17 @@ Source 로 처리된다.
 
 def initialize(repository: Path | str, vault_path: Path | str | None = None,
                *, company_session_id: str | None = None,
-               db_path: Path | str | None = None) -> dict:
-    gateway = Gateway(repository, vault=vault_path, db_path=db_path,
-                      company_session_id=company_session_id)
+               db_path: Path | str | None = None,
+               gateway: Gateway | None = None) -> dict:
+    if gateway is not None:
+        if (gateway.root != Path(repository).resolve() or
+            vault_path is None or gateway.vault.root != Path(vault_path).resolve() or
+            db_path is None or gateway.ledger.path.resolve() != Path(db_path).resolve() or
+            gateway.company_session_id != company_session_id):
+            raise ValueError("bootstrap Gateway binding mismatch")
+    else:
+        gateway = Gateway(repository, vault=vault_path, db_path=db_path,
+                          company_session_id=company_session_id)
     vault: Vault = gateway.vault
     created: list[str] = []
     for directory in vault.layout.directories():

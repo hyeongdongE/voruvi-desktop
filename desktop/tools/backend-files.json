@@ -1,0 +1,19 @@
+{
+  "files": [
+    "knowledge/__init__.py",
+    "knowledge/bootstrap.py",
+    "knowledge/conflict.py",
+    "knowledge/errors.py",
+    "knowledge/gateway.py",
+    "knowledge/ingest.py",
+    "knowledge/ledger.py",
+    "knowledge/schema.py",
+    "knowledge/search.py",
+    "knowledge/vault.py",
+    "desktop_engine/__init__.py",
+    "desktop_engine/__main__.py",
+    "desktop_engine/service.py",
+    "web_control_plane/__init__.py",
+    "web_control_plane/work_request.py"
+  ]
+}

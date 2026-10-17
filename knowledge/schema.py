@@ -130,7 +130,7 @@ EXPERIENCE_EVIDENCE_PREFIXES = ("evidence:", "checkpoint:", "task:", "run:")
 #: 완벽한 detector 는 없다. 그러나 "없는 것보다" 가 아니라 "명백한 것은 반드시
 #: 막는다" 가 목표다 — 모호한 것은 사람에게 보이도록 lint 가 함께 보고한다.
 SECRET_PATTERNS: tuple[tuple[str, str], ...] = (
-    (r"\bsk-[A-Za-z0-9]{16,}", "OpenAI 형식 API key"),
+    (r"\bsk-(?:(?:proj|svcacct)-)?[A-Za-z0-9_-]{16,}", "OpenAI 형식 API key"),
     (r"\bsk-ant-[A-Za-z0-9_\-]{16,}", "Anthropic 형식 API key"),
     (r"\bghp_[A-Za-z0-9]{20,}", "GitHub personal access token"),
     (r"\bgithub_pat_[A-Za-z0-9_]{20,}", "GitHub fine-grained token"),

@@ -123,6 +123,8 @@ class ValidateTest(unittest.TestCase):
 
 class SecretTest(unittest.TestCase):
     CASES = (
+        "sk-proj-" + "Q" * 32,
+        "sk-svcacct-" + "Q" * 32,
         "sk-ant-api03-0123456789abcdefghij",
         "ghp_0123456789abcdefghij0123",
         "AKIA0123456789ABCDEF",
