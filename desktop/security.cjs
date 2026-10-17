@@ -44,7 +44,7 @@ function assetPath(raw,root){
  if(/(?:^|\/)\.{1,2}(?:\/|$)|%2e|%2f|%5c|\\/i.test(raw))throw new BoundaryError();
  const url=new URL(raw);if(url.protocol!=='supervisor:'||url.hostname!=='app'||url.port||url.username||url.password||url.search||url.hash)throw new BoundaryError();
  const name=decodeURIComponent(url.pathname);
- if(/^\/(?:index\.html|app\.js|model\.js|components\.js|runtime\.js|styles\.css)$/.test(name))return path.join(root,'renderer',name.slice(1));
+ if(/^\/(?:index\.html|app\.js|model\.js|experience\.js|components\.js|runtime\.js|styles\.css)$/.test(name))return path.join(root,'renderer',name.slice(1));
  if(/^\/node_modules\/@fontsource\/ibm-plex-(?:sans-kr|mono)\/(?:[\w-]+\.css|files\/[\w-]+\.woff2?)$/.test(name))return path.join(root,name.slice(1));
  throw new BoundaryError();
 }

@@ -2,7 +2,7 @@
   'use strict';
   const M=globalThis.SupervisorModel,C=globalThis.SupervisorComponents;
   const appNode=document.getElementById('app'),dialogRoot=document.getElementById('dialog-root');
-  let previousDialog=null;
+  let previousDialog=null,returnFocus=null;
   function render(s){
     const active=document.activeElement,focusId=active?.id;
     const selection=active&&typeof active.selectionStart==='number'?[active.selectionStart,active.selectionEnd]:null;
@@ -17,7 +17,9 @@
     if(focusId&&document.getElementById(focusId)){
       const next=document.getElementById(focusId);next.focus({preventScroll:true});
       if(selection&&(['text','search',undefined].includes(next.type)||next.tagName==='TEXTAREA'))next.setSelectionRange(...selection);
-    }else if(s.dialog&&s.dialog!==previousDialog){dialogRoot.querySelector('input,button,.dialog')?.focus();}
+    }else if(s.dialog&&s.dialog!==previousDialog){(dialogRoot.querySelector('button[data-action="dialog-close"]')||dialogRoot.querySelector('input,button,.dialog'))?.focus({preventScroll:true});}
+    if(!s.dialog&&!previousDialog&&active?.dataset.action){[...document.querySelectorAll('[data-action]')].find(n=>n.dataset.action===active.dataset.action&&n.dataset.value===active.dataset.value)?.focus({preventScroll:true});}
+    if(!s.dialog&&previousDialog&&returnFocus){[...document.querySelectorAll('button[data-action]')].find(n=>n.dataset.action===returnFocus.action&&n.dataset.value===returnFocus.value)?.focus();returnFocus=null;}
     previousDialog=s.dialog;
   }
   const runtime=new globalThis.SupervisorRuntime({
@@ -29,7 +31,7 @@
   async function guarded(action,work){if(pending.has(action))return;pending.add(action);try{await work();}catch(error){localError(error);}finally{pending.delete(action);}}
   function navigate(route){
     if(!Object.hasOwn(C.routes,route))return;
-    s.route=route;s.dialog=null;s.drawer=null;s.notice='';
+    runtime.dismissReview();s.route=route;s.dialog=null;s.drawer=null;s.notice='';
     if(route==='settings')s.settingsTab='account';
     render(s);document.getElementById('page').scrollTop=0;
     if(route==='knowledge')return runtime.refreshKnowledge();
@@ -57,10 +59,10 @@
     'task-open':node=>runtime.openTask(node.dataset.value),
     'task-close':()=>runtime.closeTask(),
     'company-refresh':()=>runtime.refreshCompany(),
-    'company-draft':()=>runtime.companyMutation('draft'),
-    'company-approve':()=>runtime.companyMutation('approve',{max_micros:Number(document.getElementById('max-micros')?.value),project_limit_micros:Number(document.getElementById('project-limit-micros')?.value)}),
-    'company-request':()=>runtime.companyMutation('request'),
-    'company-cancel':()=>runtime.companyMutation('cancel'),
+    'company-draft':()=>runtime.reviewOperation('draft'),
+    'company-approve':()=>runtime.reviewOperation('approve',{max_micros:Number(document.getElementById('max-micros')?.value??s['max-micros']??s.detail?.verification?.approved_max_micros??0),project_limit_micros:Number(document.getElementById('project-limit-micros')?.value??s['project-limit-micros']??0)}),
+    'company-request':()=>runtime.reviewOperation('request'),
+    'company-cancel':()=>runtime.reviewOperation('cancel'),
     'company-knowledge':async()=>{const view=await runtime.call('company.knowledge',{project_id:s.projectId});s.drawer={kind:'company-knowledge',view};s.drawerTab='info';render(s);},
     'drawer-task':()=>{s.drawer={kind:'task'};s.drawerTab='info';render(s);},
     'drawer-close':()=>{s.drawer=null;render(s);},
@@ -74,27 +76,31 @@
     'error-dismiss':()=>{s.error=null;render(s);},
     'command-open':()=>{s.dialog='command';render(s);},
     'command-search':()=>{s.query=document.getElementById('command-query')?.value||'';s.knowledgeTab='sources';s.dialog=null;s.route='knowledge';render(s);return runtime.refreshKnowledge(true);},
-    'dialog-close':()=>{s.dialog=null;s.selectedFiles=[];s.importConsent=false;render(s);}
+    'operation-confirm':()=>runtime.confirmOperation(),
+    'view-details':()=>{s.viewLevel='details';render(s);},
+    'view-expert':()=>{s.viewLevel='expert';render(s);},
+    'dialog-close':()=>{runtime.dismissReview();s.dialog=null;s.selectedFiles=[];s.importConsent=false;render(s);}
   };
   const inputActions=['draft-input','quick-input','knowledge-query','command-query','auth-code','budget-input'];
-  const changeActions=['project-select','knowledge-filter','preferences-notifications','import-consent'];
-  globalThis.SupervisorActions=Object.freeze({click:Object.freeze(Object.keys(handlers)),input:Object.freeze(inputActions),change:Object.freeze(changeActions),native:['advanced-toggle','preview-detail'],disabled:['project-create','reviewer-edit','review-approve','result-export','result-share','knowledge-promote','knowledge-sync','billing-plan','billing-purchase','billing-receipt','app-update','provider-connect','data-delete','settings-unavailable','auth-email','auth-google','auth-github','auth-sso']});
+  const changeActions=['project-select','knowledge-filter','preferences-notifications','import-consent','view-level'];
+  globalThis.SupervisorActions=Object.freeze({click:Object.freeze(Object.keys(handlers)),input:Object.freeze(inputActions),change:Object.freeze(changeActions),native:['advanced-toggle','preview-detail','review-identifiers'],disabled:['project-create','reviewer-edit','review-approve','result-export','result-share','knowledge-promote','knowledge-sync','billing-plan','billing-purchase','billing-receipt','app-update','provider-connect','data-delete','settings-unavailable','auth-email','auth-google','auth-github','auth-sso','agent-choice','artifact-open']});
   document.addEventListener('click',event=>{
     const node=event.target.closest('[data-action]');if(!node||node.disabled)return;
-    const action=node.dataset.action;if(handlers[action]&&node.tagName!=='SELECT')guarded(action,()=>handlers[action](node));
+    const action=node.dataset.action;if(['company-draft','company-approve','company-request','company-cancel','files-pick'].includes(action))returnFocus={action,value:node.dataset.value};if(handlers[action]&&node.tagName!=='SELECT')guarded(action,()=>handlers[action](node));
   });
   document.addEventListener('input',event=>{
     const node=event.target,action=node.dataset.action;
     if(action==='draft-input'){
       s.draft[node.dataset.field]=node.value;s.preview=null;
       runtime.saveDraft().catch(localError);
-    }else if(action==='quick-input'){s.draft.instruction=node.value;runtime.saveDraft().catch(localError);}
+    }else if(action==='quick-input'){s.draft.instruction=node.value;s.preview=null;runtime.saveDraft().catch(localError);}
     else if(action==='knowledge-query')s.query=node.value;
     else if(action==='budget-input')s[node.id]=node.value;
   });
   document.addEventListener('change',event=>{
     const node=event.target,action=node.dataset.action;
-    if(action==='project-select')guarded(action,()=>handlers[action](node));
+    if(action==='view-level'){if(['basic','details','expert'].includes(node.value)){s.viewLevel=node.value;render(s);}}
+    else if(action==='project-select')guarded(action,()=>handlers[action](node));
     else if(action==='knowledge-filter'){s.knowledgeFilter=node.value;render(s);}
     else if(action==='preferences-notifications')guarded(action,()=>runtime.preference({notifications:node.checked}));
     else if(action==='import-consent'){s.importConsent=node.checked;render(s);}

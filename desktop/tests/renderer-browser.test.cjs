@@ -30,7 +30,7 @@ test('mock IPC Chromium: actual controls save exact text, preview, consent, sour
   assert.equal(await page.getByTestId('company-draft').isDisabled(),true);
   await page.getByTestId('nav-knowledge').click();await page.getByTestId('files-pick').first().click();
   assert.equal(await page.getByTestId('knowledge-import').isDisabled(),true);await page.locator('#import-consent').check();await page.getByTestId('knowledge-import').click();
-  await page.getByTestId('knowledge-read').click();assert.equal(await page.getByTestId('source-hash').innerText(),'a'.repeat(64));assert.equal(await page.getByTestId('source-integrity').innerText(),'CURRENT');
+  await page.getByTestId('knowledge-read').click();await page.getByTestId('view-level').selectOption('expert');assert.equal(await page.getByTestId('source-hash').innerText(),'a'.repeat(64));assert.equal(await page.getByTestId('source-integrity').innerText(),'CURRENT');
   assert.equal(await page.getByTestId('sidebar').evaluate(n=>n.getBoundingClientRect().width),232);
   assert.equal(await page.locator('.topbar').evaluate(n=>n.getBoundingClientRect().height),52);
   assert.equal(await page.getByTestId('drawer').evaluate(n=>n.getBoundingClientRect().width),360);
@@ -44,5 +44,46 @@ test('mock IPC Chromium: actual controls save exact text, preview, consent, sour
     const missing=await page.evaluate(()=>{const inventory=new Set(Object.values(window.SupervisorActions).flat());return [...document.querySelectorAll('button,input,select,textarea,summary')].filter(n=>!n.dataset.action||!inventory.has(n.dataset.action)).map(n=>n.outerHTML.slice(0,100));});assert.deepEqual(missing,[],route);
   }
   assert.deepEqual(pageErrors,[]);
+ }finally{await browser.close();}
+});
+
+
+test('mock IPC Chromium: beginner depth, eight-question consent, keyboard decline and four deliberate Company writes',{skip:!chromium,timeout:30000},async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(4000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('https://desktop.test/**',route=>{const name=new URL(route.request().url()).pathname.slice(1)||'index.html',file=path.join(renderer,name);if(!file.startsWith(renderer+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});return route.fulfill({path:file,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html'});});
+  await page.addInitScript(()=>{
+   window.__calls=[];let draft={instruction:'',criteria:'',outputs:[],reference_ids:[],priority:'normal',goal:''};
+   const task={task:{task_id:7,original_request:'TEST beginner request',canonical_state:'REVIEWING',acceptance_criteria:['VALUE equals 1']},verification:{status:'NOT_APPROVED',execution_available:true,execution_state:'NOT_REQUESTED',contract:{version:1,contract_hash:'TEST-contract-exact',target_commit:'a'.repeat(40)},assurance:{test:{status:'PASS'},review:{status:'NOT_RUN'},completion:{status:'BLOCKED'},gate:{ok:false,reasons:['TEST independent review missing']}}},evidence_refs:[],runs:[],timeline:[]};
+   window.aiSupervisor={invoke:async(action,payload={})=>{window.__calls.push({action,payload});let data={};
+    if(action==='app.status')data={engine:{state:'RUNNING'},capabilities:{company:true,test_fixture:true},workspace:{name:'TEST isolated development'}};
+    if(action==='app.preferences')data={sidebar_collapsed:false,notifications:false};
+    if(action==='draft.load')data=draft;
+    if(action==='draft.save'){draft={...draft,...payload,saved_at:'TEST-saved'};data=draft;}
+    if(action==='knowledge.list')data={sources:[],candidates:[],notes:[]};
+    if(action==='auth.session')data={authenticated:true,session:{principal_id:'TEST-user',scopes:['harness.task.create','harness.task.start']}};
+    if(action==='company.projects')data={projects:[{project_id:1,name:'TEST project'}]};
+    if(action==='company.project')data={project:{id:1,name:'TEST project'},expected_revision:'TEST-revision',target_commit:'a'.repeat(40),tasks:[{id:7,title:'TEST beginner request',canonical_state:task.task.canonical_state}]};
+    if(action==='company.task')data=task;
+    if(action==='company.draft')data={task_id:7};
+    if(action==='company.approve'){task.verification.status='APPROVED';data={task_id:7};}
+    if(action==='company.request'){task.verification.execution_state='RUNNING';data={task_id:7};}
+    if(action==='company.cancel'){task.verification.execution_state='CANCELLED';task.task.canonical_state='CANCELLED';data={task_id:7};}
+    return {ok:true,data};
+   }};
+  });
+  await page.goto('https://desktop.test/index.html');await page.getByTestId('view-level').waitFor();assert.equal(await page.getByTestId('view-level').inputValue(),'basic');assert.match(await page.locator('#page').innerText(),/무엇을 도와드릴까요/);assert.doesNotMatch(await page.locator('#page').innerText(),/Contract|micros/);
+  await page.locator('[data-action="project-select"][data-value="1"]').click();await page.keyboard.press('Control+n');await page.getByTestId('instruction').fill('  TEST exact\n request');await page.locator('#criteria').fill('VALUE equals 1');
+  const writes=()=>page.evaluate(()=>window.__calls.filter(x=>/^company\.(draft|approve|request|cancel)$/.test(x.action)));
+  await page.getByTestId('company-draft').click();assert.equal((await writes()).length,0);assert.equal(await page.locator('.permission-facts>div').count(),8);assert.equal(await page.evaluate(()=>[...document.querySelectorAll('[data-testid="dialog"] [data-action]')].every(n=>Object.values(SupervisorActions).flat().includes(n.dataset.action))),true);assert.match(await page.getByTestId('dialog').innerText(),/HTTP|WSL/);assert.match(await page.getByTestId('dialog').innerText(),/TEST exact/);
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'dialog-close');assert.equal(await page.getByTestId('dialog').evaluate(n=>n.scrollTop),0);await page.keyboard.press('Shift+Tab');assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'operation-confirm');await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'dialog-close');
+  await page.keyboard.press('Escape');assert.equal((await writes()).length,0);assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'company-draft');assert.equal(await page.getByTestId('instruction').inputValue(),'  TEST exact\n request');
+  for(const action of ['draft','approve','request','cancel']){
+   await page.getByTestId('company-'+action).click();await page.getByTestId('operation-confirm').waitFor();const before=(await writes()).length;assert.equal(await page.locator('.permission-facts>div').count(),8);await page.getByTestId('operation-confirm').click();await page.waitForFunction(n=>window.__calls.filter(x=>/^company\.(draft|approve|request|cancel)$/.test(x.action)).length===n,before+1);await page.getByTestId('work-summary').first().waitFor();
+  }
+  const calls=await writes();assert.deepEqual(calls.map(x=>x.action),['company.draft','company.approve','company.request','company.cancel']);assert.equal(calls[0].payload.body.instruction,'  TEST exact\n request');assert.equal(calls[1].payload.body.max_micros,0);assert.equal(calls[1].payload.body.expected_revision,'TEST-contract-exact');
+  assert.match(await page.getByTestId('work-summary').first().innerText(),/취소/);await page.getByTestId('view-level').selectOption('details');assert.match(await page.getByTestId('helper-summary').innerText(),/선택.*계약/);await page.getByTestId('view-level').selectOption('expert');assert.match(await page.locator('#page').innerText(),/TEST-contract-exact/);assert.equal(await page.getByTestId('server-gate').innerText(),'DENY');
+  await page.getByTestId('view-level').selectOption('basic');assert.doesNotMatch(await page.locator('#page').innerText(),/TEST-contract-exact|micros/);await page.setViewportSize({width:1024,height:768});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

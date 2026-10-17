@@ -1,0 +1,56 @@
+(function(root){
+  'use strict';
+  const terminology=Object.freeze({'Task':'작업','Run':'작업','Agent Registry':'AI 도우미','Repository':'프로젝트 파일','Knowledge':'내 지식','Second Brain':'내 지식','Context Package':'AI가 참고한 자료','Evidence':'검증 근거','Gate':'완료 검증','Approval':'사용자 확인','Artifact':'결과물'});
+  const states={
+    UNKNOWN:['작업 상태를 아직 확인할 수 없어요','현재 기록을 먼저 확인하세요. 확인 전에는 같은 작업을 다시 시작하지 마세요.'],
+    CANCELLED:['작업 취소가 기록되었어요','만들어진 자료와 종료 기록을 확인하세요. 완료된 작업으로 처리하지 않습니다.'],
+    CANCELED:['작업 취소가 기록되었어요','만들어진 자료와 종료 기록을 확인하세요. 완료된 작업으로 처리하지 않습니다.'],
+    REVOKED:['작업 권한이 철회되었어요','현재 권한과 종료 기록을 확인하세요. 자동으로 다시 실행하지 않습니다.'],
+    FAILED:['작업 중 문제가 생겼어요','실패 기록과 저장된 자료를 확인한 뒤 필요한 조치를 선택하세요.'],
+    STALE:['원본이나 작업 버전이 바뀌었어요','현재 자료와 버전을 다시 확인해야 합니다. 이전 확인으로 실행하지 마세요.'],
+    BLOCKED:['지금은 작업을 진행할 수 없어요','차단 사유를 확인하세요. 작성한 요청은 유지됩니다.'],
+    COMPLETED:['완료 상태로 기록되었어요','현재 완료 검증과 결과 근거를 함께 확인하세요.'],
+    NOT_RUN:['아직 작업하지 않았어요','연결과 실행 권한을 먼저 확인하세요.'],
+    NOT_APPROVED:['작업 계획 확인이 필요해요','이번 작업의 자료, 권한과 범위를 확인하세요. 확인만으로 실행되지는 않습니다.'],
+    READY:['작업 시작을 기다리고 있어요','현재 버전과 실행 범위를 확인한 뒤 직접 시작하세요.'],
+    RUNNING:['개발용 검증을 진행하고 있어요','진행 기록을 확인하세요. 실제 AI 서비스를 호출하는 작업이 아닙니다.'],
+    VERIFYING:['개발용 검증 결과를 확인하고 있어요','검증이 끝날 때까지 현재 기록을 확인하세요.'],
+    REVIEWING:['결과에 추가 확인이 필요해요','독립 검토와 완료 검증 결과를 확인하세요.'],
+  };
+  function statusCopy(raw){raw=String(raw||'UNKNOWN').toUpperCase();const v=states[raw]||states.UNKNOWN;return {raw,title:v[0],next:v[1],retryExecution:false};}
+  function stateSummary(s){
+    const d=s.detail,v=d?.verification||{},a=v.assurance||{};
+    const rawGate=a.gate?.ok===true?'PASS':a.gate?.ok===false?'DENY':'UNKNOWN';
+    const result={complete:false,rawGate,phase:'요청 작성',title:'아직 AI가 작업하지 않았어요',next:'실행 연결이 준비되기 전에도 요청을 정리하고 자료를 저장할 수 있어요.'};
+    if(s.error){const c=statusCopy(s.error.code==='STALE'||s.error.status===409?'STALE':'UNKNOWN');return {...result,...c,phase:'상태 확인',next:s.error.status===401?'로그인 상태를 확인하세요. 요청은 그대로 보관되어 있어요.':s.error.status===403?'사용 권한을 확인하세요. 같은 요청을 다시 보내도 권한은 바뀌지 않아요.':c.next};}
+    if(!d)return {...result,phase:s.preview?'계획 준비':s.draft?.instruction?'요청 작성':'시작',title:s.preview?'요청을 정리했어요. AI 실행 전이에요.':s.draft?.instruction?'작성 중인 요청이 있어요':'아직 AI가 작업하지 않았어요'};
+    const raw=[d.task?.canonical_state,v.execution_state,v.status].map(x=>String(x||'').toUpperCase());
+    for(const key of ['STALE','REVOKED','CANCELLED','CANCELED','FAILED','BLOCKED'])if(raw.includes(key))return {...result,...statusCopy(key),phase:'추가 조치',next:(d.task?.blocked_reason||v.reason)?`${statusCopy(key).next} 서버 사유: ${d.task?.blocked_reason||v.reason}`:statusCopy(key).next};
+    if(raw.includes('UNKNOWN')&&!raw.some(x=>['READY','RUNNING','VERIFYING','REVIEWING'].includes(x)))return {...result,...statusCopy('UNKNOWN'),phase:'상태 확인'};
+    if(a.test?.status==='PASS'&&(rawGate!=='PASS'||a.review?.status!=='PASS'||a.completion?.status!=='PASS'))return {...result,title:'결과에 추가 확인이 필요해요',phase:'결과 확인',next:'개발용 테스트는 통과했지만 독립 검토와 완료 검증이 끝나지 않았어요. 완료 처리할 수 없어요.'};
+    if(rawGate==='PASS'&&a.test?.status==='PASS'&&a.review?.status==='PASS'&&a.completion?.status==='PASS'&&raw.includes('COMPLETED'))return {...result,complete:true,phase:'완료',title:'완료 검증을 통과했어요',next:'검증 근거와 실제 저장된 결과물을 확인하세요.'};
+    const key=['RUNNING','VERIFYING','NOT_APPROVED','READY','BLOCKED','REVIEWING'].find(x=>raw.includes(x))||'UNKNOWN';
+    return {...result,...statusCopy(key),phase:key==='RUNNING'?'작업 진행':key==='VERIFYING'||key==='REVIEWING'?'결과 확인':'계획 확인'};
+  }
+  const stage=s=>({label:stateSummary(s).phase,source:s.detail?'현재 서버 기록':'로컬 요청 기록',progress:null});
+  function helperSummary(){return {status:'UNAVAILABLE',selected:[],title:'아직 AI가 선택되지 않았어요',reason:'현재 데스크톱 연결에는 검증된 AI 도우미 선택 결과를 전달하는 계약이 없어요. 등록 목록이나 테스트 실행자를 선택된 AI로 표시하지 않아요.',next:'연결 가능한 AI와 이번 작업의 선택 근거가 확인된 뒤 표시해요.'};}
+  function storageSummary(s){return {draft:'이 Windows 사용자의 앱 데이터 폴더에 요청 초안',references:'내 지식에 저장한 참고자료 사본',outputs:s.detail?.result?.artifact_refs?.length?'서버 결과 참조가 있어요. 이 앱의 파일 열기 권한과 실제 경로는 아직 확인되지 않았어요.':'생성된 결과물의 저장 위치가 확인되지 않았어요.',changes:'이 앱의 로컬 자료 저장은 원본 파일을 수정하거나 삭제하지 않아요.'};}
+  const operationLabels={draft:'요청 보내기',approve:'이번 작업의 범위 확인',request:'개발용 검증 시작',cancel:'작업 취소 요청'};
+  function permissionReview(s,kind,budgets={}){
+    const contract=s.detail?.verification?.contract||{},task=s.detail?.task||{};
+    const fields={draft:'요청 원문·완료 조건·프로젝트 ID·대상 버전',approve:'작업 ID·작업 계약 지문·승인 상한·프로젝트 상한',request:'작업 ID·작업 계약 지문',cancel:'작업 ID·작업 계약 지문'}[kind];
+    return {kind,title:operationLabels[kind],projectId:s.projectId,projectName:s.context?.project?.name||s.context?.project?.title||`프로젝트 ${s.projectId}`,taskId:kind==='draft'?null:task.task_id,taskName:task.original_request||task.title||`작업 ${task.task_id||''}`,parentTaskId:kind==='draft'?(task.task_id||null):null,parentTaskName:kind==='draft'?(task.original_request||task.title||''):null,contractVersion:kind==='draft'?null:contract.version,principal:s.session?.session?.principal_id||s.session?.session?.operator_id||s.session?.session?.subject||'확인되지 않음',requestText:s.draft?.instruction||'',criteria:[...(root.SupervisorModel.criteriaLines(s.draft?.criteria))],contractHash:kind==='draft'?s.context?.expected_revision:contract.contract_hash,targetCommit:kind==='draft'?s.context?.target_commit:contract.target_commit,
+      facts:[
+        ['어떤 AI가 요청하나요?','AI가 자동 요청한 권한이 아니에요. 사용자가 격리된 개발용 검증 기능에 요청해요. AI 서비스 실행은 없어요.'],
+        ['어떤 자료를 사용하나요?',kind==='draft'?'아래 요청 원문과 완료 조건을 보내요. 로컬 참고자료 내용과 ID는 자동 전송하거나 실행 자료에 연결하지 않아요.':'선택한 작업 계약을 대상으로 해요. 실행 중 접근할 파일·참고자료 전체 목록은 이 응답에서 확인되지 않았어요. 홈 폴더 접근을 허용하는 확인이 아니에요.'],
+        ['무엇을 하려 하나요?',{draft:'개발 서버에 작업 초안과 계약을 만들어요. AI 작업을 시작하지 않아요.',approve:'정확한 이번 작업 계약과 상한을 확인해요. 작업을 시작하거나 결과를 승인하지 않아요.',request:'기존 서버의 권한 검사를 거쳐 격리된 개발용 테스트를 요청해요. 실제 AI 작업이나 완료 처리가 아니에요.',cancel:'개발 서버에 취소를 요청해요. 응답 전에는 종료를 보장하지 않아요.'}[kind]],
+        ['파일이 수정되거나 삭제되나요?',kind==='request'?'테스트 작업 공간의 변경 범위는 서버 계약이 결정해요. 이 화면에 변경 미리보기는 없어요. 사용자 원본 파일 수정·삭제를 포괄 허용하지 않아요.':'이 동작은 개발 서버 기록을 만들거나 변경해요. 사용자 원본 파일을 수정하거나 삭제하지 않아요.'],
+        ['어디로 전송하나요?',`격리된 로컬 WSL 개발 Fixture에 HTTP로 ${fields}을 전송해요. 실제 Provider·외부 AI 서비스에는 보내지 않아요.`],
+        ['별도 비용이 발생하나요?',kind==='approve'?`작업 승인 상한 ${budgets.max_micros} micros, 프로젝트 상한 ${budgets.project_limit_micros} micros예요. 상한은 사용 금액이 아니에요. 통화·실제 비용은 확인되지 않았어요. 유료 AI 호출은 없어요.`:'실제 유료 AI 호출은 없어요. 실제 사용 비용·통화 정보는 제공되지 않았어요.'],
+        ['승인 범위와 유효기간은?', '이번 프로젝트·작업·정확한 버전만 대상으로 해요. 변경되면 다시 확인해야 해요. 실행 권한의 유효기간은 서버가 판단하며 이 응답에 정확한 시간이 제공되지 않았어요. 영구 권한을 부여하지 않아요.'],
+        ['거절하면 어떻게 되나요?','거절하거나 닫으면 이 요청을 전송하지 않아요. 작성 중인 요청과 이미 저장된 자료는 유지돼요.']
+      ]};
+  }
+  function importReview(s){return {facts:[['어떤 AI가 요청하나요?','AI 요청이 아니라 사용자가 선택한 자료를 앱에 저장하는 동작이에요.'],['어떤 자료를 사용하나요?',s.selectedFiles.map(f=>f.name).join(', ')],['무엇을 하나요?','선택한 파일의 사본을 이 Windows 사용자의 내 지식에 저장해요.'],['파일이 수정되거나 삭제되나요?','원본 파일은 수정·삭제하지 않아요.'],['외부로 전송하나요?','로컬 앱에만 복사해요. 외부 서비스나 AI에 전송하지 않아요.'],['별도 비용이 발생하나요?','유료 AI 호출이 없어 별도 AI 비용이 발생하지 않아요.'],['범위와 유효기간은?','이번에 선택한 정확한 파일 내용만 허용해요. 선택 유효기간은 최대 10분이며 내용이 바뀌면 다시 선택해야 해요.'],['거절하면 어떻게 되나요?','거절하면 가져오지 않아요. 작성한 요청은 유지돼요.']]};}
+  root.SupervisorExperience=Object.freeze({terminology,statusCopy,stateSummary,stage,helperSummary,storageSummary,permissionReview,importReview});
+})(globalThis);

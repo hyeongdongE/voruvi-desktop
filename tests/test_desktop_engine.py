@@ -85,7 +85,7 @@ class DesktopEngineTests(unittest.TestCase):
             input=json.dumps({'id':1,'method':'app.status','params':{}})+'\n'+
                   json.dumps({'id':2,'method':'shell.execute','params':{'command':'forbidden'}})+'\n',
             capture_output=True,text=True,encoding='utf-8',timeout=20)
-        self.assertEqual(run.returncode,0,run.stderr)
+        self.assertEqual(run.returncode,0,run.stderr or run.stdout)
         lines=[json.loads(line) for line in run.stdout.splitlines()]
         self.assertTrue(lines[0]['ready']);self.assertTrue(lines[1]['ok']);self.assertFalse(lines[2]['ok'])
         self.assertNotIn(str(self.root),run.stdout)

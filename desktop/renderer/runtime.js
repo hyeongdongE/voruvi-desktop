@@ -4,16 +4,36 @@
   class SupervisorRuntime {
     constructor({invoke,changed,uuid}) {
       this.invoke=invoke;this.changed=changed;this.uuid=uuid;this.state=M.initialState();
-      this.save=M.saveQueue(payload=>this.call('draft.save',payload));this.readSequence=0;this.projectSequence=0;this.selectedTaskId=null;
+      this.save=M.saveQueue(payload=>this.call('draft.save',payload));this.readSequence=0;this.projectSequence=0;this.selectedTaskId=null;this.authGeneration=0;
     }
     update(){this.changed(this.state);}
+    dismissReview(){this.state.operationReview=null;if(this.state.dialog==='operation-review')this.state.dialog=null;this.update();}
+    reviewBinding(action,budgets){
+      const s=this.state,c=s.detail?.verification?.contract;
+      return JSON.stringify({action,project:s.projectId,task:s.detail?.task?.task_id||null,contract:c?.contract_hash||null,commit:c?.target_commit||null,projectRevision:s.context?.expected_revision,projectCommit:s.context?.target_commit,session:s.session,authGeneration:this.authGeneration,projectSequence:this.projectSequence,budgets,draft:action==='draft'?M.draftPayload(s.draft):null});
+    }
+    reviewOperation(action,budgets={}){
+      if(!['draft','approve','request','cancel'].includes(action))throw new Error('지원하는 작업을 다시 선택하세요.');
+      const permission=M.companyPermission(this.state,action);if(!permission.allowed)throw new Error(permission.reason);
+      if(action==='approve'&&(Object.keys(budgets).sort().join()!=='max_micros,project_limit_micros'||Object.values(budgets).some(x=>!Number.isSafeInteger(x)||x<0)))throw new Error('이번 작업의 한도를 다시 확인하세요.');
+      const limits={...budgets};
+      this.state.operationReview={action,budgets:limits,binding:this.reviewBinding(action,limits),copy:{...root.SupervisorExperience.permissionReview(this.state,action,limits),authGeneration:this.authGeneration}};
+      this.state.dialog='operation-review';this.update();
+    }
+    async confirmOperation(){
+      const review=this.state.operationReview;
+      this.state.operationReview=null;this.state.dialog=null;
+      if(!review)throw new Error('작업을 다시 선택하고 확인하세요.');
+      if(review.binding!==this.reviewBinding(review.action,review.budgets)){this.update();throw new Error('작업·버전·로그인 상태가 변경되었어요. 다시 확인하세요.');}
+      this.update();return this.companyMutation(review.action,review.budgets);
+    }
     async call(action,payload={}) {
       try {
         const result=await this.invoke(action,payload);
         if(!result?.ok){const error=new Error(result?.error?.message||'응답을 확인하지 못했습니다.');error.details=result?.error||{code:'INVALID_RESPONSE',status:0};throw error;}
         return result.data;
       } catch(error) {
-        M.applyError(this.state,error.details||{code:'NETWORK_UNKNOWN',status:0,message:error.message});this.update();throw error;
+        this.dismissReview();M.applyError(this.state,error.details||{code:'NETWORK_UNKNOWN',status:0,message:error.message});this.update();throw error;
       }
     }
     async start(){
@@ -61,6 +81,7 @@
     }
     async refreshProjects(){const result=await this.call('company.projects');this.state.projects=result.projects||[];this.update();}
     async refreshCompany(){
+      this.dismissReview();
       if(!this.state.status?.capabilities?.company)throw new Error('Company 개발 Fixture가 연결되어 있지 않습니다.');
       const projectId=this.state.projectId;
       const taskId=this.selectedTaskId??this.state.detail?.task?.task_id;
@@ -71,8 +92,9 @@
         await read;if(taskId&&readSequence===this.projectSequence)await this.openTask(taskId);
       }
     }
-    closeTask(){this.selectedTaskId=null;this.projectSequence++;this.state.detail=null;this.state.drawer=null;this.update();}
+    closeTask(){this.dismissReview();this.selectedTaskId=null;this.projectSequence++;this.state.detail=null;this.state.drawer=null;this.update();}
     async selectProject(id){
+      this.dismissReview();
       if(!id)return;
       const sequence=++this.projectSequence;
       this.selectedTaskId=null;this.state.projectId=Number(id);this.state.detail=null;this.state.context=null;this.state.drawer=null;this.update();
@@ -80,6 +102,7 @@
       if(sequence===this.projectSequence){this.state.context=data;this.update();}
     }
     async openTask(id){
+      this.dismissReview();
       if(!this.state.projectId)throw new Error('먼저 프로젝트를 선택하세요.');
       const sequence=++this.projectSequence;
       this.selectedTaskId=Number(id);this.state.detail=null;this.state.drawer=null;this.update();
@@ -87,6 +110,7 @@
       if(sequence===this.projectSequence){if(Number(data.task?.task_id)!==Number(id))throw new Error('요청 식별자가 달라졌습니다. 현재 프로젝트를 다시 읽으세요.');this.state.detail=data;this.state.route='requests';this.state.requestTab='execution';this.update();}
     }
     async resync(){
+      this.authGeneration++;this.dismissReview();
       this.state.session=await this.call('auth.resync');
       if(this.state.status?.capabilities?.company&&this.state.session.authenticated){
         const taskId=this.selectedTaskId??this.state.detail?.task?.task_id;
@@ -96,12 +120,14 @@
       this.state.error=null;this.state.mutationReviewRequired=true;this.state.dialog='auth-review';this.update();
     }
     async exchange(code){
+      this.authGeneration++;this.dismissReview();
       if(!code.trim())throw new Error('일회용 개발 교환 코드를 입력하세요.');
       this.state.session=await this.call('auth.exchange',{exchange_code:code});
       this.state.notice='개발 세션을 연결했습니다. 프로젝트의 현재 버전과 권한을 확인하세요.';
       await this.refreshProjects();this.state.route='requests';this.update();
     }
     async clearAuth(){
+      this.authGeneration++;this.dismissReview();
       await this.call('auth.clear');this.state.session={authenticated:false};this.state.projects=[];this.state.context=null;this.state.detail=null;this.state.projectId=null;this.state.drawer=null;
       this.selectedTaskId=null;this.projectSequence++;
       this.state.mutationReviewRequired=true;this.state.notice='개발 연결을 로그아웃했습니다. 로컬 초안은 유지했습니다.';this.update();

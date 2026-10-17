@@ -67,3 +67,7 @@ Pilot3/Principal Adoption8 stay BLOCKED; no operational data is imported. Origin
 401 is NOT_REPRODUCED, and is not resolved by the separate renderer refresh fix.
 SELF_INTEGRITY=TAMPERED; Task373 BLOCKED; CredentialIsolation NOT_PROVEN; LIVE0;
 governed independent Review BLOCKED; fullT4 NOT_RUN; Export/Push BLOCKED.
+
+## Beginner-first refinement (0.2.0)
+
+See [BEGINNER_UX.md](BEGINNER_UX.md) for the approved three-level information architecture, plain-language states, exact-subject operation review, local storage and scoped unsupported contracts. Default Basic never creates Agent assignments or completion evidence. All Company writes now require an eight-question review; original typed IPC/server checks are unchanged.

@@ -1048,7 +1048,7 @@
       for(const id of ["context-consent","context-canonical"])this.n(id).addEventListener("change",()=>this.contextAvailability());
       this.n("context-prepare").addEventListener("click",()=>this.prepareTaskContext());
       this.n("context-open-task").addEventListener("click",()=>this.openContextTask(this.contextTaskId));
-      this.runnerData=null;this.pairingCode=null;
+      this.runnerData=null;this.pairingCode=null;this.runnerReadUnknown=false;
       this.runnerTimer=window.setInterval(()=>{
         if(this.project&&!this.n("workspace").hidden&&!this.busy&&!this.n("runner-status").contains(document.activeElement))this.loadRunners(this.sequence);
       },5000);
@@ -1221,10 +1221,18 @@
       if(!this.project||!scopes.includes("harness.task.start")||!scopes.includes("knowledge.manage"))return;
       const project=this.project;
       try{const value=await this.json(`/api/verification/projects/${project}/runners`);
-        if(seq!==this.sequence||project!==this.project)return;this.runnerData=value;this.renderRunners();
-      }catch(e){if(seq===this.sequence){this.runnerData=null;this.message(e.message);}}
+        if(seq!==this.sequence||project!==this.project)return;
+        if(this.runnerReadUnknown)this.renderedPairingSubject=null;
+        this.runnerReadUnknown=false;this.runnerData=value;this.renderRunners();
+      }catch(e){if(seq===this.sequence){
+        this.runnerReadUnknown=true;
+        for(const check of this.n("runner-status").querySelectorAll('input[type="checkbox"]'))check.checked=false;
+        for(const button of this.n("runner-status").querySelectorAll("button"))button.disabled=true;
+        this.message(e.message+this.t(" Current device state is unknown. Refresh and review again; no command was replayed."," 현재 기기 상태를 확인할 수 없습니다. 다시 읽고 확인하세요. 명령을 자동 재전송하지 않았습니다."));
+      }}
     }
     async runnerCommand(action,values){
+      if(this.runnerReadUnknown){this.message(this.t("Refresh the current device state before approving again.","현재 기기 상태를 다시 읽은 뒤 확인하세요."));return;}
       const project=this.project;
       const payload={idempotency_key:`runner_${this.win.crypto.randomUUID()}`,
         expected_revision:action==="request"?this.contextData?.contract_hash:this.runnerData?.expected_revision,...values};
@@ -1240,7 +1248,13 @@
       finally{this.busy=false;}
     }
     renderRunners(){
-      const panel=this.n("runner-status"),state=this.runnerData;panel.replaceChildren();
+      const panel=this.n("runner-status"),state=this.runnerData;
+      const pairingSubject=JSON.stringify([this.project,state?.expected_revision,state?.pairing_available]);
+      const editingPairing=["brain-runner-request","brain-runner-consent","brain-runner-pair"].includes(this.doc.activeElement?.id);
+      // Both Runner reads and Task Context reads can render this panel. Preserve
+      // an active pairing form only for the exact same Project and revision.
+      if(!this.busy&&editingPairing&&this.renderedPairingSubject===pairingSubject)return;
+      this.renderedPairingSubject=pairingSubject;panel.replaceChildren();
       if(!this.serverData){panel.hidden=true;return;}panel.hidden=false;
       const connected=(state?.runners||[]).filter(r=>r.connected);
       this.text("h3",connected.length?this.t("Local Runner · Connected","Local Runner · 연결됨"):this.t("Local Runner · Not connected","Local Runner · 연결되지 않음"),panel);
@@ -1327,7 +1341,7 @@
         const consent=this.text("label","",instructions,"brain-consent"),check=this.doc.createElement("input");check.type="checkbox";check.id="brain-runner-consent";consent.append(check);
         this.text("span",this.t(`Allow this device to receive my approved Project #${this.project} deterministic tasks and explicitly selected Context. No AI subscription use or approval authority is granted.`,`이 기기에 Project #${this.project}의 승인된 결정적 작업과 명시 선택한 Context 수신을 허용합니다. AI 구독 사용이나 승인 권한을 부여하지 않습니다.`),consent);
         const pair=this.text("button",this.t("Authorize pairing","페어링 허용"),instructions);pair.id="brain-runner-pair";pair.type="button";pair.disabled=true;
-        const ready=()=>pair.disabled=this.busy||!check.checked||!input.value.trim();input.addEventListener("input",ready);check.addEventListener("change",ready);
+        const ready=()=>pair.disabled=this.busy||this.runnerReadUnknown||!check.checked||!input.value.trim();input.addEventListener("input",ready);check.addEventListener("change",ready);
         pair.addEventListener("click",()=>{try{this.runnerCommand("pair",{consent:true,runner_request:JSON.parse(input.value)});}catch(e){this.message(this.t("Paste the public init JSON, not a secret or command.","비밀정보·명령이 아닌 init의 공개 JSON을 입력하세요."));}});
       }else this.text("p",state?.blocker||this.t("Project execution permissions and sanctioned configuration are required.","프로젝트 실행 권한과 정식 설정이 필요합니다."),instructions,"assurance-meta");
       if(this.pairingCode&&Date.now()<this.pairingDeadline){
@@ -1339,7 +1353,7 @@
         const label=this.text("label","",panel,"brain-consent"),check=this.doc.createElement("input");check.type="checkbox";check.id="brain-runner-task-consent";label.append(check);
         this.text("span",this.t(`Run Task #${this.contextTaskId} on ${connected[0].label} using this exact Context and read-only deterministic profile.`,`이 정확한 Context·읽기 전용 결정적 프로필로 ${connected[0].label}에서 Task #${this.contextTaskId}를 실행합니다.`),label);
         const run=this.text("button",this.t("Run on my device","내 기기에서 실행"),panel);run.id="brain-runner-run";run.type="button";run.disabled=true;
-        check.addEventListener("change",()=>run.disabled=!check.checked||this.busy);
+        check.addEventListener("change",()=>run.disabled=!check.checked||this.busy||this.runnerReadUnknown);
         run.addEventListener("click",()=>this.runnerCommand("request",{consent:true,task_id:this.contextTaskId,runner_id:connected[0].runner_id,context_id:current.context_id}));
       }
       for(const job of state?.jobs||[]){const box=this.text("section","",panel,"brain-runner-device");

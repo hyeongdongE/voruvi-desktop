@@ -66,8 +66,35 @@ test("GUI pairing, actual outbound DEV process, scoped Context test, untrusted E
   if(readiness.worker==="MISSING")assert.match(await page.locator("#brain-server-provider-readiness").innerText(),/Dedicated Worker: Not installed/);
   if(readiness.providers.find(p=>p.provider==="codex").operator_installation==="UNSAFE_FOR_WORKER")assert.match(await page.locator("#brain-server-provider-readiness").innerText(),/Codex — Operator installation: Security check failed/);
   await page.getByText("Connect your Linux device",{exact:true}).click();
+  // Deterministic response-time race: a read started before form focus must not
+  // replace the newly entered public request or its explicit consent.
+  let releaseRead,readQueued;
+  const heldRead=new Promise(resolve=>{releaseRead=resolve;}),queuedRead=new Promise(resolve=>{readQueued=resolve;});
+  const runnerRoute="**/api/verification/projects/*/runners";
+  await page.route(runnerRoute,async route=>{const response=await route.fetch();readQueued();await heldRead;await route.fulfill({response});});
+  await page.evaluate(()=>{const workspace=window.__brainWorkspace;window.__testPendingRunnerRead=workspace.loadRunners(workspace.sequence);});
+  await queuedRead;
   await page.locator("#brain-runner-request").fill(JSON.stringify(ready.request));assert.equal(await page.locator("#brain-runner-pair").isDisabled(),true);
-  await page.locator("#brain-runner-consent").check();await page.locator("#brain-runner-pair").click();await page.waitForFunction(()=>window.__brainWorkspace.pairingCode&&!window.__brainWorkspace.busy);
+  await page.locator("#brain-runner-consent").check();releaseRead();await page.evaluate(()=>window.__testPendingRunnerRead);
+  assert.equal(await page.locator("#brain-runner-consent").isChecked(),true,"in-flight refresh must preserve explicit consent while the form is focused");
+  assert.equal(await page.locator("#brain-runner-request").inputValue(),JSON.stringify(ready.request));
+  await page.unroute(runnerRoute);
+  await page.route(runnerRoute,route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"TEST unavailable"})}));
+  await page.evaluate(()=>window.__brainWorkspace.loadRunners(window.__brainWorkspace.sequence));
+  assert.equal(await page.locator("#brain-runner-consent").isChecked(),false,"failed refresh withdraws consent until status is read again");
+  assert.equal(await page.locator("#brain-runner-request").inputValue(),JSON.stringify(ready.request),"failed refresh keeps the public device request");
+  assert.equal(await page.locator("#brain-runner-pair").isDisabled(),true);
+  await page.locator("#brain-runner-consent").check();assert.equal(await page.locator("#brain-runner-pair").isDisabled(),true,"new checkbox input cannot override unknown status");
+  await page.unroute(runnerRoute);await page.evaluate(()=>window.__brainWorkspace.loadRunners(window.__brainWorkspace.sequence));
+  await page.getByText("Connect your Linux device",{exact:true}).click();
+  await page.locator("#brain-runner-request").fill(JSON.stringify(ready.request));await page.locator("#brain-runner-consent").check();
+  assert.equal(await page.locator("#brain-runner-pair").isDisabled(),false);
+  const priorRevision=await page.evaluate(()=>{const w=window.__brainWorkspace,revision=w.runnerData.expected_revision;w.runnerData={...w.runnerData,expected_revision:"TEST-changed-subject"};w.renderRunners();return revision;});
+  assert.equal(await page.locator("#brain-runner-consent").isChecked(),false,"changed revision must invalidate pairing consent");
+  assert.equal(await page.locator("#brain-runner-request").inputValue(),"");
+  await page.evaluate(revision=>{const w=window.__brainWorkspace;w.runnerData={...w.runnerData,expected_revision:revision};w.renderRunners();},priorRevision);
+  await page.getByText("Connect your Linux device",{exact:true}).click();
+  await page.locator("#brain-runner-request").fill(JSON.stringify(ready.request));await page.locator("#brain-runner-consent").check();await page.locator("#brain-runner-pair").click();await page.waitForFunction(()=>window.__brainWorkspace.pairingCode&&!window.__brainWorkspace.busy);
   const code=await page.locator(".brain-pairing-code").innerText();
   assert.equal(await page.evaluate(value=>JSON.stringify(localStorage).includes(value),code),false);
   const response=next();child.stdin.write(JSON.stringify({action:"pair",code})+"\n");assert.equal((await response).paired,true);

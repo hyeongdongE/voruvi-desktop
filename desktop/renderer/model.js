@@ -2,7 +2,7 @@
   'use strict';
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function initialState() {
-    return {route:'dashboard',status:null,preferences:{sidebar_collapsed:false,notifications:false},
+    return {route:'dashboard',viewLevel:'basic',operationReview:null,status:null,preferences:{sidebar_collapsed:false,notifications:false},
       draft:{instruction:'',criteria:'',goal:'',priority:'normal',outputs:[],reference_ids:[]},savedAt:null,
       error:null,notice:'',session:{authenticated:false},mutationReviewRequired:false,busy:false,
       knowledge:{sources:[],candidates:[],notes:[]},knowledgeTab:'sources',query:'',knowledgeFilter:'all',
@@ -42,10 +42,10 @@
     return value => {const next=pending.catch(()=>{}).then(()=>save(value));pending=next;return next;};
   }
   function errorCopy(error) {
-    return ({AUTH_REQUIRED:['인증을 다시 확인하세요','요청 인증이 거절되었습니다 (401). 초안을 유지했습니다. 세션 동기화 후 현재 버전을 직접 확인하세요.'],
-      FORBIDDEN:['이 작업의 권한이 없습니다','인증과 별개로 작업 권한이 거절되었습니다 (403). 초안을 유지했습니다.'],
-      UNAVAILABLE:['서비스를 사용할 수 없습니다','서버가 응답할 준비가 되지 않았습니다 (503). 실행 결과는 확인되지 않았습니다.'],
-      NETWORK_UNKNOWN:['연결 상태를 확인할 수 없습니다','응답을 확인하지 못했습니다. 변경 요청을 자동으로 다시 보내지 않습니다.']})[error?.kind] || ['요청을 완료하지 못했습니다',error?.message || '상태를 확인한 뒤 다시 시도하세요.'];
+    return ({AUTH_REQUIRED:['로그인이 필요해요','로그인 상태가 확인되지 않았어요 (401). 작성한 요청은 보관되어 있어요. 연결을 다시 확인한 뒤 이번 작업 내용을 확인해 주세요.'],
+      FORBIDDEN:['사용 권한이 없어요','이 작업에 필요한 권한이 없어요 (403). 작성한 요청은 보관되어 있어요. 같은 요청을 반복해 보내지 말고 권한을 확인해 주세요.'],
+      UNAVAILABLE:['연결된 서비스를 사용할 수 없어요','서버가 준비되지 않았어요 (503). 실행 결과는 아직 확인되지 않았어요.'],
+      NETWORK_UNKNOWN:['연결이 끊겼거나 상태를 확인할 수 없어요','요청이 처리됐는지 아직 알 수 없어요. 현재 기록을 먼저 확인하세요. 중복 실행을 막기 위해 자동으로 다시 보내지 않아요.']})[error?.kind] || ['요청을 완료하지 못했습니다',error?.message || '상태를 확인한 뒤 다시 시도하세요.'];
   }
   root.SupervisorModel=Object.freeze({escape,initialState,applyError,criteriaLines,draftPayload,companyPermission,knowledgeRows,saveQueue,errorCopy});
 })(globalThis);

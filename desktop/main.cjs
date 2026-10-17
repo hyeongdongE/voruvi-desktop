@@ -47,6 +47,7 @@ async function invoke(action,payload){
   return {saved:true};
  }
  const data=await call(action,payload);
+ if(action==='app.status')data.version=app.getVersion();
  if(action==='app.status'&&company){data.development_fixture=true;data.mode='ISOLATED_DEVELOPMENT_FIXTURE';data.capabilities.company=true;data.capabilities.test_fixture=true;}
  return data;
 }

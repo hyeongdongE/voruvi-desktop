@@ -35,6 +35,7 @@ test("customer GUI persists requirements and consent, shows no fake verification
       child.stdout.on("data",data=>{stdout+=data;if(stdout.includes("\n")){clearTimeout(timer);resolve(JSON.parse(stdout.split("\n")[0]));}});
     });
     browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();
+    const safeTrace=[];page.on("response",response=>{const url=new URL(response.url());if(url.pathname.startsWith("/api/"))safeTrace.push({method:response.request().method(),endpoint:url.pathname,status:response.status()});});
     const base=`http://127.0.0.1:${ready.port}`;await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>window.__verificationWorkspace);
     await page.locator("#assurance-settings").click();await page.locator("#operator-exchange-code").fill(ready.code);await page.locator("#operator-auth-form button").click();
@@ -51,7 +52,7 @@ test("customer GUI persists requirements and consent, shows no fake verification
     assert.equal(await page.locator("#verification-run").isDisabled(),true);
     assert.match(await page.locator("#verification-status").innerText(),/billing/i);
     await page.reload({waitUntil:"domcontentloaded"});
-    await page.waitForFunction(()=>window.__verificationWorkspace?.detail?.verification?.status==="NOT_VERIFIED");
+    await page.waitForFunction(()=>window.__verificationWorkspace?.detail?.verification?.status==="NOT_VERIFIED").catch(async error=>{console.error("SAFE_RELOAD_TRACE "+JSON.stringify({requests:safeTrace.slice(-20),state:await page.evaluate(()=>({authenticated:!!window.__operatorAuth?.session,context:!!window.__verificationWorkspace?.context,task:window.__verificationWorkspace?.detail?.task?.task_id??null,status:window.__verificationWorkspace?.detail?.verification?.status??null}))}));throw error;});
     const out=path.join(root,"_workspace/mvp-task-context",`verification-regression-${Date.now()}-${process.pid}`);fs.mkdirSync(out,{recursive:true});
     for(const [width,height] of [[1440,1000],[390,844]]){
       await page.setViewportSize({width,height});if(width<800)await page.locator("#assurance-evidence-tab").click();
