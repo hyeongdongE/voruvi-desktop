@@ -241,6 +241,11 @@ class MonitorHandler(BaseHTTPRequestHandler):
         self._headers()
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        # Auth rejection and bodyless command endpoints can leave bytes unread.
+        # End body-capable requests so those bytes cannot become a new request.
+        if self.command in {"POST", "PUT", "PATCH", "DELETE"}:
+            self.close_connection = True
+            self.send_header("Connection", "close")
         for name, header_value in (extra_headers or []):
             self.send_header(name, header_value)
         self.end_headers()
