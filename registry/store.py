@@ -62,15 +62,17 @@ def _manifest_body(path: Path) -> dict:
         # otherwise saving a real verification immediately makes seed sync
         # overwrite it on the next read.
         body.setdefault("write_deny", [])
+        body.setdefault("runtime", {})
     return body
 
 
 class Store:
-    def __init__(self, home: Path | str | None = None) -> None:
+    def __init__(self, home: Path | str | None = None, *, sync_seed=True) -> None:
         self.home = Path(home) if home else registry_home()
         self.home.mkdir(parents=True, exist_ok=True)
         self.sync_notes: list[str] = []
-        self._sync_seed()
+        if sync_seed:
+            self._sync_seed()
 
     #: 어떤 seed 를 어떤 내용으로 깔았는지 적어 두는 장부.
     LEDGER = ".seeded.json"

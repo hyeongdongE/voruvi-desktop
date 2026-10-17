@@ -176,7 +176,7 @@ class DesktopEngine:
         handlers={
             'app.status':self.status, 'app.preferences':self.preferences,
             'app.preferences.save':self.save_preferences, 'draft.load':self.load_draft,
-            'draft.save':self.save_draft, 'plan.preview':self.preview,
+            'draft.save':self.save_draft, 'plan.preview':self.preview, 'agents.list':self.agents,
             'knowledge.import':self.import_source, 'knowledge.list':self.list_sources,
             'knowledge.search':self.search, 'knowledge.read':self.read_source,
         }
@@ -196,11 +196,11 @@ class DesktopEngine:
 
     def status(self, params):
         _object(params, ())
-        return dict(version='0.1.0', mode='WINDOWS_LOCAL_DEVELOPMENT',
+        return dict(version='0.3.0', mode='WINDOWS_LOCAL_DEVELOPMENT',
             engine=dict(state='RUNNING',platform=os.name),
             workspace=dict(id=self.workspace_id,name='로컬 작업 공간'),
             account=dict(status='LOCAL_OS_PROFILE',label='이 Windows 사용자'),
-            capabilities=dict(local_knowledge=True,company=False,test_fixture=False,
+            capabilities=dict(local_knowledge=True,dynamic_agents=True,company=False,test_fixture=False,
                               execution=False,billing=False,provider_connection=False),
             protection=PROTECTION.copy(), development_fixture=False)
 
@@ -262,6 +262,14 @@ class DesktopEngine:
         _atomic(self.root/'draft.json',value)
         return value
 
+    def agents(self, params):
+        _object(params, ())
+        from registry.catalog import read_catalog, public_manifest
+        from registry.store import seed_dir
+        agents=read_catalog(seed_dir())
+        return dict(schema_version=1,agents=[public_manifest(a) for a in agents],
+                    publisher_signature='NOT_IMPLEMENTED',live_available=False)
+
     def preview(self, params):
         _object(params, ('instruction','criteria'), ('instruction',))
         instruction=_text(params['instruction'])
@@ -271,7 +279,13 @@ class DesktopEngine:
             criteria, contract=structure_request(instruction,acceptance_criteria=supplied or None)
         except WorkRequestNeedsCriteria:
             raise EngineError('NEEDS_CRITERIA','명시적인 완료 조건을 입력해 주세요.',422) from None
-        return dict(criteria=criteria,contract_preview=contract,execution_status='BLOCKED',
+        from registry.catalog import read_catalog
+        from registry.store import seed_dir
+        from supervisor.selection import resolve
+        import sys
+        agent_plan=resolve(instruction,read_catalog(seed_dir()),environment=dict(platform=sys.platform,
+            providers=[],permissions=[],max_risk='low',mode='NOT_AVAILABLE'))
+        return dict(criteria=criteria,contract_preview=contract,agent_plan=agent_plan,execution_status='BLOCKED',
                     cost='UNKNOWN',duration='UNKNOWN')
 
     def _source(self, source_id):

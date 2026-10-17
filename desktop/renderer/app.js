@@ -18,7 +18,7 @@
       const next=document.getElementById(focusId);next.focus({preventScroll:true});
       if(selection&&(['text','search',undefined].includes(next.type)||next.tagName==='TEXTAREA'))next.setSelectionRange(...selection);
     }else if(s.dialog&&s.dialog!==previousDialog){(dialogRoot.querySelector('button[data-action="dialog-close"]')||dialogRoot.querySelector('input,button,.dialog'))?.focus({preventScroll:true});}
-    if(!s.dialog&&!previousDialog&&active?.dataset.action){[...document.querySelectorAll('[data-action]')].find(n=>n.dataset.action===active.dataset.action&&n.dataset.value===active.dataset.value)?.focus({preventScroll:true});}
+    if((!focusId||!document.getElementById(focusId))&&!s.dialog&&!previousDialog&&active?.dataset.action){[...document.querySelectorAll('[data-action]')].find(n=>n.dataset.action===active.dataset.action&&n.dataset.value===active.dataset.value)?.focus({preventScroll:true});}
     if(!s.dialog&&previousDialog&&returnFocus){[...document.querySelectorAll('button[data-action]')].find(n=>n.dataset.action===returnFocus.action&&n.dataset.value===returnFocus.value)?.focus();returnFocus=null;}
     previousDialog=s.dialog;
   }
@@ -45,6 +45,7 @@
     'reference-add':node=>{if(!s.draft.reference_ids.includes(node.dataset.value))s.draft.reference_ids.push(node.dataset.value);s.notice='이 기기의 초안에 참고 자료를 연결했습니다. Company Context를 변경하지 않았습니다.';return runtime.saveDraft();},
     'reference-remove':node=>{s.draft.reference_ids=s.draft.reference_ids.filter(id=>id!==node.dataset.value);return runtime.saveDraft();},
     'plan-preview':()=>runtime.preview(),
+    'agent-replace':node=>runtime.replaceAgent(...JSON.parse(node.dataset.value)),
     'files-pick':()=>runtime.pickFiles(),
     'knowledge-import':()=>runtime.importFiles(),
     'knowledge-search':()=>runtime.refreshKnowledge(true),
@@ -91,9 +92,10 @@
   document.addEventListener('input',event=>{
     const node=event.target,action=node.dataset.action;
     if(action==='draft-input'){
-      s.draft[node.dataset.field]=node.value;s.preview=null;
+      const field=node.dataset.field,value=node.value;
+      s.draft[field]=value;s.preview=null;runtime.invalidatePlan();
       runtime.saveDraft().catch(localError);
-    }else if(action==='quick-input'){s.draft.instruction=node.value;s.preview=null;runtime.saveDraft().catch(localError);}
+    }else if(action==='quick-input'){s.draft.instruction=node.value;s.preview=null;runtime.invalidatePlan();runtime.saveDraft().catch(localError);}
     else if(action==='knowledge-query')s.query=node.value;
     else if(action==='budget-input')s[node.id]=node.value;
   });

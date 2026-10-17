@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import re
+from itertools import combinations
 
 from dataclasses import dataclass, field
 
@@ -115,7 +116,7 @@ def excluded_by_rule(agent, context: str) -> str:
     return ""
 
 
-def compose(capabilities: list[str], agents: list, context: str = "") -> Team:
+def compose(capabilities: list[str], agents: list, context: str = "", *, key_file=None, key_material=None, minimize_agents=False) -> Team:
     """필요한 capability 목록과 Registry 의 Agent 들로 팀을 짠다.
 
     `context` 는 이번 목표를 설명하는 말이다. 주면 각 Agent 의
@@ -125,6 +126,44 @@ def compose(capabilities: list[str], agents: list, context: str = "") -> Team:
     wanted = [c for c in capabilities if c not in IMPLICIT]
     needed = [c for c in ORDER if c in wanted]
     needed += [c for c in wanted if c not in ORDER]
+
+    if minimize_agents:
+        pool = sorted(agents, key=_rank)
+        # Exact bounded set-cover: never exponential over an unbounded catalog.
+        # Catalog admission limits Desktop to 20 candidates and 32 capabilities.
+        if len(pool) > 20:
+            raise ValueError('Registry candidate limit exceeded')
+        # Cache trust once per pair. Search integer masks, never repeated HMAC
+        # inside set-cover combinations or materialized lists of all teams.
+        masks=[]
+        for a in pool:
+            masks.append(sum(1 << index for index,cap in enumerate(needed)
+                if a.covers(cap) and a.is_usable(cap,key_file=key_file,key_material=key_material)
+                and not excluded_by_rule(a,context)))
+        target=0
+        for mask in masks:target |= mask
+        mandatory=set()
+        for index in range(len(needed)):
+            holders=[i for i,mask in enumerate(masks) if mask & (1 << index)]
+            if len(holders)==1:mandatory.add(holders[0])
+        fixed=0
+        for i in mandatory:fixed |= masks[i]
+        rest=[i for i in range(len(pool)) if i not in mandatory and masks[i] & ~fixed]
+        chosen=None
+        for count in range(len(rest)+1):
+            best=None;best_rank=None
+            for group in combinations(rest,count):
+                coverage=fixed
+                for i in group:coverage |= masks[i]
+                if coverage!=target:continue
+                indices=sorted(mandatory|set(group))
+                rank=(sum(len(pool[i].permissions) for i in indices),
+                      sum(pool[i].runtime.get('cost',{}).get('max_micros',0) or 0 for i in indices),
+                      tuple(pool[i].agent_id for i in indices))
+                if best_rank is None or rank<best_rank:best,best_rank=indices,rank
+            if best is not None:
+                chosen=set(best);break
+        agents=[a for i,a in enumerate(pool) if i in (chosen or set()) or masks[i]==0]
 
     taken: dict[str, str] = {}     # agent_id -> 이미 맡은 capability
     for cap in needed:
@@ -152,7 +191,7 @@ def compose(capabilities: list[str], agents: list, context: str = "") -> Team:
                 (cap, "후보가 모두 «이럴 때는 부르지 마라» 에 걸렸다"))
             continue
         #: **그 capability 로** 쓸 수 있는지 묻는다.
-        usable = [a for a in candidates if a.is_usable(cap)]
+        usable = [a for a in candidates if a.is_usable(cap, key_file=key_file,key_material=key_material)]
         if not usable:
             why = "; ".join(f"{a.agent_id}: {a.unusable_reason(cap)}"
                             for a in candidates)
@@ -165,6 +204,8 @@ def compose(capabilities: list[str], agents: list, context: str = "") -> Team:
         makes = PRODUCES.get(cap, "")
         held = next((seat for seat in team.seats
                      if seat.agent.covers(cap)
+                     and seat.agent.is_usable(cap,key_file=key_file,key_material=key_material)
+                     and not excluded_by_rule(seat.agent,context)
                      and (makes == "" or seat.produces == makes)), None)
         if held is not None:
             held.also.append(cap)
@@ -184,7 +225,7 @@ def compose(capabilities: list[str], agents: list, context: str = "") -> Team:
         if agent.agent_id in chosen_ids:
             continue
         overlap = sorted(set(agent.capabilities) & set(needed))
-        if not agent.is_usable():
+        if not agent.is_usable(key_file=key_file,key_material=key_material):
             reason = agent.unusable_reason()
         elif not overlap:
             reason = (f"이번 목표에 필요 없는 일만 한다 "

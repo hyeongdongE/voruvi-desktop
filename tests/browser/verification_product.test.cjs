@@ -48,7 +48,7 @@ test("customer GUI persists requirements and consent, shows no fake verification
     const first=await page.evaluate(()=>window.__verificationWorkspace.detail.task.task_id);
     assert.equal(await page.locator("#assurance-verdict strong").innerText(),"Approval needed");
     await page.locator("#verification-approve").click();
-    await page.waitForFunction(()=>window.__verificationWorkspace.detail?.verification.status==="NOT_VERIFIED");
+    await page.waitForFunction(()=>window.__verificationWorkspace.detail?.verification.status==="NOT_VERIFIED").catch(async error=>{console.error("SAFE_APPROVAL_TRACE "+JSON.stringify({requests:safeTrace.slice(-20),state:await page.evaluate(()=>({context:!!window.__verificationWorkspace?.context,task:window.__verificationWorkspace?.detail?.task?.task_id??null,status:window.__verificationWorkspace?.detail?.verification?.status??null}))}));throw error;});
     assert.equal(await page.locator("#verification-run").isDisabled(),true);
     assert.match(await page.locator("#verification-status").innerText(),/billing/i);
     await page.reload({waitUntil:"domcontentloaded"});

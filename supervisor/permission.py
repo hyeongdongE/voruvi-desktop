@@ -46,6 +46,8 @@ NEEDS = {
     #: 재려면 돌려 봐야 한다.
     "perf.optimize": {"Read", "Glob", "Grep", "Edit", "Write", "Bash"},
     #: 문서의 명령이 실제로 도는지 확인하려면 돌려 봐야 한다.
+    "research.market": {"Read", "WebSearch", "WebFetch"},
+    "presentation.create": {"Read", "Write"},
     "docs.write": {"Read", "Glob", "Grep", "Edit", "Write", "Bash"},
     #: 빌드·패키징을 실제로 해 봐야 준비됐다고 말할 수 있다.
     "release.prepare": {"Read", "Glob", "Grep", "Edit", "Write", "Bash"},

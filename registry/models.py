@@ -59,6 +59,8 @@ CAPABILITIES = (
     "perf.optimize",       # 질의 수·실행 계획을 재서 고친다
     "release.prepare",     # 패키징·버전·릴리스 준비도
     "docs.write",          # 읽을 수 있게 남긴다
+    "research.market",     # 시장 조사 — Agent가 없으면 gap, 가짜 구현자 금지
+    "presentation.create", # 발표 자료 — 등록된 Agent가 있을 때만 선택
 )
 
 #: **보안은 하나의 일이 아니다.** 입력과 오탐 통제가 팩마다 다르므로 Agent 는
@@ -93,6 +95,8 @@ PRODUCES: dict[str, str] = {
     "test.mutate": "TestGapReport",
     "perf.optimize": "PerfEvidence",
     "docs.write": "DocsEvidence",
+    "research.market": "ResearchArtifact",
+    "presentation.create": "PresentationArtifact",
     "release.prepare": "ReleaseEvidence",
     "ux.design": "UXSpec",
     "ui.design": "DesignSpec",
@@ -243,6 +247,10 @@ class AgentManifest:
     #: 무엇이 무엇을 덮었는지 나중에 가릴 수 없다.
     write_deny: list[str] = field(default_factory=list)
 
+    # Optional deployment contract. Absence is UNKNOWN, never ready for Desktop.
+    # An Agent definition and its Provider connection are separate identities.
+    runtime: dict[str, Any] = field(default_factory=dict)
+
     def as_dict(self) -> dict:
         out = asdict(self)
         if self.verification is None:
@@ -258,7 +266,7 @@ class AgentManifest:
             agent.verification = Verification(**ver)
         return agent
 
-    def is_usable(self, capability: str | None = None) -> bool:
+    def is_usable(self, capability: str | None = None, *, key_file=None, key_material=None) -> bool:
         """Supervisor 가 자동으로 쓸 수 있는가.
 
         셋을 모두 본다 — 통과했는가 / **이 버전**에 대한 것인가 /
@@ -269,7 +277,7 @@ class AgentManifest:
         return (self.verification is not None
                 and self.verification.is_usable(capability)
                 and self.verification.version == self.version
-                and is_trusted(self))
+                and is_trusted(self, key_file=key_file, key_material=key_material))
 
     def covers(self, capability: str) -> bool:
         return capability in self.capabilities
@@ -386,6 +394,9 @@ def shape_problems(raw: dict) -> list[str]:
         problems.append(
             f"검토 Agent 가 Edit/Write 를 요구한다 ({sorted(reviews)}) — "
             f"검토자는 소스를 고치지 않는다")
+    if raw.get('runtime'):
+        from .catalog import runtime_problems
+        problems.extend(runtime_problems(raw['runtime']))
     return problems
 
 

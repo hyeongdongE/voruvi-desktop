@@ -28,6 +28,7 @@ import hmac
 import json
 import os
 import secrets
+import stat
 from pathlib import Path
 
 
@@ -40,9 +41,9 @@ def key_path() -> Path:
     return base / "registry.key"
 
 
-def load_key() -> bytes:
+def load_key(*, key_file=None) -> bytes:
     """없으면 만든다. 키가 바뀌면 이전 서명은 전부 무효가 된다 — 그것이 맞다."""
-    path = key_path()
+    path = Path(key_file) if key_file is not None else key_path()
     if path.is_file():
         return path.read_bytes()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -73,16 +74,49 @@ def payload(agent) -> bytes:
         "checks": dict(sorted((v.checks or {}).items())) if v else None,
         "verification_version": v.version if v else None,
     }
+    if agent.runtime:
+        # Preserve legacy signatures, but a deployment-enabled Manifest binds
+        # ALL instructions, schemas, packs, transfer/cost/platform metadata.
+        complete = agent.as_dict()
+        complete['verification'].pop('signature', None)
+        body['deployment_manifest'] = complete
     return json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")
 
 
-def sign(agent) -> str:
-    return hmac.new(load_key(), payload(agent), hashlib.sha256).hexdigest()
+def sign(agent, *, key_file=None) -> str:
+    return hmac.new(load_key(key_file=key_file), payload(agent), hashlib.sha256).hexdigest()
 
 
-def is_trusted(agent) -> bool:
-    """이 검증 결과가 우리 검증기에서 나온 것인가."""
-    v = agent.verification
-    if v is None or not getattr(v, "signature", ""):
-        return False
-    return hmac.compare_digest(v.signature, sign(agent))
+def read_regular(path, maximum):
+    """No-follow bounded snapshot with identity checks on Windows and POSIX."""
+    path=Path(path);before=path.lstat()
+    identity=lambda info:(info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns)
+    def valid(info):
+        return stat.S_ISREG(info.st_mode) and info.st_nlink==1 and not getattr(info,'st_file_attributes',0)&0x400 and 0<info.st_size<=maximum
+    if not valid(before):raise ValueError('Invalid Registry file')
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_BINARY',0)|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd,'rb') as stream:
+        opened=os.fstat(stream.fileno())
+        if not valid(opened) or identity(opened)!=identity(before):raise ValueError('Registry file changed')
+        content=stream.read(maximum+1)
+        if identity(os.fstat(stream.fileno()))!=identity(before) or identity(path.lstat())!=identity(before) or len(content)!=before.st_size:
+            raise ValueError('Registry file changed')
+    return content
+
+
+def existing_key(path):
+    try:
+        data=read_regular(path,32)
+        return data if len(data)==32 else None
+    except (OSError,ValueError):
+        return None
+
+
+def is_trusted(agent, *, key_file=None, key_material=None) -> bool:
+    """Read-only verification: never call the signing/key-creation path."""
+    v=agent.verification
+    if v is None or not isinstance(v.signature,str) or len(v.signature)!=64:return False
+    material=key_material if key_material is not None else existing_key(Path(key_file) if key_file is not None else key_path())
+    if not isinstance(material,bytes) or len(material)!=32:return False
+    expected=hmac.new(material,payload(agent),hashlib.sha256).hexdigest()
+    return hmac.compare_digest(v.signature,expected)

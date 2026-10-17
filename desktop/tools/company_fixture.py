@@ -5,6 +5,8 @@ from tests.test_verification_web import ProductWebFixture
 from harness.dispatcher import ReadyTaskDispatcher
 
 fixture=ProductWebFixture(isolated=True)
+from tests.dynamic_agent_fixture import install
+agent_store=install(fixture.f)
 fixture_id='TEST-'+uuid.uuid4().hex
 original=fixture.server.RequestHandlerClass
 class Handler(original):
@@ -28,6 +30,11 @@ try:
             emit({'outcome':result.outcome,
                   'evidence_count':fixture.f.conn.execute('SELECT COUNT(*) FROM company_evidence_provenance WHERE task_id=?',(request['task_id'],)).fetchone()[0],
                   'provider_calls':fixture.f.conn.execute('SELECT COUNT(*) FROM execution_budget_calls').fetchone()[0]})
+        elif request['action']=='register-alternative':
+            from registry.integrity import sign
+            agent=agent_store.get('repo-analyst');agent.agent_id='zz-local-alternative-reader';agent.name='추가한 로컬 도우미'
+            agent.verification.signature=sign(agent,key_file=agent_store.home/'local.key');agent_store.save(agent)
+            emit({'registered':agent.agent_id})
         elif request['action']=='stop':break
         else:emit({'error':'UNSUPPORTED'})
 finally:fixture.close()

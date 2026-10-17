@@ -172,3 +172,17 @@ the existing Ubuntu server under separate administrator execution/approval.
 
 OpenAI Docs was used to avoid outdated Windows/WSL claims; no new customer
 Provider capability or authentication entitlement is inferred from editor setup.
+
+
+## 0.3.0 Dynamic Agent development
+
+See `DYNAMIC_AGENTS.md` for exact Registry/plan/Task/TEST and Marketplace projection contracts. The native source allowlist now contains 25 portable Python modules and the 16 unchanged shipped Manifest JSON files (41 files). It includes no Harness, Company engine, Provider adapter, CLI launcher or arbitrary executable loader. Default native planning has mode/output_location NOT_AVAILABLE and execution BLOCKED; real scoped TEST integration remains a separately identified disposable WSL fixture.
+
+Reproduce new tests in Ubuntu-24.04 with `.venv/bin/python -B -m unittest tests.test_dynamic_agents tests.test_dynamic_agents_web tests.test_desktop_dynamic_agents -q`. Existing Supervisor regressions are `tests.test_supervisor tests.test_supervisor_team`; mocked Claude subprocess tests now also mock binary discovery, so an installed Claude CLI is not a hidden fixture requirement. Desktop Node tests include explicitly labeled MOCK IPC tests; installed `desktop/tests/native_e2e.cjs` exercises real private IPC/native Gateway/authenticated Company HTTP, dynamically adds a trusted TEST Manifest, replaces the planned reader and inspects TEST Evidence/Gate DENY.
+
+Known bounded observation: one concurrent legacy Chromium approval wait timed out; isolated product suite and the complete sequential 27-case suite subsequently passed. No 401 root cause or stability fix is claimed from retries. Full T4/clean new Windows machine/other DPI levels are NOT_RUN.
+
+
+0.3.0 final verification: baseline399 / expanded712 / boundary15; dynamic+Supervisor232 (38 new Python cases +194 existing); focused Desktop/auth29; existing Node103; Desktop71 (68 pure +3 actual Chromium with MOCK IPC), Windows pure Node68; legacy Chromium sequential27 (23 browser +4 auxiliary). Bundled Windows Python19 includes18 PASS and1 explicitly unsupported POSIX-only skip, with separate real junction rejection PASS. Installed Electron has15 named checks in one real IPC/Gateway/CompanyHTTP/TEST workflow, plus default lifecycle and packaged41 source-hash verification. Counts overlap; do not sum into full T4.
+
+A real criteria-focus defect was reproduced during installed checks: render restored the exact field ID then a shared data-action fallback focused the instruction field. The minimal fix preserves ID focus and snapshots input state before render. A deterministic Chromium RED/GREEN regression and final installed workflow validate field/payload separation. One later fixture-mode startup wait timed out without a usable fresh screenshot/status; the following bounded full installed run passed. Startup root cause remains NOT_REPRODUCED/UNCONFIRMED; no commercial stability claim is made.

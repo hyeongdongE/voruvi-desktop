@@ -1246,3 +1246,12 @@ V5-A01과 V5-A02의 읽기 전용 범위를 구현하고 검증했다. 기존 We
 ## 다음 작업
 
 다음 P0는 기존 Gate의 unknown-task 오류와 V5-A03의 대상 및 기준 버전 계약을 정리하는 것이다. 수정이 보호된 코드를 포함하면 기존 승인 절차를 따르며 Task 373을 자동 해제하거나 같은 Review를 재시도하지 않는다. 그 뒤 고객 소유권과 비용 예약 경계를 연결하고 실제 AI 대화로 확장한다. 외부 연동과 과금이 필요한 검증은 승인된 자격과 예산이 선행한다.
+
+
+## Windows Desktop 0.3.0 — Dynamic Agent Registry (local development PARTIAL)
+
+기존 Registry Manifest, Supervisor capability/team/permission, Task validation hash, scoped Company HTTP와 Authority/Dispatcher/TEST/Gate를 연결했다. 고정 UI Agent 배열을 추가하지 않았다. 로컬 Manifest runtime 메타데이터, 결정적 최소 구성, 정확한 버전·권한·계획 지문, 교체 후 새 계약/승인, 실제 API/IPC 표시를 지원한다. 계약 및 한계는 `docs/development/DYNAMIC_AGENTS.md` 참조.
+
+기본 Windows 설치본은 16개 기존 Manifest를 조회하지만 검증된 Provider/Runner가 없어 선택·실행 조건을 BLOCKED로 표시한다. 격리된 합성 Fixture에서의 선택은 TEST 메타데이터 검증이며 실제 Agent/LLM 실행이 아니다. 기존 Dispatcher가 생성한 TEST Evidence와 실제 Gate DENY를 구분한다. 사용자 데이터·0.2.0 프로필 형식은 유지한다.
+
+이번 시험 묶음은 전체 T4가 아니다. 원본 Pilot 3개·Principal Adoption 8건과 독립 Review는 계속 BLOCKED다. SELF_INTEGRITY=TAMPERED, Task373 BLOCKED, Gate DENY, Credential Isolation NOT_PROVEN, LIVE0, T4 NOT_RUN, Export/Push BLOCKED를 유지한다. 신규 결정 파일의 보호 목록만 선언했으며 과거 v22 targets, 기준선, 채택 이력은 갱신하지 않았다.

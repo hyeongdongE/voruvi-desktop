@@ -83,7 +83,32 @@ test('mock IPC Chromium: beginner depth, eight-question consent, keyboard declin
    await page.getByTestId('company-'+action).click();await page.getByTestId('operation-confirm').waitFor();const before=(await writes()).length;assert.equal(await page.locator('.permission-facts>div').count(),8);await page.getByTestId('operation-confirm').click();await page.waitForFunction(n=>window.__calls.filter(x=>/^company\.(draft|approve|request|cancel)$/.test(x.action)).length===n,before+1);await page.getByTestId('work-summary').first().waitFor();
   }
   const calls=await writes();assert.deepEqual(calls.map(x=>x.action),['company.draft','company.approve','company.request','company.cancel']);assert.equal(calls[0].payload.body.instruction,'  TEST exact\n request');assert.equal(calls[1].payload.body.max_micros,0);assert.equal(calls[1].payload.body.expected_revision,'TEST-contract-exact');
-  assert.match(await page.getByTestId('work-summary').first().innerText(),/취소/);await page.getByTestId('view-level').selectOption('details');assert.match(await page.getByTestId('helper-summary').innerText(),/선택.*계약/);await page.getByTestId('view-level').selectOption('expert');assert.match(await page.locator('#page').innerText(),/TEST-contract-exact/);assert.equal(await page.getByTestId('server-gate').innerText(),'DENY');
+  assert.match(await page.getByTestId('work-summary').first().innerText(),/취소/);await page.getByTestId('view-level').selectOption('details');assert.match(await page.getByTestId('helper-summary').innerText(),/등록만 된 목록.*선택 결과/);await page.getByTestId('view-level').selectOption('expert');assert.match(await page.locator('#page').innerText(),/TEST-contract-exact/);assert.equal(await page.getByTestId('server-gate').innerText(),'DENY');
   await page.getByTestId('view-level').selectOption('basic');assert.doesNotMatch(await page.locator('#page').innerText(),/TEST-contract-exact|micros/);await page.setViewportSize({width:1024,height:768});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+
+test('mock IPC Chromium: editing criteria preserves its focus through plan invalidation and queued saves',{skip:!chromium,timeout:15000},async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();
+  await page.route('https://desktop.test/**',route=>{const name=new URL(route.request().url()).pathname.slice(1)||'index.html',file=path.join(renderer,name);if(!file.startsWith(renderer+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});return route.fulfill({path:file,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html'});});
+  await page.addInitScript(()=>{
+   window.__saves=[];window.__release=[];
+   window.aiSupervisor={invoke:async(action,payload={})=>{
+    if(action==='draft.save'){window.__saves.push(payload);return new Promise(resolve=>window.__release.push(()=>resolve({ok:true,data:{...payload,saved_at:'TEST'}})));}
+    const data=action==='app.status'?{capabilities:{company:false},engine:{state:'RUNNING'}}:action==='draft.load'?{instruction:'original',criteria:'',outputs:[],reference_ids:[]}:action==='knowledge.list'?{sources:[],candidates:[],notes:[]}:action==='auth.session'?{authenticated:false}:{};
+    return {ok:true,data};
+   }};
+  });
+  await page.goto('https://desktop.test');await page.getByTestId('nav-knowledge').waitFor();await page.keyboard.press('Control+n');
+  const active=await page.locator('#criteria').evaluate(node=>{node.focus();node.value='criteria remains separate';node.dispatchEvent(new Event('input',{bubbles:true}));return document.activeElement.id;});
+  assert.equal(active,'criteria');
+  await page.waitForFunction(()=>window.__release.length===1);await page.evaluate(()=>window.__release.shift()());
+  await page.waitForFunction(()=>document.querySelector('#draft-save-status')?.textContent==='초안 저장됨');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'criteria');
+  assert.equal(await page.getByTestId('instruction').inputValue(),'original');assert.equal(await page.locator('#criteria').inputValue(),'criteria remains separate');
+  assert.equal(await page.evaluate(()=>window.__saves[0].instruction),'original');
  }finally{await browser.close();}
 });

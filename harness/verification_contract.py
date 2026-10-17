@@ -167,6 +167,9 @@ def require_current(conn, task_id, root=None, *, approval=True):
                 raise ContractError("profile differs")
         except ContractError:
             raise ContractError("verification profile changed: verification is STALE") from None
+    if validation.get('agent_plan'):
+        from web_control_plane.agent_registry import require_plan
+        require_plan(root if root is not None else control_root(conn),item['project_id'],item['company_session_id'],validation['agent_plan'])
     if approval:
         proof = conn.execute("SELECT a.approval_ref,p.approval_subject FROM execution_policy_approvals a JOIN task_execution_policies b ON b.task_id=a.task_id AND b.policy_ref=a.policy_ref AND b.policy_version=a.policy_version JOIN execution_policies p ON p.policy_ref=b.policy_ref AND p.policy_version=b.policy_version WHERE a.task_id=?", (task_id,)).fetchone()
         consent = conn.execute("SELECT approval_ref FROM execution_budget_consents WHERE task_id=?", (task_id,)).fetchone()

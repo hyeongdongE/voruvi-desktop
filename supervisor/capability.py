@@ -25,7 +25,6 @@ import json
 from dataclasses import dataclass, field
 
 from registry.models import CAPABILITIES
-from registry.probes import _json_block
 
 #: 목표에 이런 말이 있으면 그 capability 가 필요하다. 모델이 없을 때의 바닥.
 HINTS = {
@@ -46,6 +45,7 @@ HINTS = {
     "backend.implement": ("api", "서버", "저장하", "데이터", "모델", "backend",
                           "server", "database", "endpoint"),
     "test.write": ("시험", "테스트", "test"),
+    "test.run": ("시험 실행", "테스트 실행", "검증", "run tests", "run committed tests"),
     "security.review": ("보안", "취약", "인증", "권한", "security", "auth"),
     "quality.review": ("검토", "리뷰", "품질", "review"),
     "deploy.prepare": ("배포", "릴리스", "deploy", "release"),
@@ -169,8 +169,15 @@ def _tighten(caps: set[str], goal: str) -> tuple[set[str], list[str]]:
     return caps, notes
 
 
-def judge(goal: str, facts, adapter=None, agent=None) -> Plan:
+def judge(goal: str, facts, adapter=None, agent=None, *, request_domain="repository") -> Plan:
     """목표를 읽고 필요한 capability 를 정한다."""
+    if request_domain == 'desktop':
+        business={'research.market':('시장조사','시장 조사','market research'),
+                  'presentation.create':('발표 자료','발표자료','presentation','슬라이드','ppt')}
+        caps=[c for c,words in business.items() if any(w in goal.lower() for w in words)]
+        if caps:
+            return Plan(capabilities=caps,requirement=goal,source='결정적 업무 규칙',
+                        notes=['등록되지 않은 업무 능력은 부족한 조건으로 표시합니다.'])
     model_caps: set[str] = set()
     requirement = ""
     source = "규칙"
@@ -179,6 +186,7 @@ def judge(goal: str, facts, adapter=None, agent=None) -> Plan:
     uncertain = False
 
     if adapter is not None and agent is not None and adapter.available():
+        from registry.probes import _json_block
         prompt = (
             "너는 개발 작업을 분류한다. 아래 목표와 저장소 사실을 읽고, "
             "이 작업에 필요한 capability 를 고른다.\n\n"

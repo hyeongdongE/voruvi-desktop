@@ -33,7 +33,13 @@
     return {...result,...statusCopy(key),phase:key==='RUNNING'?'작업 진행':key==='VERIFYING'||key==='REVIEWING'?'결과 확인':'계획 확인'};
   }
   const stage=s=>({label:stateSummary(s).phase,source:s.detail?'현재 서버 기록':'로컬 요청 기록',progress:null});
-  function helperSummary(){return {status:'UNAVAILABLE',selected:[],title:'아직 AI가 선택되지 않았어요',reason:'현재 데스크톱 연결에는 검증된 AI 도우미 선택 결과를 전달하는 계약이 없어요. 등록 목록이나 테스트 실행자를 선택된 AI로 표시하지 않아요.',next:'연결 가능한 AI와 이번 작업의 선택 근거가 확인된 뒤 표시해요.'};}
+  function helperSummary(s={}){
+    const plan=s.route==='new-request'?s.agentPlan:(s.detail?.agent_plan||s.agentPlan);
+    if(plan)return {status:plan.gaps?.length?'BLOCKED':'SELECTED_NOT_EXECUTED',selected:plan.selected||[],plan,
+      title:plan.selected?.length?`이 작업에 AI 도우미 ${plan.selected.length}명이 필요해요.`:'필요한 능력을 맡을 수 있는 AI 도우미가 아직 없어요.',
+      reason:plan.gaps?.length?'부족한 능력과 연결 조건을 확인해 주세요.':'등록된 능력과 현재 조건에 맞춰 자동 구성했어요. 아직 실행하지 않았어요.',
+      next:'권한과 정확한 계획 버전을 확인해 주세요. TEST는 실제 AI 실행과 구분해요.'};
+    return {status:'UNAVAILABLE',selected:[],title:'아직 AI가 선택되지 않았어요',reason:'작성한 요청을 확인하면 실제 Registry에서 필요한 능력과 연결 조건을 비교해요. 등록만 된 목록을 선택 결과로 표시하지 않아요.',next:'작성한 요청 확인을 눌러 필요한 AI 도우미와 부족한 조건을 확인해 주세요.'};}
   function storageSummary(s){return {draft:'이 Windows 사용자의 앱 데이터 폴더에 요청 초안',references:'내 지식에 저장한 참고자료 사본',outputs:s.detail?.result?.artifact_refs?.length?'서버 결과 참조가 있어요. 이 앱의 파일 열기 권한과 실제 경로는 아직 확인되지 않았어요.':'생성된 결과물의 저장 위치가 확인되지 않았어요.',changes:'이 앱의 로컬 자료 저장은 원본 파일을 수정하거나 삭제하지 않아요.'};}
   const operationLabels={draft:'요청 보내기',approve:'이번 작업의 범위 확인',request:'개발용 검증 시작',cancel:'작업 취소 요청'};
   function permissionReview(s,kind,budgets={}){
@@ -41,6 +47,7 @@
     const fields={draft:'요청 원문·완료 조건·프로젝트 ID·대상 버전',approve:'작업 ID·작업 계약 지문·승인 상한·프로젝트 상한',request:'작업 ID·작업 계약 지문',cancel:'작업 ID·작업 계약 지문'}[kind];
     return {kind,title:operationLabels[kind],projectId:s.projectId,projectName:s.context?.project?.name||s.context?.project?.title||`프로젝트 ${s.projectId}`,taskId:kind==='draft'?null:task.task_id,taskName:task.original_request||task.title||`작업 ${task.task_id||''}`,parentTaskId:kind==='draft'?(task.task_id||null):null,parentTaskName:kind==='draft'?(task.original_request||task.title||''):null,contractVersion:kind==='draft'?null:contract.version,principalName:s.session?.session?.principal?.display_name||null,sessionExpires:s.session?.session?.expires_at||null,principal:s.session?.session?.principal?.principal_id||s.session?.session?.principal_id||s.session?.session?.operator_id||s.session?.session?.subject||'확인되지 않음',requestText:s.draft?.instruction||'',criteria:[...(root.SupervisorModel.criteriaLines(s.draft?.criteria))],contractHash:kind==='draft'?s.context?.expected_revision:contract.contract_hash,targetCommit:kind==='draft'?s.context?.target_commit:contract.target_commit,
       facts:[
+        ...((kind==='draft'?s.agentPlan:s.detail?.agent_plan)?[['선택된 AI 도우미와 버전',(kind==='draft'?s.agentPlan:s.detail.agent_plan).selected.map(a=>`${a.display_name} ${a.version}`).join(', ')||'없음'],['필요한 권한',(kind==='draft'?s.agentPlan:s.detail.agent_plan).required_permissions.join(', ')||'없음'],['계획 지문',(kind==='draft'?s.agentPlan:s.detail.agent_plan).plan_hash]]:[]),
         ['어떤 AI가 요청하나요?','AI가 자동 요청한 권한이 아니에요. 사용자가 격리된 개발용 검증 기능에 요청해요. AI 서비스 실행은 없어요.'],
         ['어떤 자료를 사용하나요?',kind==='draft'?'아래 요청 원문과 완료 조건을 보내요. 로컬 참고자료 내용과 ID는 자동 전송하거나 실행 자료에 연결하지 않아요.':'선택한 작업 계약을 대상으로 해요. 실행 중 접근할 파일·참고자료 전체 목록은 이 응답에서 확인되지 않았어요. 홈 폴더 접근을 허용하는 확인이 아니에요.'],
         ['무엇을 하려 하나요?',{draft:'개발 서버에 작업 초안과 계약을 만들어요. AI 작업을 시작하지 않아요.',approve:'정확한 이번 작업 계약과 상한을 확인해요. 작업을 시작하거나 결과를 승인하지 않아요.',request:'기존 서버의 권한 검사를 거쳐 격리된 개발용 테스트를 요청해요. 실제 AI 작업이나 완료 처리가 아니에요.',cancel:'개발 서버에 취소를 요청해요. 응답 전에는 종료를 보장하지 않아요.'}[kind]],

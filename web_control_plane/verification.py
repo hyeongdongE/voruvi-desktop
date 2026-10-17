@@ -37,6 +37,19 @@ class VerificationAdapter:
         self.auth.authorize(session, scope=scope, company_session_id=self.sid,
                             project_id=project_id)
 
+    def agent_catalog(self, session, project_id):
+        self._project(session, project_id)
+        from .agent_registry import project_catalog
+        return project_catalog(self.root, project_id)
+
+    def agent_plan(self, session, project_id, body):
+        self._project(session, project_id)
+        if not isinstance(body, dict) or set(body)-{'instruction','replacements'} or 'instruction' not in body:
+            raise ValueError('Invalid plan preview')
+        from .agent_registry import make_plan
+        return {'agent_plan':make_plan(self.root,project_id,self.sid,session.principal.principal_id,
+            body['instruction'],body.get('replacements'),operator_session_id=session.session_id)}
+
     def local_context_delivery(self, session, project_id, task_id, *, context_id, consent):
         """Authenticated in-process adapter, not browser execution/remote pairing.
 
@@ -174,6 +187,7 @@ class VerificationAdapter:
         available = execution.availability(self.root, project_id)
         if status == "NOT_VERIFIED" and execution_result and execution_result["status"] == "PASS":
             reason = "Isolated tests passed. Current independent Review and full completion validation are still required."
+        detail['agent_plan'] = tasks.validation(task).get('agent_plan')
         detail["verification"] = {"status": status, "reason": reason, "contract": item,
                                   "execution_available": available["available"] and status == "NOT_VERIFIED" and not requested and tasks.validation(task).get("verification_profile") == available["profile"],
                                   "execution_blocker": available["reason"] + " Paid API billing upper bound NOT_AVAILABLE; subscription connection/usage entitlement remains unverified.",
@@ -203,6 +217,14 @@ class VerificationAdapter:
             self._task(session, project_id, parent_id)
         if body["target_commit"] != current["target_commit"]:
             raise contract.ContractError("only the exact currently connected Commit may be selected")
+        agent_plan = None
+        if 'agent_plan_hash' in body:
+            agent_plan=self.agent_plan(session,project_id,{'instruction':request,
+                'replacements':body.get('agent_replacements',{})})['agent_plan']
+            if body['agent_plan_hash']!=agent_plan['plan_hash']:
+                raise contract.ContractError('Agent plan changed; preview and confirm again')
+        elif 'agent_replacements' in body:
+            raise ValueError('Agent plan hash required')
         conn = db.connect(self.root)
         try:
             try:
@@ -217,6 +239,7 @@ class VerificationAdapter:
                             "project_id":project_id, "company_session_id":self.sid,
                             "execution_mode":"IMPLEMENTATION", "required_capability":"test.run",
                             "verification_profile_available":bool(selected),
+                            **({"agent_plan":agent_plan} if agent_plan else {}),
                             **({"verification_profile": selected} if selected else {})}, execution_policy=policy,
                 policy_bound_by=session.principal.canonical_actor, policy_provenance="authenticated verification draft")
             item = contract.bind(conn,self.root,task_id,project_id=project_id,company_session_id=self.sid,

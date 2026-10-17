@@ -78,6 +78,7 @@ class CompanyClient{
   const t=p+'/tasks/'+payload.task_id;
   const routes={
    'company.projects':['GET',root], 'company.project':['GET',p], 'company.task':['GET',t],
+   'company.agents':['GET',p+'/agents'],'company.plan':['POST',p+'/agent-plan'],
    'company.knowledge':['GET',p+'/knowledge'], 'company.draft':['POST',p+'/drafts'],
    'company.approve':['POST',t+'/approve'],'company.request':['POST',t+'/request'],'company.cancel':['POST',t+'/cancel'],
   };
@@ -86,7 +87,8 @@ class CompanyClient{
   const responseKeys={
    'company.projects':['projects'],
    'company.project':['project','tasks','target_commit','expected_revision','budget','execution_available','verification_profile','execution_blocker'],
-   'company.task':['task','verification','runs','evidence','evidence_refs','result','timeline','knowledge'],
+   'company.task':['task','verification','runs','evidence','evidence_refs','result','timeline','knowledge','agent_plan'],
+   'company.agents':['schema_version','agents','catalog_revision','publisher_signature','execution_kind','live_available'],'company.plan':['agent_plan'],
    'company.knowledge':['project','notes','managed_sources','tasks','context_usage','available','reason','status'],
    'company.draft':['ok','task_id','contract','canonical_state','receipt_id'],
    'company.approve':['ok','task_id','approval_ref','contract_hash','status','receipt_id'],

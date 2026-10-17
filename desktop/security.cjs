@@ -2,11 +2,12 @@ const path=require('node:path');
 const schemas={
  'app.status':[], 'app.preferences':[], 'app.preferences.save':['sidebar_collapsed','notifications'],
  'draft.load':[], 'draft.save':['instruction','criteria','goal','priority','outputs','reference_ids'],
- 'plan.preview':['instruction','criteria'],'files.pick':[],
+ 'plan.preview':['instruction','criteria'],'agents.list':[],'files.pick':[],
  'knowledge.import':['selection_ids','consent'],'knowledge.list':[],'knowledge.search':['query'],
  'knowledge.read':['source_id'],'knowledge.export':['source_id'],
  'auth.session':[],'auth.exchange':['exchange_code'],'auth.resync':[],'auth.clear':[],
  'company.projects':[],'company.project':['project_id'],'company.task':['project_id','task_id'],
+ 'company.agents':['project_id'],'company.plan':['project_id','body'],
  'company.knowledge':['project_id'],'company.draft':['project_id','body'],
  'company.approve':['project_id','task_id','body'],'company.request':['project_id','task_id','body'],
  'company.cancel':['project_id','task_id','body'],
@@ -30,10 +31,14 @@ function validateAction(action,payload={}){
  if(action==='files.select'){list(payload.paths,20);if(!payload.paths.length)throw new BoundaryError();}
  if(action==='app.preferences.save'&&Object.values(payload).some(v=>typeof v!=='boolean'))throw new BoundaryError();
  if(action.startsWith('company.')&&schemas[action].includes('body')){
-  const keys=action==='company.draft'?['idempotency_key','expected_revision','instruction','criteria','target_commit','parent_task_id']:
+  const keys=action==='company.plan'?['instruction','replacements']:action==='company.draft'?['idempotency_key','expected_revision','instruction','criteria','target_commit','parent_task_id','agent_plan_hash','agent_replacements']:
    action==='company.approve'?['idempotency_key','expected_revision','max_micros','project_limit_micros']:['idempotency_key','expected_revision'];
   object(payload.body,keys);
-  string(payload.body.idempotency_key,200);string(payload.body.expected_revision,200);
+  if(action==='company.plan')string(payload.body.instruction,3000);
+  else {string(payload.body.idempotency_key,200);string(payload.body.expected_revision,200);}
+  const replacements=payload.body.replacements??payload.body.agent_replacements;
+  if(replacements!==undefined){object(replacements,Object.keys(replacements));if(Object.keys(replacements).length>32)throw new BoundaryError();for(const [k,v]of Object.entries(replacements)){string(k,80);string(v,80);}}
+  if('agent_plan_hash'in payload.body&&!/^[a-f0-9]{64}$/.test(payload.body.agent_plan_hash))throw new BoundaryError();
   if(action==='company.draft'){string(payload.body.instruction);list(payload.body.criteria,30);string(payload.body.target_commit,40);if(!/^[a-f0-9]{40}$/.test(payload.body.target_commit))throw new BoundaryError();if(payload.body.parent_task_id!==null&&(!Number.isSafeInteger(payload.body.parent_task_id)||payload.body.parent_task_id<1))throw new BoundaryError();}
   if(action==='company.approve')for(const k of ['max_micros','project_limit_micros'])if(!Number.isSafeInteger(payload.body[k])||payload.body[k]<0)throw new BoundaryError();
  }

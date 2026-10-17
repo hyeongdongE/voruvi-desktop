@@ -133,6 +133,7 @@ SUBJECTS = (
     "registry/probes.py",
     "registry/store.py",
     "registry/integrity.py",
+    "registry/catalog.py", "supervisor/selection.py", "web_control_plane/agent_registry.py",
     "registry/verify.py",
     "company_session/__init__.py",
     "company_session/store.py",

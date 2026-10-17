@@ -203,6 +203,13 @@ PHASE6_DELIVERY_RECOVERY_SEMANTICS = {
 PHASE6_SERIAL_REWORK_TARGETS = (
     "company/delivery_spine.py", "harness/trust_root_adoption.py",
 )
+# Pending current-source protection only. No adoption schema, targets,
+# baseline, candidate or receipt is generated for Dynamic Agent 0.3.0.
+# Keep historical Phase6/v22 exact target manifests readable.
+DYNAMIC_AGENT_DECISION_DEPENDENCIES = (
+    "registry/catalog.py", "supervisor/selection.py", "web_control_plane/agent_registry.py",
+)
+
 PHASE6_PROVIDER_INTEGRITY_DEPENDENCIES = (
     "supervisor/__init__.py", "supervisor/cli.py", "supervisor/providers.py",
     "supervisor/provider_policy.py", "supervisor/adapters/__init__.py",

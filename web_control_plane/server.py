@@ -964,6 +964,10 @@ class MonitorHandler(BaseHTTPRequestHandler):
             if len(parts)<4 or parts[:3] != ["api","verification","projects"] or not parts[3].isdigit():
                 return self._send(404,{"error":"NOT_FOUND"})
             project_id = int(parts[3])
+            if parts[4:]==['agents'] and method=='GET':
+                return self._send(200,adapter.agent_catalog(session,project_id))
+            if parts[4:]==['agent-plan'] and method=='POST':
+                return self._send(200,adapter.agent_plan(session,project_id,self._read_json_body()))
             if parts[4:5]==['runners']:
                 if method=='GET' and len(parts)==5:
                     return self._send(200,adapter.runners.view(session,project_id))
@@ -1035,13 +1039,16 @@ class MonitorHandler(BaseHTTPRequestHandler):
                 return self._send(200,adapter.detail(session,project_id,int(parts[5])))
             action = ("draft" if len(parts)==5 and parts[4]=="drafts" else
                       parts[6] if len(parts)==7 and parts[4]=="tasks" and parts[5].isdigit() else "")
-            fields={"draft":{"instruction","criteria","target_commit","parent_task_id"},
+            fields={"draft":{"instruction","criteria","target_commit","parent_task_id","agent_plan_hash","agent_replacements"},
                     "approve":{"max_micros","project_limit_micros"},"request":set(),"cancel":set()}
             if method!="POST" or action not in fields:
                 return self._send(404,{"error":"NOT_FOUND"})
             adapter._authorize(session, project_id, "harness.task.create" if action=="draft" else "harness.task.start")
             body=self._read_json_body()
-            key, revision=validate_envelope(body,allowed_fields={"idempotency_key","expected_revision"}|fields[action])
+            allowed={"idempotency_key","expected_revision"}|fields[action]
+            if action=='draft' and 'agent_plan_hash' not in body and 'agent_replacements' not in body:
+                allowed-= {'agent_plan_hash','agent_replacements'}
+            key, revision=validate_envelope(body,allowed_fields=allowed)
             command="verification."+action
             receipt=self.server.command_coordinator.reserve(session,command_name=command,
                 target_type="verification_project" if action=="draft" else "verification_task",

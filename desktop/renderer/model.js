@@ -7,7 +7,7 @@
       error:null,notice:'',session:{authenticated:false},mutationReviewRequired:false,busy:false,
       knowledge:{sources:[],candidates:[],notes:[]},knowledgeTab:'sources',query:'',knowledgeFilter:'all',
       projects:[],projectId:null,context:null,detail:null,requestFilter:'all',requestTab:'execution',
-      drawer:null,drawerTab:'info',drawerWide:false,dialog:null,selectedFiles:[],importResult:null,preview:null,settingsTab:'account'};
+      drawer:null,drawerTab:'info',drawerWide:false,dialog:null,selectedFiles:[],importResult:null,preview:null,agentPlan:null,agentPlanBinding:null,agentReplacements:{},registry:null,settingsTab:'account'};
   }
   function applyError(state, error={}) {
     const kind = ({401:'AUTH_REQUIRED',403:'FORBIDDEN',503:'UNAVAILABLE'})[error.status] || (error.status ? 'REQUEST_FAILED' : 'NETWORK_UNKNOWN');

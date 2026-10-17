@@ -26,7 +26,7 @@ def stage(repository,output,archive):
     if len(set(allowed))!=len(allowed):raise ValueError('Duplicate backend path')
     for relative in allowed:
         p=Path(relative)
-        if p.is_absolute() or '..' in p.parts or p.suffix!='.py' or '\\' in relative:
+        if p.is_absolute() or '..' in p.parts or (p.suffix!='.py' and not (p.suffix=='.json' and p.parent==Path('registry/seed'))) or '\\' in relative:
             raise ValueError('Invalid backend allowlist')
         source=repository/p
         if source.is_symlink() or not source.is_file():raise ValueError('Missing or linked backend module')

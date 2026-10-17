@@ -266,8 +266,9 @@ class FailClosedTest(unittest.TestCase):
     def test_an_agent_with_no_granted_permission_is_not_run(self):
         from supervisor.adapters.claude_code import ClaudeCodeAdapter
         agent = an_agent(permissions=[])
-        out = ClaudeCodeAdapter().run(agent=agent, repo=Path("/tmp"),
-                                      prompt="hi", timeout=5)
+        with mock.patch('shutil.which',return_value='/TEST/never-executed-claude'), mock.patch('subprocess.run') as child:
+            out = ClaudeCodeAdapter().run(agent=agent, repo=Path("/tmp"), prompt="hi", timeout=5)
+            child.assert_not_called()
         self.assertFalse(out.ok)
         self.assertIn("권한", out.error)
 
@@ -556,8 +557,9 @@ class ChildEnvironmentTest(unittest.TestCase):
         old = dict(os.environ)
         os.environ["GITHUB_TOKEN"] = "gh" + "p_x"
         try:
-            ClaudeCodeAdapter().run(agent=an_agent(permissions=["Read"]),
-                                    repo=Path("."), prompt="x", timeout=5)
+            with mock.patch('shutil.which',return_value='/TEST/never-executed-claude'):
+                ClaudeCodeAdapter().run(agent=an_agent(permissions=["Read"]),
+                                        repo=Path("."), prompt="x", timeout=5)
         finally:
             sp.run = real
             os.environ.clear()
@@ -591,8 +593,9 @@ class StdinIsolationTest(unittest.TestCase):
         real = sp.run
         sp.run = fake_run
         try:
-            ClaudeCodeAdapter().run(agent=an_agent(permissions=["Read"]),
-                                    repo=Path("."), prompt="x", timeout=5)
+            with mock.patch('shutil.which',return_value='/TEST/never-executed-claude'):
+                ClaudeCodeAdapter().run(agent=an_agent(permissions=["Read"]),
+                                        repo=Path("."), prompt="x", timeout=5)
         finally:
             sp.run = real
         self.assertEqual(seen.get("stdin"), sp.DEVNULL)
