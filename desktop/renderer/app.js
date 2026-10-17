@@ -23,6 +23,7 @@
     previousDialog=s.dialog;
   }
   const runtime=new globalThis.SupervisorRuntime({
+    observe:globalThis.aiSupervisor.onRuntime,
     invoke:(action,payload)=>window.aiSupervisor.invoke(action,payload),changed:render,uuid:()=>crypto.randomUUID()
   });
   const s=runtime.state;
@@ -44,6 +45,10 @@
     'output-toggle':node=>{const v=node.dataset.value;s.draft.outputs=s.draft.outputs.includes(v)?s.draft.outputs.filter(x=>x!==v):[...s.draft.outputs,v];render(s);return runtime.saveDraft();},
     'reference-add':node=>{if(!s.draft.reference_ids.includes(node.dataset.value))s.draft.reference_ids.push(node.dataset.value);s.notice='이 기기의 초안에 참고 자료를 연결했습니다. Company Context를 변경하지 않았습니다.';return runtime.saveDraft();},
     'reference-remove':node=>{s.draft.reference_ids=s.draft.reference_ids.filter(id=>id!==node.dataset.value);return runtime.saveDraft();},
+    'operation-recover':()=>runtime.reviewRecovery(),
+    'runtime-probe':()=>runtime.probeRuntime(),
+    'startup-retry':()=>runtime.retryStartup(),
+    'startup-diagnostics':()=>runtime.showDiagnostics(),
     'plan-preview':()=>runtime.preview(),
     'agent-replace':node=>runtime.replaceAgent(...JSON.parse(node.dataset.value)),
     'files-pick':()=>runtime.pickFiles(),

@@ -38,34 +38,38 @@ class CompanyClient{
  constructor({baseURL,fixtureId,fixtureMode=false,transport=fetch}){
   const u=new URL(baseURL);
   if(!fixtureMode||!fixtureId||u.protocol!=='http:'||u.hostname!=='127.0.0.1'||!u.port||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw new BoundaryError('격리된 개발 Fixture만 연결할 수 있습니다.',403);
-  this.base=u.origin;this.fixtureId=fixtureId;this.transport=transport;this.cookie=null;this.csrf=null;this.session=null;
+  this.base=u.origin;this.fixtureId=fixtureId;this.transport=transport;this.cookie=null;this.csrf=null;this.session=null;this.generation=0;
  }
  async identity(){
   let r;try{r=await this.transport(this.base+'/api/health',{method:'GET',redirect:'error',signal:AbortSignal.timeout(5000)});}catch{throw new CompanyError(0,'NETWORK_UNKNOWN','개발 연결 응답을 확인할 수 없습니다. 변경 요청은 전송하지 않았습니다.');}
   const body=await readJSON(r);if(r.status!==200||body.development_fixture_id!==this.fixtureId)throw new BoundaryError('Fixture 식별자가 일치하지 않습니다.',403);
  }
  async request(method,route,body){
-  await this.identity();
+  const generation=this.generation,cookieSnapshot=this.cookie,csrfSnapshot=this.csrf;
+  await this.identity();if(generation!==this.generation)throw new CompanyError(409,'AUTH_CONTEXT_CHANGED','로그인 상태가 변경되어 요청을 보내지 않았습니다.');
   const headers={'Content-Type':'application/json','Origin':this.base};
-  if(this.cookie)headers.Cookie=this.cookie;if(this.csrf)headers['X-CSRF-Token']=this.csrf;
+  if(cookieSnapshot)headers.Cookie=cookieSnapshot;if(csrfSnapshot)headers['X-CSRF-Token']=csrfSnapshot;
   let r;try{r=await this.transport(this.base+route,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(15000)});}
   catch{throw new CompanyError(0,'NETWORK_UNKNOWN','서버 응답을 확인하지 못했습니다. 변경 요청은 자동 재시도하지 않습니다.');}
   // Only the exact server cookie is held in the main process. Nothing is persisted.
   const cookie=r.headers.get('set-cookie');
-  if(cookie){const m=/^aicp_operator=([A-Za-z0-9_.-]+);/.exec(cookie);if(m)this.cookie=m[0].slice(0,-1);}
   let data;try{data=await readJSON(r);}catch{throw new CompanyError(502,'INVALID_RESPONSE','서버 응답 형식을 확인할 수 없습니다.');}
+  if(generation!==this.generation)throw new CompanyError(409,'AUTH_RESPONSE_STALE','로그인 상태가 변경되어 이전 응답을 적용하지 않았습니다. 처리 결과를 확인하세요.');
+  const current=true;
+  if(cookie){const m=/^aicp_operator=([A-Za-z0-9_.-]+);/.exec(cookie);if(m)this.cookie=m[0].slice(0,-1);}
   if(r.status<200||r.status>=300){
-   if(r.status===401){this.csrf=null;this.session=null;}
+   if(r.status===401&&current){this.csrf=null;this.session=null;}
    const copy={401:'인증 또는 세션을 다시 확인해 주세요.',403:'이 작업에 대한 권한이 없습니다.',409:'현재 버전이 변경되었습니다. 다시 확인해 주세요.',503:'서버를 사용할 수 없습니다.'};
-   throw new CompanyError(r.status,'COMPANY_REQUEST_FAILED',copy[r.status]||'요청이 거절되었습니다.');
+   throw new CompanyError(r.status,['CANONICAL_CONFLICT','COMMAND_NOT_APPLICABLE','COMMAND_OUTCOME_INDETERMINATE','COMMAND_PENDING'].includes(data.error)?data.error:'COMPANY_REQUEST_FAILED',copy[r.status]||'요청이 거절되었습니다.');
   }
-  if(data.csrf_token)this.csrf=data.csrf_token;
-  if(data.operator_session)this.session=data.operator_session;
+  if(current&&data.csrf_token)this.csrf=data.csrf_token;
+  if(current&&data.operator_session)this.session=data.operator_session;
   const {csrf_token,session_token,token,exchange_code,...publicData}=data;
   return publicDTO(publicData);
  }
  async invoke(action,payload={}){
   validateAction(action,payload);
+  if(['auth.clear','auth.exchange','auth.resync'].includes(action))this.generation++;
   if(action==='auth.clear'){this.cookie=this.csrf=this.session=null;return {authenticated:false,state:'DISCONNECTED'};}
   if(action==='auth.exchange'){await this.request('POST','/api/auth/exchange',payload);return {authenticated:!!this.session,session:publicDTO(this.session),state:'AUTHENTICATED'};}
   if(action==='auth.session'){

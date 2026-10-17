@@ -31,7 +31,7 @@ test('native local mode cannot approve or execute company tasks even with fabric
 });
 test('company mutation permission requires explicit resync review after transport failure', () => {
   const m=model(), s=m.initialState();
-  s.status={mode:'COMPANY_FIXTURE',capabilities:{company:true,test_fixture:true}};
+  s.status={mode:'COMPANY_FIXTURE',engine:{state:'RUNNING'},capabilities:{company:true,test_fixture:true}};
   s.session={authenticated:true,session:{scopes:['harness.task.create','harness.task.start']}};
   s.context={expected_revision:'r',target_commit:'c'};
   assert.equal(m.companyPermission(s,'draft').allowed,true);

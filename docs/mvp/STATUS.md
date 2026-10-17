@@ -1255,3 +1255,25 @@ V5-A01과 V5-A02의 읽기 전용 범위를 구현하고 검증했다. 기존 We
 기본 Windows 설치본은 16개 기존 Manifest를 조회하지만 검증된 Provider/Runner가 없어 선택·실행 조건을 BLOCKED로 표시한다. 격리된 합성 Fixture에서의 선택은 TEST 메타데이터 검증이며 실제 Agent/LLM 실행이 아니다. 기존 Dispatcher가 생성한 TEST Evidence와 실제 Gate DENY를 구분한다. 사용자 데이터·0.2.0 프로필 형식은 유지한다.
 
 이번 시험 묶음은 전체 T4가 아니다. 원본 Pilot 3개·Principal Adoption 8건과 독립 Review는 계속 BLOCKED다. SELF_INTEGRITY=TAMPERED, Task373 BLOCKED, Gate DENY, Credential Isolation NOT_PROVEN, LIVE0, T4 NOT_RUN, Export/Push BLOCKED를 유지한다. 신규 결정 파일의 보호 목록만 선언했으며 과거 v22 targets, 기준선, 채택 이력은 갱신하지 않았다.
+
+
+## Windows Desktop 0.4.0 — Runtime foundation (PARTIAL)
+
+Bounded engine lifecycle, safe explicit retry, sanitized diagnostics, immutable
+approval recovery and stale-response guards extend the existing 0.3.0 contracts.
+The native package includes a fixed synthetic AppContainer/atomic Job Object
+probe; it accepts no arbitrary Agent executable or Provider credentials.
+
+Actual Windows tests found that a supplied synthetic DPAPI blob was decryptable
+by the tested Worker. Credential Isolation remains NOT_PROVEN; native Dispatcher
+admission remains BLOCKED. Loopback timeout is not proof of an explicit network
+deny; Internet egress is NOT_RUN. The existing WSL verification-profile TEST
+Evidence/Gate flow remains separate from native diagnostic TEST output.
+
+Historical startup/navigation and approval waits, and intermittent 401, remain
+NOT_REPRODUCED. One native bootstrap WinError5 file-replacement observation has
+no confirmed cause; five isolated follow-ups passed without establishing a fix.
+See `docs/development/WINDOWS_RUNTIME_0_4.md` and
+`docs/development/PROVIDER_READINESS_0_4.md` for exact boundaries and next work.
+SELF_INTEGRITY=TAMPERED, Task373 BLOCKED, Gate DENY, governed Review BLOCKED,
+T4 NOT_RUN, Provider LIVE0 and GitHub Export/Push BLOCKED are unchanged.

@@ -1,13 +1,15 @@
 const {app,BrowserWindow,protocol,ipcMain,dialog,net,session}=require('electron');
 const path=require('node:path');const fs=require('node:fs/promises');const {pathToFileURL}=require('node:url');const {randomUUID,createHash}=require('node:crypto');
 const {validateAction,trustedSender,assetPath,BoundaryError}=require('./security.cjs');
-const {EngineClient}=require('./engine-client.cjs');const {CompanyClient}=require('./company-client.cjs');
+const {OperationJournal}=require('./operation-journal.cjs');
+const {EngineClient}=require('./engine-client.cjs');const {RuntimeHost}=require('./lifecycle.cjs');const {CompanyClient}=require('./company-client.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'supervisor',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
-if(!app.requestSingleInstanceLock())app.quit();
-let window,engine,company,ready=false,engineError=false;const selections=new Map();
+if(!app.requestSingleInstanceLock()){app.quit();return;}
+let window,host,company;let diagnosticWrite=Promise.resolve();const selections=new Map();
 const fixtureMode=process.argv.includes('--development-fixture');
 const stateDir=process.env.AI_SUPERVISOR_TEST_STATE&&fixtureMode?path.resolve(process.env.AI_SUPERVISOR_TEST_STATE):path.join(app.getPath('userData'),'local-profile');
 if(fixtureMode&&process.env.AI_SUPERVISOR_FIXTURE_URL)company=new CompanyClient({baseURL:process.env.AI_SUPERVISOR_FIXTURE_URL,fixtureId:process.env.AI_SUPERVISOR_FIXTURE_ID,fixtureMode});
+const operations=new OperationJournal(stateDir);
 async function ticket(paths){
  for(const [id,s] of selections)if(Date.now()-s.created>10*60*1000)selections.delete(id);
  if(selections.size+paths.length>100)throw new BoundaryError('파일 선택 한도에 도달했습니다. 앱을 다시 열어 주세요.',409);
@@ -17,16 +19,21 @@ async function ticket(paths){
  for(const s of pending)selections.set(s.selection_id,{path:s.path,name:s.name,size:s.size_bytes,mtime:s.mtime,created:s.created,digest:s.digest,dev:s.dev,ino:s.ino});
  return {files:pending.map(({selection_id,name,size_bytes})=>({selection_id,name,size_bytes}))};
 }
-async function call(action,payload){const r=await engine.invoke(action,payload);if(!r.ok){const e=new Error(r.error.message);Object.assign(e,r.error);throw e;}return r.data;}
+async function call(action,payload){const r=await host.invoke(action,payload);if(!r.ok){const e=new Error(r.error.message);Object.assign(e,r.error);throw e;}return r.data;}
 async function invoke(action,payload){
  validateAction(action,payload);
+ if((action.startsWith('company.')||action==='files.pick')&&host.state!=='RUNNING')throw new BoundaryError('로컬 엔진 준비 상태를 확인하세요.',503);
  if(action==='files.pick'){const result=await dialog.showOpenDialog(window,{title:'참고 자료 선택',properties:['openFile','multiSelections'],filters:[{name:'UTF-8 참고 자료',extensions:['md','markdown','txt','rst','json','jsonl','yaml','yml','csv','tsv','py','sql','sh','toml','ini','cfg','log']}]});return result.canceled?{files:[]}:ticket(result.filePaths);}
  if(action.startsWith('auth.')||action.startsWith('company.')){
   if(company)return company.invoke(action,payload);
   if(action==='auth.session'||action==='auth.clear')return {authenticated:false,state:'LOCAL_OS_PROFILE'};
   throw new BoundaryError('인증된 Company 연결이 없습니다. 개발 Fixture 연결만 지원합니다.',403);
  }
- if(!ready)throw new BoundaryError(engineError?'로컬 엔진을 시작하지 못했습니다. 앱을 다시 열어 주세요.':'로컬 엔진을 준비하고 있습니다.',503);
+ if(action.startsWith('operation.')){if(host.state!=='RUNNING')throw new BoundaryError('로컬 엔진 준비 상태를 확인하세요.',503);return action==='operation.load'?operations.load():action==='operation.save'?operations.save(payload.attempt):operations.clear();}
+ if(action==='app.diagnostics')return host.diagnostics();
+ if(action==='app.retry'){await host.retry();return host.snapshot();}
+ if(action==='app.status'&&host.state!=='RUNNING')return {version:app.getVersion(),mode:'WINDOWS_LOCAL_DEVELOPMENT',engine:host.snapshot(),capabilities:{company:false,execution:false,local_knowledge:false},workspace:{name:'로컬 작업 공간'},account:{status:'LOCAL_OS_PROFILE'},development_fixture:false};
+ if(host.state!=='RUNNING')throw new BoundaryError('AI Supervisor 준비 상태를 확인해 주세요.',503);
  if(action==='knowledge.import'){
   if(new Set(payload.selection_ids).size!==payload.selection_ids.length||payload.selection_ids.some(id=>!selections.has(id)))throw new BoundaryError('유효한 파일 선택을 다시 확인해 주세요.');
   const sources=[],errors=[];
@@ -47,7 +54,7 @@ async function invoke(action,payload){
   return {saved:true};
  }
  const data=await call(action,payload);
- if(action==='app.status')data.version=app.getVersion();
+ if(action==='app.status'){data.version=app.getVersion();data.capabilities.operation_recovery=true;data.engine={...data.engine,...host.snapshot()};}
  if(action==='app.status'&&company){data.development_fixture=true;data.mode='ISOLATED_DEVELOPMENT_FIXTURE';data.capabilities.company=true;data.capabilities.test_fixture=true;}
  return data;
 }
@@ -75,8 +82,12 @@ app.whenReady().then(async()=>{
   }catch(error){return {ok:false,error:{code:error.code||'LOCAL_OPERATION_FAILED',message:error.code?error.message:'로컬 작업을 완료하지 못했습니다. 상태를 확인해 주세요.',status:error.status||503,retryable:false}};}
  });
  const resources=app.isPackaged?path.join(process.resourcesPath,'engine'):path.join(__dirname,'resources','engine');
- engine=new EngineClient({python:path.join(resources,'python','python.exe'),backend:path.join(resources,'backend'),stateDir});
- try{await engine.start();ready=true;}catch{engineError=true;}
+ host=new RuntimeHost({createEngine:()=>new EngineClient({python:path.join(resources,'python','python.exe'),backend:path.join(resources,'backend'),stateDir}),record:event=>{
+  if(window&&!window.isDestroyed())window.webContents.send('supervisor:runtime',host.snapshot());
+  diagnosticWrite=diagnosticWrite.then(async()=>{const folder=path.join(app.getPath('userData'),'diagnostics');await fs.mkdir(folder,{recursive:true});const file=path.join(folder,'runtime.jsonl');const info=await fs.stat(file).catch(()=>null);if(info?.size>1024*1024)await fs.writeFile(file,'');await fs.appendFile(file,JSON.stringify(event)+'\n');}).catch(()=>{});return diagnosticWrite;
+ }});
+ const starting=host.start().catch(()=>{});
  await window.loadURL('supervisor://app/index.html');
+ await starting;
 });
-app.on('window-all-closed',()=>app.quit());app.on('before-quit',()=>{engine?.close();selections.clear();});
+let quitting=false;app.on('window-all-closed',()=>app.quit());app.on('before-quit',event=>{if(quitting)return;event.preventDefault();quitting=true;selections.clear();Promise.resolve(host?.stop()).catch(()=>{}).finally(async()=>{await diagnosticWrite;app.exit();});});

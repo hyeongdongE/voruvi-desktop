@@ -30,6 +30,8 @@ try:
             emit({'outcome':result.outcome,
                   'evidence_count':fixture.f.conn.execute('SELECT COUNT(*) FROM company_evidence_provenance WHERE task_id=?',(request['task_id'],)).fetchone()[0],
                   'provider_calls':fixture.f.conn.execute('SELECT COUNT(*) FROM execution_budget_calls').fetchone()[0]})
+        elif request['action']=='reauth':emit({'exchange_code':fixture.grant()['exchange_code']})
+        elif request['action']=='approval-count':emit({'count':fixture.f.company.execute('SELECT COUNT(*) FROM approvals').fetchone()[0]})
         elif request['action']=='register-alternative':
             from registry.integrity import sign
             agent=agent_store.get('repo-analyst');agent.agent_id='zz-local-alternative-reader';agent.name='추가한 로컬 도우미'

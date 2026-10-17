@@ -159,6 +159,8 @@ class DesktopEngine:
         except Exception:
             raise EngineError('PROFILE_INCOMPLETE','로컬 프로필이 불완전합니다. 원본을 보존하고 복구 상태를 확인해 주세요.',503) from None
 
+        from .windows_sandbox import cleanup_stale
+        self.probe_cleanup=cleanup_stale(self.root/'runtime-probes')
         self._pinned={child:(child.stat().st_dev,child.stat().st_ino)
                       for child in (self.root,db,identity,self.vault,self.repository)}
 
@@ -174,7 +176,7 @@ class DesktopEngine:
 
     def dispatch(self, method, params):
         handlers={
-            'app.status':self.status, 'app.preferences':self.preferences,
+            'runtime.probe':self.runtime_probe, 'app.status':self.status, 'app.preferences':self.preferences,
             'app.preferences.save':self.save_preferences, 'draft.load':self.load_draft,
             'draft.save':self.save_draft, 'plan.preview':self.preview, 'agents.list':self.agents,
             'knowledge.import':self.import_source, 'knowledge.list':self.list_sources,
@@ -196,13 +198,23 @@ class DesktopEngine:
 
     def status(self, params):
         _object(params, ())
-        return dict(version='0.3.0', mode='WINDOWS_LOCAL_DEVELOPMENT',
+        return dict(version='0.4.0', mode='WINDOWS_LOCAL_DEVELOPMENT',
             engine=dict(state='RUNNING',platform=os.name),
             workspace=dict(id=self.workspace_id,name='로컬 작업 공간'),
             account=dict(status='LOCAL_OS_PROFILE',label='이 Windows 사용자'),
-            capabilities=dict(local_knowledge=True,dynamic_agents=True,company=False,test_fixture=False,
+            capabilities=dict(native_sandbox_probe=os.name=='nt',local_knowledge=True,dynamic_agents=True,company=False,test_fixture=False,
                               execution=False,billing=False,provider_connection=False),
-            protection=PROTECTION.copy(), development_fixture=False)
+            protection=PROTECTION.copy(), development_fixture=False,probe_cleanup=self.probe_cleanup)
+
+    def runtime_probe(self, params):
+        _object(params, ())
+        import sys
+        from .windows_sandbox import run_probe
+        folder=_safe_path(self.root/'runtime-probes');folder.mkdir(exist_ok=True)
+        from .windows_sandbox import cleanup_stale
+        cleanup=cleanup_stale(folder)
+        if cleanup['status'] not in ('PASS','NOT_NEEDED'):raise EngineError('PROBE_CLEANUP_BLOCKED','이전 합성 검사 기록 정리가 필요해요. 원본을 보존하고 진단을 확인하세요.',409)
+        return run_probe(Path(sys.executable).parent,parent=folder)
 
     def _load(self, filename, default):
         path=self.root/filename

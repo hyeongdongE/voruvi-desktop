@@ -18,9 +18,11 @@
   const draftPayload = draft => ({instruction:draft.instruction,criteria:draft.criteria,goal:draft.goal,priority:draft.priority,outputs:[...draft.outputs],reference_ids:[...draft.reference_ids]});
   function companyPermission(state, action) {
     const no = reason => ({allowed:false,reason});
+    if (state.startupPending || state.startupFailure || state.status?.engine?.state!=='RUNNING') return no('AI Supervisor 준비가 끝난 뒤 현재 작업을 다시 확인하세요.');
     if (!state.status?.capabilities?.company || !state.status?.capabilities?.test_fixture) return no('이 기기의 로컬 모드에서는 Company 실행을 지원하지 않습니다.');
     if (!state.session?.authenticated) return no('개발 Fixture에 인증한 뒤 세션을 확인하세요.');
     if (state.mutationReviewRequired) return no('세션을 다시 동기화하고 현재 버전을 확인한 뒤 직접 다시 요청하세요.');
+    if (state.pendingOperation) return no('이전 요청의 처리 결과를 먼저 확인하세요.');
     if (state.busy) return no('현재 요청의 응답을 기다리고 있습니다.');
     const scopes=state.session.session?.scopes || state.session.scopes || [];
     if (!scopes.includes(action==='draft'?'harness.task.create':'harness.task.start')) return no('현재 세션에 이 작업의 권한이 없습니다.');

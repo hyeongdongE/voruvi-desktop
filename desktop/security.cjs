@@ -1,6 +1,7 @@
 const path=require('node:path');
 const schemas={
- 'app.status':[], 'app.preferences':[], 'app.preferences.save':['sidebar_collapsed','notifications'],
+ 'runtime.probe':[],'operation.load':[],'operation.save':['attempt'],'operation.clear':[],
+ 'app.status':[], 'app.retry':[], 'app.diagnostics':[], 'app.preferences':[], 'app.preferences.save':['sidebar_collapsed','notifications'],
  'draft.load':[], 'draft.save':['instruction','criteria','goal','priority','outputs','reference_ids'],
  'plan.preview':['instruction','criteria'],'agents.list':[],'files.pick':[],
  'knowledge.import':['selection_ids','consent'],'knowledge.list':[],'knowledge.search':['query'],
@@ -22,6 +23,7 @@ function validateAction(action,payload={}){
  if(Buffer.byteLength(JSON.stringify(payload))>1024*1024)throw new BoundaryError();
  for(const key of ['project_id','task_id'])if(schemas[action].includes(key)&&(!Number.isSafeInteger(payload[key])||payload[key]<1))throw new BoundaryError();
  for(const key of ['instruction','source_id','query','exchange_code'])if(schemas[action].includes(key))string(payload[key],key==='exchange_code'?1024:20000);
+ if(action==='operation.save'&&(!payload.attempt||typeof payload.attempt!=='object'))throw new BoundaryError();
  if(action==='draft.save'){
   for(const key of ['goal','priority'])if(key in payload)string(payload[key],100);
   for(const key of ['outputs','reference_ids'])if(key in payload)list(payload[key]);

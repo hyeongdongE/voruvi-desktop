@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 class DesktopBundleTests(unittest.TestCase):
     def test_native_allowlist_excludes_execution_cli_and_provider_launchers(self):
         files=json.loads((ROOT/'desktop/tools/backend-files.json').read_text())['files']
-        self.assertEqual(len(files),41)
+        self.assertEqual(len(files),42)
         for name in ['knowledge/__main__.py','knowledge/cli.py','knowledge/mcp.py',
                      'knowledge/review.py','knowledge/semantic_extraction.py','knowledge/harvest.py']:
             self.assertNotIn(name,files)

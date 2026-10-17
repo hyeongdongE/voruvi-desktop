@@ -186,3 +186,28 @@ Known bounded observation: one concurrent legacy Chromium approval wait timed ou
 0.3.0 final verification: baseline399 / expanded712 / boundary15; dynamic+Supervisor232 (38 new Python cases +194 existing); focused Desktop/auth29; existing Node103; Desktop71 (68 pure +3 actual Chromium with MOCK IPC), Windows pure Node68; legacy Chromium sequential27 (23 browser +4 auxiliary). Bundled Windows Python19 includes18 PASS and1 explicitly unsupported POSIX-only skip, with separate real junction rejection PASS. Installed Electron has15 named checks in one real IPC/Gateway/CompanyHTTP/TEST workflow, plus default lifecycle and packaged41 source-hash verification. Counts overlap; do not sum into full T4.
 
 A real criteria-focus defect was reproduced during installed checks: render restored the exact field ID then a shared data-action fallback focused the instruction field. The minimal fix preserves ID focus and snapshots input state before render. A deterministic Chromium RED/GREEN regression and final installed workflow validate field/payload separation. One later fixture-mode startup wait timed out without a usable fresh screenshot/status; the following bounded full installed run passed. Startup root cause remains NOT_REPRODUCED/UNCONFIRMED; no commercial stability claim is made.
+
+
+## 0.4.0 Windows runtime foundation
+
+See `WINDOWS_RUNTIME_0_4.md` for lifecycle, exact approval recovery, native OS
+probe, exclusions and unresolved observations. The package allowlist contains
+42 files (the previous41 plus `desktop_engine/windows_sandbox.py`). It contains
+no Company/Harness/Provider executor. Registry/Resolver/Authority/Dispatcher
+contracts are reused; the fixed native diagnostic Worker is not an admitted
+Agent execution profile. Default end-user startup/probe uses bundled Python
+without WSL or CLI setup. WSL is used only by the separately labeled disposable
+Company integration test. Provider research is in `PROVIDER_READINESS_0_4.md`.
+
+The native probe must remain aggregate BLOCKED: actual synthetic DPAPI exposure
+prevents credential proof. No source protection adoption, historical baseline,
+operating database, remote history, external login or LIVE call is added.
+
+
+0.4.0 executed scopes (overlapping, not T4): Python baseline399/expanded712/
+boundary15/dynamic+Supervisor232 PASS; focused37 =31PASS/6Windows-only skips;
+Desktop101 =95pure +6mock-IPC Chromium; Windows pure95; original Node103;
+legacy Chromium27 =23browser +4auxiliary. Native Python27 =25PASS/2POSIX-only
+skips, separate real junction rejection PASS; installed Company16 and runtime9
+named checks PASS, plus default native lifecycle. Native diagnostic regression
+passes by preserving actual security BLOCKED, not by declaring DPAPI protection.
