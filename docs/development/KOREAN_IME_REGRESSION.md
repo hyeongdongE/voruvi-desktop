@@ -126,3 +126,51 @@ Evidence files outside tracked source:
 Native captures: `korean-editing-new.png` and `korean-editing-follow-up.png` in
 that native directory. This validates Chromium IME automation and event ordering;
 it does not certify every Windows physical keyboard/IME configuration.
+
+## Actual Windows Korean IME verification
+
+2026-11-18, product source `f3d1841`, on the current Windows PC. This run used
+OS key events through Computer Use into the real Windows Korean IME. It did not
+use CDP composition/insertText, synthetic CompositionEvents, clipboard paste or
+DOM value assignment to produce the test text. The separate QA renderer had
+read-only DOM/event observation, with real Provider workers and schedule timers
+disabled and only previously generated synthetic conversation data.
+
+The tool rejected the named Hangul key; launching TabTip was policy-blocked.
+The user assisted once by selecting Korean mode in the QA editor. Subsequent
+letter keys generated trusted `Process`, `compositionstart`, `compositionupdate`
+and `insertCompositionText` events. Initial Latin output was not evidence that
+the OS-key tool bypassed IME: after this mode switch the same key method used
+the native IME correctly.
+
+Both new conversation and follow-up editors passed:
+
+- Continuous `프로젝트 확인 중`, including the native `플` → `프로` syllable split.
+- Backspace during composition (e.g. `인` → `이` → `ㅇ` → removed) and re-entry.
+- Selecting middle `확인` and composing `수정`, preserving both surrounding parts.
+  The final text was `프로젝트 수정 중`, with the caret at offset 7.
+- Home/Right/Delete removed only middle `로`; composing it again restored
+  `프로젝트 수정 중`, with the caret at offset 2, rather than at the end.
+- Whole-draft deletion and subsequent Korean re-entry; final follow-up text was
+  `프로젝트`, caret 4. No Send action was invoked.
+
+The actual trace contained 99 trusted composition updates across setup and both
+contexts, with zero editor-node changes within an active composition interval.
+The follow-up sample's first `프로젝트` took 1,021.1ms, measured from the native
+compositionstart in the empty editor to the input event with the complete word.
+This is a single observed sample, not a general typing-performance benchmark.
+Ordered input values and the exact final caret offsets were rechecked directly
+from saved event traces. Existing fixture history/grants remained unchanged;
+Provider dispatch attempts and real Provider calls were both zero.
+
+Result: **PASS on this Windows IME configuration; no additional app defect
+reproduced, so no production code change was needed.** The temporary QA window
+and observer were closed after recording; the user's original QA window/profile
+was left intact. No build, installation, security-setting change or new grant.
+
+Local evidence: `C:/Dev/.artifacts/voruvi-windows-ime-20261118/`, including
+`current-status.json`, `new-completed.json`, `new-mid-replace.json`,
+`follow-up-continuous.json`, `follow-up-mid-replace.json`,
+`follow-up-completed.json`, `follow-up-cleared.json` and `final-events.json`.
+These traces and profiles remain outside tracked source; only this summary is
+committed. Earlier automated test counts are not reported as newly run here.
