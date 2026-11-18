@@ -10,9 +10,19 @@ class LocalStateTests(unittest.TestCase):
         value=dict(projects=[],sessions=[],worktrees=[],schedules=[schedule])
         self.engine.dispatch('local.state.write',dict(revision=0,value=value))
         self.assertEqual(DesktopEngine(self.path).dispatch('local.state.read',{})['value'],value)
+        import copy
+        policy=dict(version=1,files=[dict(path='data/orders.csv',schemaHash='b'*64)])
+        archived={**schedule,'state':'ARCHIVED','archivedAt':'2026-11-18T00:02:00Z','reasonCode':'ARCHIVED','inputPolicy':policy,'ruleStamp':'c'*64}
+        stored={**value,'schedules':[archived]}
+        self.engine.dispatch('local.state.write',dict(revision=1,value=stored))
+        self.assertEqual(DesktopEngine(self.path).dispatch('local.state.read',{})['value'],stored)
+        invalid=[dict(state='ACTIVE'),dict(archivedAt=None),dict(ruleStamp='bad'),dict(reasonCode='UNKNOWN_RAW_ERROR'),dict(inputPolicy=dict(version=1,files=[dict(path='../private.csv',schemaHash='b'*64)])),dict(attempts=1,occurrence=dict(id='o',scheduledAt='2026-11-18T00:02:00Z',status='RUNNING',planId='run',reason=''))]
+        for patch in invalid:
+            with self.assertRaises(EngineError):self.engine.dispatch('local.state.write',dict(revision=2,value={**stored,'schedules':[{**copy.deepcopy(archived),**patch}]}))
+        self.engine.dispatch('local.state.write',dict(revision=2,value=value))
         for patch in [dict(consent=True),dict(consent=dict(version=True,at='2026-11-18T00:01:00Z')),dict(consent=dict(version=1,at='2026-11-17T00:01:00Z')),dict(permission='FULL_ACCESS'),dict(rule='CRON'),dict(time='24:00'),dict(weekday=True),dict(maxRuns=True),dict(attempts=6),dict(stamp='bad'),dict(state='VERIFIED'),dict(executionLimits=dict(maxProviderRequests=2,maxRework=2)),dict(occurrence={'id':'invalid'}),dict(expiresAt='2027-12-01T00:00:00Z'),dict(createdAt='2026-11-18T00:00:00')]:
-            with self.assertRaises(EngineError):self.engine.dispatch('local.state.write',dict(revision=1,value={**value,'schedules':[{**schedule,**patch}]}))
-            self.assertEqual(self.engine.dispatch('local.state.read',{}),dict(revision=1,value=value))
+            with self.assertRaises(EngineError):self.engine.dispatch('local.state.write',dict(revision=3,value={**value,'schedules':[{**schedule,**patch}]}))
+            self.assertEqual(self.engine.dispatch('local.state.read',{}),dict(revision=3,value=value))
 
     def test_optional_pr_followup_records_are_strict_and_survive_sqlite_reopen(self):
         watch=dict(version=1,id='pr-test',quoteId='q',projectId='p',workflowId='w',provider='codex',url='https://github.com/a/b/pull/1',head='a'*40,grantId='g',stamp='b'*64,allowedChanges=['answer.txt'],maxProviderRequests=1,maxRework=0,state='WATCHING',createdAt='2026-10-29T00:00:00Z',expiresAt='2026-10-30T00:00:00Z',checkedAt=None,reason='',remoteStatus='NOT_CHECKED',events=[],planId=None,preflight=None)

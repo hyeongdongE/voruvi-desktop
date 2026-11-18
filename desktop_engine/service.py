@@ -157,16 +157,29 @@ def _schedules(records):
         return d
     def text(v):
         if not isinstance(v,str) or not v or len(v)>200 or '\x00' in v:bad()
-    if len(records)>20:bad()
+    if len(records)>200 or sum(s.get('state')!='ARCHIVED' for s in records if isinstance(s,dict))>20:bad()
     ids=set();quotes=set();occurrences=set()
     fields={'schemaVersion','id','revision','projectId','workflowId','quoteId','stamp','grantId','sourcePlanId','permission','rule','time','weekday','timeZone','maxRuns','executionLimits','attempts','createdAt','expiresAt','nextRunAt','state','reason','occurrence','history','consent'}
     for s in records:
-        _object(s,fields,fields)
+        _object(s,fields|{'reasonCode','inputPolicy','ruleStamp','archivedAt'},fields)
+        if (s['state']=='ARCHIVED')!=('archivedAt' in s):bad()
+        if 'archivedAt' in s and date(s['archivedAt'])<date(s['createdAt']):bad()
+        if ('inputPolicy' in s)!=('ruleStamp' in s):bad()
+        if 'inputPolicy' in s:
+            policy=s['inputPolicy'];_object(policy,{'version','files'},{'version','files'})
+            if type(policy['version']) is not int or policy['version']!=1 or not isinstance(policy['files'],list) or not 1<=len(policy['files'])<=8 or not isinstance(s['ruleStamp'],str) or not re.fullmatch('[a-f0-9]{64}',s['ruleStamp']):bad()
+            names=set()
+            for f in policy['files']:
+                _object(f,{'path','schemaHash'},{'path','schemaHash'})
+                name=f['path']
+                if not isinstance(name,str) or len(name)>240 or not name.endswith('.csv') or any(not n or n.startswith('.') or re.search(r'[\\:*?<>|\x00-\x1f]',n) for n in name.split('/')) or name.lower() in names or not isinstance(f['schemaHash'],str) or not re.fullmatch('[a-f0-9]{64}',f['schemaHash']):bad()
+                names.add(name.lower())
+        if 'reasonCode' in s and (not isinstance(s['reasonCode'],str) or s['reasonCode'] not in {'NONE','PAUSED_BY_USER','RESTART_REVIEW','EXPIRED','TIME_ZONE_CHANGED','EXPIRED_OR_ZONE_CHANGED','MISSED_SLOT_SKIPPED','MISSED_OR_BUSY_SLOT_SKIPPED','WORKSPACE_BUSY','PERMISSION_CHANGED','FILES_OR_RULES_CHANGED','INPUT_CHANGED','PREVIOUS_PROCESS_RUNNING','HISTORY_CAPACITY','CHECK_FAILED','EXECUTION_FAILED','RESULT_REVIEW','BINDING_REVIEW','NEEDS_INPUT','INPUT_OR_EXECUTION_REVIEW','RUN_LIMIT_REACHED','RESTORED_PAUSED','ARCHIVED'}):bad()
         for k in ('id','projectId','workflowId','quoteId','grantId','sourcePlanId','timeZone'):text(s[k])
         if s['id'] in ids or s['quoteId'] in quotes:bad()
         ids.add(s['id']);quotes.add(s['quoteId'])
         if (type(s['schemaVersion']) is not int or s['schemaVersion']!=1 or type(s['revision']) is not int or s['revision']<1 or
-            s['permission'] not in ('MANUAL','PROJECT_AUTO') or s['state'] not in ('ACTIVE','PAUSED','ATTENTION','FINISHED') or
+            s['permission'] not in ('MANUAL','PROJECT_AUTO') or s['state'] not in ('ACTIVE','PAUSED','ATTENTION','FINISHED','ARCHIVED') or
             not isinstance(s['stamp'],str) or not re.fullmatch('[a-f0-9]{64}',s['stamp']) or
             not isinstance(s['time'],str) or not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d',s['time']) or
             s['rule'] not in ('DAILY','WEEKLY') or (s['weekday'] is not None if s['rule']=='DAILY' else type(s['weekday']) is not int or not 0<=s['weekday']<=6) or
@@ -181,7 +194,16 @@ def _schedules(records):
         if not isinstance(s['history'],list) or len(s['history'])>29:bad()
         if len(s['history'])+(s['occurrence'] is not None)!=s['attempts']:bad()
         for o in s['history']+([s['occurrence']] if s['occurrence'] is not None else []):
-            _object(o,{'id','scheduledAt','status','planId','reason'},{'id','scheduledAt','status','planId','reason'})
+            _object(o,{'id','scheduledAt','status','planId','reason','stamp','inputFiles','inputSourceFingerprint'},{'id','scheduledAt','status','planId','reason'})
+            if ('inputSourceFingerprint' in o)!=('inputFiles' in o) or ('stamp' in o)!=('inputFiles' in o) or ('inputPolicy' in s)!=('inputFiles' in o):bad()
+            if 'inputFiles' in o:
+                if not isinstance(o['inputSourceFingerprint'],str) or not re.fullmatch('[a-f0-9]{64}',o['inputSourceFingerprint']) or not isinstance(o['stamp'],str) or not re.fullmatch('[a-f0-9]{64}',o['stamp']) or not isinstance(o['inputFiles'],list) or len(o['inputFiles'])!=len(s['inputPolicy']['files']):bad()
+                total=0
+                for f,expected in zip(o['inputFiles'],s['inputPolicy']['files']):
+                    _object(f,{'path','sha256','bytes'},{'path','sha256','bytes'})
+                    if f['path']!=expected['path'] or not isinstance(f['sha256'],str) or not re.fullmatch('[a-f0-9]{64}',f['sha256']) or type(f['bytes']) is not int or not 1<=f['bytes']<=2*1024*1024:bad()
+                    total+=f['bytes']
+                if total>8*1024*1024:bad()
             text(o['id']);date(o['scheduledAt'])
             if o['id'] in occurrences:bad()
             occurrences.add(o['id'])
@@ -189,6 +211,7 @@ def _schedules(records):
             if o['planId'] is not None:text(o['planId'])
             if o['status'] in ('RUNNING','VERIFIED') and o['planId'] is None:bad()
         if any(o['status'] in ('RESERVED','RUNNING') for o in s['history']):bad()
+        if s['state']=='ARCHIVED' and s['occurrence'] and s['occurrence']['status'] in ('RESERVED','RUNNING'):bad()
 
 def _followups(records):
     import re
@@ -296,7 +319,7 @@ class DesktopEngine:
             **{'brain.'+name:(lambda params,name=name:self.brain_action(name,params)) for name in ('capture','list','retrieve','detail','configure','include','outcome','manage','attest','remember','graph')},
             'verification.contract':self.verification_contract,'verification.assess':self.verification_assess,'verification.review':self.verification_review,
             'composition.preview':self.composition_preview,'composition.catalog':self.composition_catalog,'composition.validate':self.composition_validate,
-            'local.state.read':self.local_state_read,'local.state.write':self.local_state_write,
+            'local.state.read':self.local_state_read,'local.state.write':self.local_state_write,'local.csv.inspect':self.local_csv_inspect,
             'runtime.probe':self.runtime_probe, 'app.status':self.status, 'app.preferences':self.preferences,
             'app.preferences.save':self.save_preferences, 'draft.load':self.load_draft,
             'draft.save':self.save_draft, 'plan.preview':self.preview, 'agents.list':self.agents,
@@ -371,6 +394,27 @@ class DesktopEngine:
 
     def _local_table(self, conn):
         conn.execute('CREATE TABLE IF NOT EXISTS local_trusted_runtime (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, value TEXT NOT NULL)')
+
+    def local_csv_inspect(self, params):
+        import base64, hashlib
+        from personal_tools.importing import parse_source
+        _object(params, {'files'}, {'files'})
+        files=params['files']
+        if not isinstance(files,list) or not 1<=len(files)<=8:raise EngineError('INVALID_INPUT','CSV 선택을 확인해 주세요.')
+        result=[];total=0
+        for f in files:
+            _object(f, {'name','data'}, {'name','data'})
+            if not isinstance(f['name'],str) or not f['name'].endswith('.csv') or not isinstance(f['data'],str) or len(f['data'])>2796204:raise EngineError('INVALID_INPUT','CSV 선택을 확인해 주세요.')
+            try:data=base64.b64decode(f['data'],validate=True)
+            except (ValueError,TypeError):raise EngineError('INVALID_INPUT','CSV 자료를 확인해 주세요.')
+            total+=len(data)
+            if total>8*1024*1024:raise EngineError('INVALID_INPUT','CSV 전체 크기는 8MB 이내로 선택해 주세요.')
+            parsed=parse_source(f['name'],data)
+            try:data.decode('utf-8-sig');encoding='utf-8'
+            except UnicodeDecodeError:encoding='cp949'
+            schema={'encoding':encoding,'fields':[(v['label'],v['type']) for v in parsed['fields']]}
+            result.append({'sha256':hashlib.sha256(data).hexdigest(),'schemaHash':hashlib.sha256(json.dumps(schema,ensure_ascii=False,sort_keys=True).encode()).hexdigest()})
+        return {'files':result}
 
     def local_state_read(self, params):
         _object(params, ())

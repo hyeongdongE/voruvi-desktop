@@ -67,10 +67,13 @@ async function invoke(action,payload){
   if(action==='local.reusable.save')return localHost.saveReusable(payload);
   if(action==='local.reusable.use')return localHost.useReusable(payload);
   if(action==='local.reusable.prepare')return localHost.prepareReusable(payload);
+  if(action==='local.schedule.pickInputs'){const p=localHost.project(payload.projectId),selected=await dialog.showOpenDialog(window,{title:nativeLanguage.text('반복할 CSV 선택'),defaultPath:p.path,properties:['openFile','multiSelections'],filters:[{name:'CSV',extensions:['csv']}]});return selected.canceled?{canceled:true}:localHost.schedules.selectInputs(payload,selected.filePaths);}
   if(action==='local.schedule.prepare')return localHost.schedules.prepare(payload);
   if(action==='local.schedule.create')return localHost.schedules.create(payload);
   if(action==='local.schedule.pause')return localHost.schedules.pause(payload);
   if(action==='local.schedule.resume')return localHost.schedules.resume(payload);
+  if(action==='local.schedule.archive')return localHost.schedules.archive(payload);
+  if(action==='local.schedule.unarchive')return localHost.schedules.unarchive(payload);
   if(action==='local.review.prepare')return localHost.prepareReview(payload);
   if(action==='local.outcome.report')return require('./local-outcomes.cjs').report(localHost.data,payload.planId);
   if(action==='local.support.export'){

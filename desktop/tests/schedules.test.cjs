@@ -24,6 +24,24 @@ test('due reservation persists first; concurrent ticks dispatch once; run and to
 test('pause/resume binds revision and never replays missed time',async()=>{
  const f=fixture(),q=await f.prepare(),a=await f.s.create({quoteId:q.quoteId,confirmed:true});await f.s.pause({scheduleId:a.id,revision:a.revision});await assert.rejects(()=>f.s.pause({scheduleId:a.id,revision:a.revision}));f.setTime(Date.parse(a.nextRunAt)+86400000);await f.s.tick();assert.equal(f.dispatches(),0);const paused=f.r.data.schedules[0];await f.s.resume({scheduleId:a.id,revision:paused.revision,confirmed:true});assert.ok(Date.parse(f.r.data.schedules[0].nextRunAt)>f.now());assert.equal(f.dispatches(),0);
 });
+test('archive preserves receipts, frees only live capacity and restores paused without dispatch',async()=>{
+ const f=fixture(),q=await f.prepare(),a=await f.s.create({quoteId:q.quoteId,confirmed:true});
+ await assert.rejects(()=>f.s.archive({scheduleId:a.id,revision:a.revision}));
+ await f.s.pause({scheduleId:a.id,revision:a.revision});const before=structuredClone(f.s.get(a.id));
+ await f.s.archive({scheduleId:a.id,revision:before.revision});assert.equal(f.s.get(a.id).state,'ARCHIVED');assert.deepEqual(f.s.get(a.id).history,before.history);
+ await assert.rejects(()=>f.s.pause({scheduleId:a.id,revision:f.s.get(a.id).revision}));await assert.rejects(()=>f.s.unarchive({scheduleId:a.id,revision:before.revision}));
+ f.s.restore();await f.s.tick();assert.equal(f.dispatches(),0);await f.s.unarchive({scheduleId:a.id,revision:f.s.get(a.id).revision});assert.equal(f.s.get(a.id).state,'PAUSED');assert.equal(f.s.get(a.id).reasonCode,'RESTORED_PAUSED');assert.equal(f.s.get(a.id).archivedAt,undefined);assert.equal(f.dispatches(),0);
+ f.r.data.schedules=Array.from({length:20},(_,i)=>({...structuredClone(before),id:'active'+i}));await assert.rejects(()=>f.prepare());
+ f.r.data.schedules[0].state='ARCHIVED';assert.ok(await f.prepare());
+ f.r.data.schedules=Array.from({length:200},(_,i)=>({...structuredClone(before),id:'old'+i,state:'ARCHIVED'}));await assert.rejects(()=>f.prepare());
+});
+test('archive rejects running, unknown binding, previous live processes and unfinished verification',async()=>{
+ const f=fixture(),q=await f.prepare(),a=await f.s.create({quoteId:q.quoteId,confirmed:true});f.setTime(Date.parse(a.nextRunAt));await f.s.tick();await f.s.pause({scheduleId:a.id,revision:f.s.get(a.id).revision});
+ await assert.rejects(()=>f.s.archive({scheduleId:a.id,revision:f.s.get(a.id).revision}));f.r.data.plans[1].state='COMPLETED';f.r.data.plans[1].verified=true;await f.s.tick();
+ f.r.data.sessions.push({id:'previous',projectId:'p',previousProcessAlive:true});await assert.rejects(()=>f.s.archive({scheduleId:a.id,revision:f.s.get(a.id).revision}));f.r.data.sessions=[];
+ f.r.composition.verifier={operations:new Set(['pending'])};await assert.rejects(()=>f.s.archive({scheduleId:a.id,revision:f.s.get(a.id).revision}));f.r.composition.verifier.operations.clear();
+ const snapshot=structuredClone(f.s.get(a.id).occurrence);await f.s.archive({scheduleId:a.id,revision:f.s.get(a.id).revision});assert.deepEqual(f.s.get(a.id).occurrence,snapshot);
+});
 test('changed stamp, grant, unsupported FULL_ACCESS source or time zone do not acquire automatic authority',async()=>{
  for(const mutation of ['stamp','grant','zone']){const f=fixture(),q=await f.prepare(),a=await f.s.create({quoteId:q.quoteId,confirmed:true});f.setTime(Date.parse(a.nextRunAt));if(mutation==='stamp'){const prepare=f.r.prepareReusable;f.r.prepareReusable=async()=>({...await prepare(),stamp:'b'.repeat(64)});}if(mutation==='grant')f.g.id='changed';if(mutation==='zone')f.s.zone=()=> 'OTHER_ZONE';await f.s.tick();assert.equal(f.dispatches(),0);assert.equal(f.r.data.schedules[0].state,'ATTENTION');}
  const f=fixture();f.source.permission='FULL_ACCESS';await assert.rejects(()=>f.prepare());assert.equal(f.dispatches(),0);
