@@ -60,6 +60,13 @@ website repository is a different project and must not be used for this desktop
 source. Remote upload requires the intended desktop repository URL; local commit
 and bundle availability do not imply that a remote backup exists.
 
+Update: the owner subsequently authorized repository creation. On 2026-11-18 the
+private destination `https://github.com/hyeongdongE/voruvi-desktop` was created and
+the baseline commit `875d4c9ba9dfe5cc8a4080b0a732daf132f5923a` was uploaded to
+`main` and `codex/voruvi-current-baseline-20261118`. The latter is the current local
+branch and tracks its matching `origin` branch; `main` is the GitHub default.
+No public release or deployment was performed.
+
 For future changes, keep one feature or coherent fix per commit, retain test
 results and known failures, and avoid staging databases, authentication files,
 user documents, generated packages or unrelated project directories.

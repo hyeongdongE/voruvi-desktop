@@ -15,10 +15,14 @@ does not adopt protected source or satisfy the original Gate. Ubuntu remains the
 canonical runtime; its TAMPERED / Task373 BLOCKED / Review and LIVE restrictions
 have not been unlocked by copying source.
 
-Local commits are authorized for this snapshot. Remote creation, push, public
-deployment, account/credential migration and Provider calls are NOT authorized.
-No remote is configured; local push guards reject upload. Keep those guards until
-the exact new Private destination/ref/commit and security review are approved.
+Local commits are authorized for this snapshot. On 2026-11-18 the owner authorized
+creation of the private desktop repository and upload of the current source:
+https://github.com/hyeongdongE/voruvi-desktop . The `origin` remote now points there;
+`main` contains the source baseline, with the development branch
+`codex/voruvi-current-baseline-20261118` retained for subsequent changes.
+This authorization does not include public deployment, account/credential
+migration, operational-data upload or real Provider calls. Keep existing
+permission and verification gates intact; a Git push is not release acceptance.
 
 Do not bootstrap against `/srv/ai-company/repo` from this checkout or restore any
 server DB here. A separate WSL local session, if later initialized, must use an
