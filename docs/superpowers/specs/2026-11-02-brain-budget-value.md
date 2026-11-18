@@ -1,0 +1,9 @@
+# Second Brain budget-aware retrieval and bounded value proof
+
+User requests actual improvement and value evidence while existing constraints forbid new Provider evaluations, customer contact, billing and changes to original data/permissions. Current product has managed-credit preparation only. Do not turn this into another fake account/API/billing demo.
+
+Concrete observed defect: DesktopBrain.retrieve truncates ranked candidates to the item limit before applying the byte budget. Oversized high-priority notes exhaust those slots without being transmitted, hiding eligible shorter notes later in the ranking. Change only this ordering: existing provenance, sensitivity, project/task, version, capability and topic filters remain authoritative; scan ranked candidates in the same order, adding full unchanged blocks that fit until the existing selected-item limit is reached. No truncation or AI summarization, no new default budget, no knowledge promotion.
+
+Hypothesis: with matched knowledge containing oversized high-priority records plus compact relevant records, the current 6000-byte and 3-item limits can transmit the compact records instead of no useful knowledge. Measure actual source-linked included records, UTF-8 bytes and retained selection ordering on identical synthetic profiles. Include ordinary/all-fit, no-match, OFF and excluded/stale controls. This tests selection behavior, not LLM correctness, human time, demand or savings in paid API bills.
+
+Use existing Gateway/SQLite, LocalBrain and Electron paths. Implement in an isolated dirty overlay; preserve all original files and HEAD/index. Package a separate beta.41 with staged source parity. Prepare an auditable limited live evaluation specification only; no actual model requests until separately authorized. General-user workflow is the temporary test assumption while awaiting optional user clarification.

@@ -7,7 +7,10 @@ no packaged installer or cross-platform isolation is claimed.
 from __future__ import annotations
 
 import argparse
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import json
 import os
@@ -65,6 +68,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 class State:
     def __init__(self, path):
+        if fcntl is None or os.name != 'posix':
+            raise RuntimeError('POSIX file isolation unavailable; Runner state is refused')
         self.root=Path(path).absolute()
         if self.root!=self.root.resolve():raise ValueError('Exact non-symlink state directory required')
         self.root.mkdir(parents=True,exist_ok=True,mode=0o700)

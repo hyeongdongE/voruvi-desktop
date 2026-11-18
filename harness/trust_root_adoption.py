@@ -6,7 +6,10 @@ and approval is an authenticated Web command receipt.
 """
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import json
 import os

@@ -1,0 +1,7 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{validateAction}=require('../security.cjs');
+test('native asset protocol serves only the allowlisted schedule renderer',()=>{const {assetPath}=require('../security.cjs'),path=require('node:path');assert.equal(assetPath('supervisor://app/local-schedules.js','C:/bundle'),path.join('C:/bundle','renderer','local-schedules.js'));assert.throws(()=>assetPath('supervisor://app/arbitrary-scheduler.js','C:/bundle'));});
+test('schedule IPC rejects forged authority, arbitrary execution, malformed bounds and stale revisions',()=>{
+ const good={projectId:'p',workflowId:'w',rule:'DAILY',time:'09:00',weekday:null,maxRuns:5};assert.deepEqual(validateAction('local.schedule.prepare',good),good);
+ for(const patch of [{maxRuns:true},{maxRuns:31},{time:'24:00'},{weekday:0},{provider:'other'},{stamp:'a'.repeat(64)},{permission:'FULL_ACCESS'},{executionLimits:{maxProviderRequests:99}}])assert.throws(()=>validateAction('local.schedule.prepare',{...good,...patch}));
+ for(const [action,payload] of [['local.schedule.tick',{}],['local.schedule.create',{quoteId:'q',confirmed:false}],['local.schedule.resume',{scheduleId:'s',revision:0,confirmed:true}],['local.schedule.resume',{scheduleId:'s',revision:1,confirmed:false}],['local.workflow.start',{projectId:'p',scheduleContext:{scheduleId:'s'}}]])assert.throws(()=>validateAction(action,payload));
+});

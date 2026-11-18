@@ -9,19 +9,57 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 import subprocess
 from pathlib import Path
 
 
+def _windows_locations() -> tuple[Path, Path]:
+    """OS-owned installation roots, never PATH or inherited environment hints."""
+    import ctypes
+    folder = ctypes.create_unicode_buffer(32768)
+    if ctypes.windll.shell32.SHGetFolderPathW(None, 0x0026, None, 0, folder):
+        raise OSError('Windows Program Files location unavailable')
+    program_files = Path(folder.value)
+    length = ctypes.windll.kernel32.GetWindowsDirectoryW(folder, len(folder))
+    if not 0 < length < len(folder):
+        raise OSError('Windows system directory unavailable')
+    windows = Path(folder.value)
+    if not program_files.is_absolute() or not windows.is_absolute():
+        raise OSError('Absolute OS installation roots required')
+    return program_files, windows
+
+
+def _windows_git() -> tuple[Path, dict[str, str]]:
+    program_files, windows = _windows_locations()
+    executable = program_files / 'Git' / 'cmd' / 'git.exe'
+    if not executable.is_absolute():
+        raise OSError('Absolute trusted Git executable required')
+    for component in reversed((executable, *executable.parents)):
+        info = component.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+            raise OSError('Reparse component in trusted Git installation')
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError('Trusted Git executable is not a regular file')
+    return executable, {
+        'SYSTEMROOT': str(windows), 'WINDIR': str(windows),
+        'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
+        'GIT_OPTIONAL_LOCKS': '0',
+    }
+
+
 def _git(*args: str, cwd: Path) -> str:
+    executable, env = (_windows_git() if os.name == 'nt' else (
+        '/usr/bin/git', {'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent',
+                        'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
+                        'GIT_OPTIONAL_LOCKS': '0'}))
     out = subprocess.run(
-        ["/usr/bin/git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", *args],
+        [str(executable), "-c", "core.fsmonitor=false", "-c", "core.hooksPath="+os.devnull, *args],
         cwd=str(cwd),
-        env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent",
-             "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-             "GIT_OPTIONAL_LOCKS": "0"},
+        env=env,
         capture_output=True,
         text=True,
+        encoding='utf-8',
         check=True,
     )
     return out.stdout

@@ -1,5 +1,5 @@
 # Portable source bytes; do not run renormalize on the existing dirty tree.
-* text=auto
+* text=auto eol=lf
 *.py text eol=lf
 *.sh text eol=lf
 *.js text eol=lf

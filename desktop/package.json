@@ -1,18 +1,20 @@
 {
   "name": "ai-supervisor-desktop",
-  "version": "0.4.0",
+  "version": "0.4.1-beta.47.2",
   "private": true,
-  "description": "AI Supervisor native local development desktop",
-  "author": "AI Supervisor",
+  "description": "Voruvi Windows desktop workspace",
+  "author": "Voruvi",
   "main": "main.cjs",
   "scripts": {
-    "test": "node --test tests/*.test.cjs",
+    "test": "node --test --test-concurrency=2 tests/*.test.cjs",
     "pack": "electron-builder --win dir",
     "dist": "electron-builder --win nsis"
   },
   "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.273",
+    "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/ibm-plex-sans-kr": "5.3.0",
-    "@fontsource/ibm-plex-mono": "5.3.0"
+    "markdown-it": "15.0.3"
   },
   "devDependencies": {
     "electron": "44.8.0",
@@ -20,13 +22,17 @@
   },
   "build": {
     "appId": "local.ai-supervisor.desktop",
-    "productName": "AI Supervisor Development",
+    "productName": "Voruvi",
     "asar": true,
     "files": [
       "*.cjs",
       "renderer/**/*",
       "package.json",
-      "node_modules/@fontsource/**/*"
+      "node_modules/**/*",
+      "!node_modules/@anthropic-ai/claude-agent-sdk-win32-*/**/*",
+      "!node_modules/@anthropic-ai/claude-agent-sdk-linux-*/**/*",
+      "!node_modules/@anthropic-ai/claude-agent-sdk-darwin-*/**/*",
+      "playground/**/*"
     ],
     "extraResources": [
       {
@@ -41,14 +47,20 @@
       "target": [
         "nsis"
       ],
-      "signAndEditExecutable": false
+      "signAndEditExecutable": true,
+      "icon": "renderer/assets/brand/app-icon-windows.ico",
+      "signExecutable": false
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowElevation": false,
       "allowToChangeInstallationDirectory": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "renderer/assets/brand/app-icon-windows.ico",
+      "uninstallerIcon": "renderer/assets/brand/app-icon-windows.ico",
+      "installerHeaderIcon": "renderer/assets/brand/app-icon-windows.ico",
+      "shortcutName": "Voruvi"
     }
   }
 }

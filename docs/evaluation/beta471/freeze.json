@@ -1,0 +1,9 @@
+{
+  "version": "beta471-freeze-v1",
+  "timing": "Frozen before beta471 scorer and live model execution; live budget=0. Legacy beta47 results necessarily already known.",
+  "files": {
+    "legacy-cases.json": "d80cc9626afb9909c66806b96e28ae53fde3a444aa4e0b449c40d6d24463edd9",
+    "legacy-results.json": "b024a2e84ee73ba10a50d93cdf687f5347b632ec6dfc6fdd8a3ff5b8ec48fec9",
+    "request-contract.json": "b26ff8c932723072c1b94692c7f0137acc59cf163941e9bfec81577515126d9e"
+  }
+}

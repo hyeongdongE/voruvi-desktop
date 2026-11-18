@@ -1,0 +1,17 @@
+Membership·결제 실제 sandbox 실행 준비 (미연동)
+
+현 commerce/membership.py는 독립 SQLite 서명 알림 projection 실험이며 결제 서버/회원 인증/유료 entitlement 발급기가 아닙니다. 기존 합성10개 테스트와 이전 결과는 실제 Paddle sandbox 성공/실제 매출이 아닙니다. 이번에 live API/계정/실결제를 실행하지 않습니다.
+
+필요 입력 — 승인된 merchant와 sandbox 계정, 테스트 상품/월 가격 ID, 신뢰된 서버 계정 인증, sandbox webhook secret/수신 URL, 테스트용 customer/subscription 서버 결속. 이메일/카드/키/secret를 채팅·Renderer·공용로그에 넣지 않습니다. 사업자·세금·환불/해지·체험 정책은 계정/계약과 운영 주체 확정 후 반영합니다.14일 카드 없는 체험은 후보이지 제공 확약이 아닙니다.
+
+환경 분리 — sandbox-api.paddle.com, test_ 클라이언트 토큰, sandbox 알림 secret, 별도 테스트 DB를 명시적으로 설정. 누락 시 live 기본값을 선택하지 않음. live/sandbox 고객·키·웹훅·DB 혼용 금지. 현재는 엔드포인트/네트워크 연결 코드 자체가 없습니다.
+
+실제 sandbox 승인 후 순서
+- 인증된 서버 계정과 서버 선택 가격으로 hosted checkout. 고객이 보낸 tier/customer ID나 redirect 성공만으로 Plus 부여하지 않음.
+- 원문 서명·시간·크기 검증 후 트랜잭션 저장, idempotency와 서버 결속 확인. 중복/역순/동시 이벤트 및 불확실성 시 실제 사업자 상태로 reconciliation. 비밀 원문/카드정보 저장하지 않음.
+- 결제 성공, 실패/복구, 갱신, 해지/기간말 접근, 만료, 환불 상태, 중복 이벤트, 앱 재시작을 사업자의 실제 테스트 transaction/event ID로 기록.
+- 실제 결제 sandbox가 완료돼도 Desktop은 검증된 서버 identity/audience/expiry/product에 결속된 유료 권한을 별도 검증하기 전 활성화하지 않음. Renderer의 문자열·개발용 Plus를 권한 근거로 쓰지 않음.
+- 해지/Free 복귀 후 기존 프로젝트/세션/Second Brain/결과/내보내기 보존. 실제 운영 portal/해지·환불 안내 제공. 모든 테스트 데이터와 키는 live와 분리.
+
+공식 자료 https://developer.paddle.com/build/go-live-checklist/ 및 https://developer.paddle.com/sdks/sandbox/
+Paddle은 현재 후보이며 사업자/국가/상품 승인 적합성을 확인하기 전 선정·계약 완료로 간주하지 않습니다. 공식 테스트 계정/키/수신 환경이 없으므로 실제 사업자 sandbox NOT_RUN, 실제 결제 NOT_RUN.

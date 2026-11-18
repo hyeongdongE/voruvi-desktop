@@ -260,6 +260,15 @@ def loads(value: str | None, default: Any) -> Any:
         return default
 
 
+class _Connection(sqlite3.Connection):
+    """A Ledger-owned transaction context also releases its file handle."""
+    def __exit__(self, *args):
+        try:
+            return super().__exit__(*args)
+        finally:
+            self.close()
+
+
 class Ledger:
     """Knowledge 표 접근. 기존 상태 DB 파일을 공유한다."""
 
@@ -269,22 +278,27 @@ class Ledger:
                      else self.root / "_workspace" / "harness.db")
 
     def connect(self, *, read_only: bool = False) -> sqlite3.Connection:
+        conn = None
         try:
             if read_only:
                 conn = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro",
-                                       uri=True, timeout=5)
+                                       uri=True, timeout=5, factory=_Connection)
                 conn.row_factory = sqlite3.Row
                 conn.execute("PRAGMA query_only=ON")
                 return conn
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            conn = sqlite3.connect(self.path, timeout=30)
+            conn = sqlite3.connect(self.path, timeout=30, factory=_Connection)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
             conn.commit()
             return conn
         except sqlite3.Error as exc:
+            if conn is not None:conn.close()
             raise KnowledgeUnavailable(f"knowledge ledger 를 열 수 없다: {exc}") from exc
+        except BaseException:
+            if conn is not None:conn.close()
+            raise
 
     # -------------------------------------------------------------- 조회
 

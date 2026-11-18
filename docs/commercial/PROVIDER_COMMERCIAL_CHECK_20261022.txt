@@ -1,0 +1,11 @@
+Official documentation check, 2026-10-22. Preparation only; no provider account/contract/auth flow changed.
+
+OpenAI Docs: Sign in with ChatGPT plan-usage guidance covers open-source/local applications; paid or remote-hosted offerings are directed to an interest form. This is not blanket permission for a paid Voruvi distribution. Transport compatibility with Codex App Server alone does not establish commercial account rights. Owner must confirm the specific app/auth/distribution arrangement before promising subscription reuse.
+Source fetched: https://developers.openai.com/siwc/token-sharing-open-source#introduction
+Quickstart: https://developers.openai.com/siwc/quickstart
+
+Claude Code: the legal page distinguishes an unmodified published binary, end-user-paid authentication, and Agent SDK/product integrations. The latter should use Console API-key or supported cloud-provider authentication; third-party apps cannot collect/intermediate Claude.ai session tokens or offer their own Claude.ai login. The unmodified-binary exception must not be treated as universal permission for an SDK-based product.
+Source opened: https://code.claude.com/docs/en/legal-and-compliance (commercial products and authentication sections).
+Observed Voruvi path: desktop/local-providers.cjs startClaude imports @anthropic-ai/claude-agent-sdk and passes the detected official executable. Therefore commercial eligibility for this exact route is NOT_CONFIRMED. Current local adapter retained; no new credentials/authentication infrastructure, actual Claude call or marketing promise introduced.
+
+Release gates: confirm permitted commercial route with Provider; user authenticates only through the Provider's supported flow; no token copying; AI charges separate from Voruvi membership. No automatic account/plan resale or bundled usage claim. Actual contract, enrollment, customer authentication tests and paid entitlement remain NOT_RUN / BLOCKED until owner supplies approved services. This document is not legal approval.

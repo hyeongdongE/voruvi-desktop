@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from contextlib import closing
 from http.client import HTTPConnection
 import json
 import os
@@ -37,7 +38,7 @@ def auth_witness_fixture(root: Path, sid: str, registry: Path):
                         "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty",
                         "-qm", "auth fixture"], check=True)
     (root / "_workspace").mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(root / "_workspace/harness.db") as conn:
+    with closing(sqlite3.connect(root / "_workspace/harness.db")) as conn, conn:
         conn.executescript(SCHEMA)
         conn.execute("INSERT OR IGNORE INTO company_sessions VALUES(?,?,?,?,?,?,?)",
                      (sid, None, "auth test", "ACTIVE", 1, "t0", "t0"))

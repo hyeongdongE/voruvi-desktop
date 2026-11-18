@@ -108,11 +108,16 @@ class GitState:
         status = git("status", "--porcelain=v1", "-uall")
         files = []
         for line in status.splitlines():
+            xy = line[:2]
             path = line[3:].strip()
             if " -> " in path:
                 path = path.split(" -> ", 1)[1]
+            # Untracked SQLite scratch appears only while a connection is open.
+            # The canonical DB and every tracked/noncanonical path stay visible.
+            if xy == '??' and path in ('_workspace/harness.db-wal','_workspace/harness.db-shm'):
+                continue
             files.append(path)
-        return cls(head, branch, bool(status), tuple(sorted(files)))
+        return cls(head, branch, bool(files), tuple(sorted(files)))
 
 
 SCHEMA = """
@@ -251,6 +256,15 @@ CREATE TABLE IF NOT EXISTS company_provider_verification (
 """
 
 
+class _Connection(sqlite3.Connection):
+    """A session-owned context commits/rolls back before releasing its handle."""
+    def __exit__(self, *args):
+        try:
+            return super().__exit__(*args)
+        finally:
+            self.close()
+
+
 class SessionStore:
     def __init__(self, root: Path | str, db_path: Path | str | None = None) -> None:
         self.root = Path(root).resolve()
@@ -258,13 +272,17 @@ class SessionStore:
 
     def connect(self) -> sqlite3.Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(self.path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript(SCHEMA)
-        conn.commit()
-        return conn
+        conn = sqlite3.connect(self.path, timeout=30, factory=_Connection)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.executescript(SCHEMA)
+            conn.commit()
+            return conn
+        except BaseException:
+            conn.close()
+            raise
 
     def active(self, conn: sqlite3.Connection) -> sqlite3.Row | None:
         return conn.execute(

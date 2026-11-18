@@ -1,0 +1,25 @@
+{
+  "format": "voruvi-operations-profile-v1",
+  "providedAt": "2026-10-26",
+  "operatorType": "INDIVIDUAL",
+  "operatorDisplay": "개인 운영",
+  "operatorLegalName": null,
+  "supportEmail": "e3560@naver.com",
+  "privacyContactEmail": "e3560@naver.com",
+  "companyRegistration": null,
+  "serviceAccountEnabled": false,
+  "supportUploadEnabled": false,
+  "studyCollectionEnabled": false,
+  "studyRetentionDays": null,
+  "paymentMerchantConfigured": false,
+  "checkoutEnabled": false,
+  "publicPublicationApproved": false,
+  "realChargingApproved": false,
+  "publicationState": "DRAFT_BLOCKED",
+  "missing": [
+    "운영자 실명 또는 공개용 정식 운영 주체 식별 정보",
+    "실제 수집 개시 시 동의·보관·삭제 정책",
+    "Provider 상용 배포 경로 적합성",
+    "결제 사업자와 환불·해지 운영 정책"
+  ]
+}

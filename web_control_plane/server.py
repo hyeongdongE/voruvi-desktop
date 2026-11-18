@@ -1245,7 +1245,12 @@ def _receipt_path(path: str):
 
 class UnixMonitorServer(MonitorServer):
     """Same command plane, Unix transport so Serve's identity cannot be spoofed."""
-    address_family = socket.AF_UNIX
+    address_family = getattr(socket, 'AF_UNIX', None)
+
+    def __init__(self, *args, **kwargs):
+        if os.name != 'posix' or self.address_family is None:
+            raise OSError('Private Unix monitor transport unavailable on this platform')
+        super().__init__(*args, **kwargs)
 
     def server_bind(self):
         self.socket.bind(self.server_address)

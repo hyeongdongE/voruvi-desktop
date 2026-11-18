@@ -16,6 +16,27 @@ VERSION='3.13.16'
 URL='https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip'
 SHA256='97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297'
 
+def stage_playground(repository, output):
+    source=repository/'desktop/playground'
+    expected={'SOURCE.json','NOTICES.txt','pdf-lib.cjs','pdf-tools.cjs','text-tools.cjs'}
+    if {p.name for p in source.iterdir()}!=expected:
+        raise ValueError('Unexpected Playground runtime inventory')
+    content={}
+    for name in expected:
+        item=source/name
+        if item.is_symlink() or item.is_junction() or not item.is_file() or item.stat().st_nlink!=1 or item.resolve()!=item.absolute():
+            raise ValueError('Linked Playground runtime forbidden')
+        content[name]=item.read_bytes()
+    receipt=json.loads(content['SOURCE.json'])
+    if {r['output'] for r in receipt['files']}!={'pdf-lib.cjs','pdf-tools.cjs','text-tools.cjs'}:
+        raise ValueError('Invalid Playground source receipt')
+    for record in receipt['files']:
+        if hashlib.sha256(content[record['output']]).hexdigest()!=record['sha256']:
+            raise ValueError('Playground runtime digest mismatch')
+    target=output/'playground'
+    target.mkdir(parents=True)
+    for name,data in content.items():(target/name).write_bytes(data)
+
 def stage(repository,output,archive):
     repository=repository.resolve();output=output.resolve()
     if output==repository or output.is_relative_to(repository):
@@ -51,6 +72,7 @@ def stage(repository,output,archive):
     for name in ('package.json','package-lock.json'):
         shutil.copyfile(repository/'desktop'/name,output/name)
     for source in (repository/'desktop').glob('*.cjs'):shutil.copyfile(source,output/source.name)
+    stage_playground(repository,output)
     shutil.copytree(repository/'desktop/renderer',output/'renderer')
     shutil.copytree(repository/'desktop/tests',output/'tests')
     print(json.dumps({'staged_backend_files':len(manifest),'python_sha256':SHA256}))

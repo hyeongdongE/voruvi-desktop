@@ -1,0 +1,17 @@
+Windows 서명·릴리스 운영 준비
+
+현 후보 beta26은 미서명입니다. 자체 서명 인증서를 만든 뒤 신뢰된 상용 게시자처럼 표시하지 않습니다. 보안/SmartScreen/Defender를 끄지 않습니다.
+
+1. 운영 주체 식별과 배포 라이선스·Provider 경로 확정. 실제 인증서/서명 서비스 구매·계약·개인키 사용은 별도 승인. 개인 운영 정보만으로 사업자 자격/merchant 자격이 준비됐다고 표시하지 않음.
+2. 승인된 코드 서명 수단을 기존 electron-builder에 연결하되, 비밀키/암호를 저장소·Renderer·공유 로그에 넣지 않음. 자동 다운로드/서명/배포 스케줄 없음.
+3. 새로 서명된 설치 파일은 별도 버전/릴리스 식별자와 SHA-256을 생성. 서명 전 해시·검증 결과를 서명 후 산출물의 동일 파일 증거로 재사용하지 않음.
+4. Get-AuthenticodeSignature로 유효성·게시자·타임스탬프 확인. 서명 자체와 SmartScreen 평판은 구분. 실제 격리 Windows에서 설치·업그레이드·제거/데이터 보존·작업표시줄/바로가기·지원 OS DPI를 검증. 호스트 주 설치본 교체 금지.
+5. 실제 distribution ASAR/native/vendor/Python 고지는 desktop/tools/release-notices.cjs로 새 폴더에 생성. 누락/링크/잘못된 메타데이터/기존 출력 충돌 시 중단. 고지 수록과 재배포 적합성은 별도 검토. SDK/Chromium 등 MANUAL_REVIEW가 남으면 자동 출시 승인하지 않음.
+6. 승인된 최종 파일의 manifest/해시/설치 안내/원본 라이선스/지원 안내를 함께 제공. 공개 배포는 운영자 승인 후. 웹사이트는 Claude 적용 명세만 전달하며 직접 수정하지 않음.
+7. 장애 시 즉시 신규 배포·과금을 보류하고 해당 버전·재현·내용 없는 진단을 우선 확인. 정상 종료/백업 후 격리 복사본에서 복원. DB 스키마 호환성을 확인하지 않고 강제 다운그레이드/사용자 DB 삭제/재설치 유도하지 않음.
+
+명시적 서명 게이트
+- 실제 certificate가 준비되기 전 expectedSubject/expectedThumbprint는 미설정으로 두고 출시 차단합니다. 인증서 유효성만으로 게시자 일치를 대신하지 않습니다.
+- 서명 후 manifest는 setup EXE, 설치된 Voruvi.exe, 설치된 Uninstall Voruvi.exe, 실제 updater(미출하 시 NOT_SHIPPED), 동봉 PE 실행파일/DLL/PYD 전부의 정확한 경로·SHA-256·서명 status·subject/thumbprint·chain/timestamp 정보를 열거해야 합니다. 추출 세트에 없는 NSIS 내부 uninstaller는 실제 격리 설치 뒤 추가 검사합니다.
+- 첫 당사자 바이너리는 승인한 운영자 certificate와 일치해야 하며, 제3자 Python/Electron/native 바이너리는 별도로 승인한 공급자/해시/서명 정책에 결속합니다. 무서명 예외도 명시적 검토가 필요하며 자동 허용하지 않습니다. 현재 notice 수록이나 과거 installer hash로 이를 대체하지 않습니다.
+- 해당 manifest에 누락/다른 게시자/서명 무효/예상 인증서 불일치/미검사 대상이 있으면 출시 차단합니다. post-signing 모든 해시와 실제 설치 파일의 동일성을 다시 확인합니다. 현재 후보는 서명 전 미서명 자료이며 서명 게이트 PASS가 아닙니다.

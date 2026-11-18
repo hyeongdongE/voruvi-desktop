@@ -1,0 +1,26 @@
+상용화 순서별 기술 준비 — beta.26
+
+1. Provider 경로
+현재 Codex app-server / Claude Agent SDK는 그대로 유지합니다. CLI 상태에서 API_KEY/SUBSCRIPTION/CLOUD_PROVIDER/UNKNOWN 메타데이터만 구분하며 인증 파일, 이메일, 키, 원본 status 출력을 저장하지 않습니다. 모든 연결의 상용 적합성은 NOT_CONFIRMED입니다. 연결 성공을 계약/사용 허용으로 간주하지 않습니다.
+OpenAI Docs https://learn.chatgpt.com/docs/app-server#auth-endpoints 와 https://developers.openai.com/siwc/token-sharing-open-source 확인: 유료 앱의 구독 사용은 별도 공식 경로/자격 확인 필요. API 키 기반 경로도 실제 상품/배포/과금 구조에 맞게 확정해야 하며 이번에 계정이나 인증을 변경하지 않았습니다.
+Anthropic https://code.claude.com/docs/en/legal-and-compliance 확인: Agent SDK 제품 통합과 수정하지 않은 CLI 바이너리의 예외를 구분합니다. 사용자 구독을 모든 SDK 제품에서 재사용할 수 있다고 홍보하지 않습니다.
+AI 사용료는 Voruvi 요금 별도. 회사가 고객 사용량을 대신 결제/재판매하지 않는 방향으로 검토하며 계약/자격 확정은 제품 책임자가 별도 진행합니다.
+
+2. 설치 안전성
+과거 beta.3→4 실증은 C:\Dev\Voruvi-p475-install\20261022-sandbox-resume\outputs\P475_INSTALLATION_FINAL_REPORT.txt 에 있습니다. 최신 후보 설치는 beta25/install/ 안의 새 환경/receipt/해시/비교 증거로 별도 판정합니다. 과거 결과를 새 빌드의 PASS로 재사용하지 않습니다. Windows OS DPI와 서명/배포는 별도 게이트입니다.
+
+3. Free 사용자 검증
+release/user-study/viewer.html 및 헤더만 있는 CSV를 재사용합니다. 5~8명 모집은 목표이며 승인된 참가자/연락 채널/동의/보관 정책이 없으므로 NOT_RUN입니다. 첫 실행→연결→프로젝트→범위 저장→첫 전송/시작→결과→복귀 사용을 실제로 관찰합니다. 사용자 권한을 대신 선택하지 않습니다. 감독 시간은 OBSERVED/SELF_REPORTED/UNKNOWN으로 구분하고 경과 시간으로 대체하지 않습니다.
+
+4. Plus
+Verified Workflow Memory 기존 실험만 유지합니다. 과거 검사/규칙의 참고와 실제 실행 권한을 구분하고 현재 소스를 재검증해야 합니다. Free의 팀 구성/협업/독립 검증/재작업/프로젝트 Brain/기록 열람은 유지합니다. 월9,900원은 제안 가격이며 고객 추가 효용/지불 의향/매출은 미입증입니다. 반복 설정·추가 지시·품질·범위·Provider 사용량을 동일 조건에서 관찰한 후 혜택을 선정합니다. 새 큐나 Agent 프레임워크는 만들지 않습니다.
+
+5. 결제
+commerce/membership.py 는 서버가 아닌 독립 SQLite 알림 투영 실험입니다. 서명/중복/역순/고객·가격 결속/만료 처리와 잘못된 서명 JSON 구조/NaN/Infinity의 원자적 거절을 검사합니다. desktopEntitlement=false, checkoutAvailable=false를 유지합니다. 계정/merchant 계약/테스트 키/서버 인증/서명된 유료 권한은 준비되지 않았습니다. 실제 결제 사업자 sandbox와 실결제 모두 NOT_RUN입니다.
+
+6. 지원과 개인정보
+Settings→AI 연결→문제 신고 자료에서 내용 없는 요약을 새 파일로 저장합니다. 앱/도구 버전, 인증 방식 enum, 상태 개수만 포함합니다. 코드/대화/파일 경로/오류 원문/사용자·실행ID/Brain/인증정보는 제외하고 자동 전송하지 않습니다. 기존 파일은 보존하며 취소·새 저장·이름 충돌은 별도 처리합니다. 전체 기록 내보내기에는 원본 내용이 포함되므로 별도 경고를 유지합니다. 지원 주소·보관 기간·환불/해지 정책은 운영 주체가 확정하기 전 임의로 활성화하지 않습니다.
+
+이번 범위: 로컬 개발·합성 테스트·격리 설치·공개 전 자료 준비. 실제 고객 모집/코드 수집/추가 모델 평가/계정 개설/외부 계약/공개 배포/과금은 수행하지 않습니다. 웹사이트는 Claude 적용용 handoff만 작성하며 저장소를 수정하지 않습니다.
+
+beta.26 follow-up: actual packaged QA exposed Settings support-save outcome not visible after render. Added escaped inline saved/canceled/name-conflict feedback and stable disclosure keys. Existing-file content remains byte-identical. This is a new build; beta25 installation evidence is not relabeled as beta26 evidence.

@@ -1,0 +1,15 @@
+P5-0 minimum integration boundary — PARTIAL, NOT DEPLOYABLE
+
+commerce/membership.py is a small standalone testable notification projection, not a service or payment authority. It verifies Paddle raw-body HMAC/time, validates configured Plus prices and trusted subscription/customer binding, stores event digest and status in one standalone SQLite transaction, deduplicates and rejects changed-body IDs, ignores older events, and fails closed on equal-time conflicts. Restart and expiry are tested. Stores only opaque IDs/status/period/digests, no card/project/prompt/Second Brain data. No background connection/listener exists.
+FREE/TRIAL/PLUS_ACTIVE/PAYMENT_PAST_DUE/CANCELED/EXPIRED are represented; ambiguous state is INCONCLUSIVE. Projection always returns desktopEntitlement=false and checkoutAvailable=false. Do not wire its output directly to Renderer or local entitlement.
+
+Future approved service contract:
+POST /checkout: authenticated account, server-selected allowlisted price, hosted checkout; idempotency key; bind actual returned subscription/customer on server, not custom_data alone.
+POST /webhooks/paddle: bounded unchanged bytes + Paddle-Signature; secret from private service environment; apply transaction before 2xx; unsupported/malformed events fail closed; reconciliation required for collisions/order ambiguity. No raw body/secret logging.
+GET /membership: authenticated account bound to server identity; issue short-lived signed receipt with subject/audience/product/tier/expiry/receipt ID. Desktop Main verifies pinned trust, identity and expiry before Plus automation. Renderer cannot supply tier. No key/identity/trust implementation is enabled yet.
+POST /portal: authenticated account, fetch fresh provider-hosted manage/cancel URL; do not accept arbitrary customer ID from client. Define refund, access-until-period-end and grace policies before enabling.
+Sandbox/live credentials and databases must be distinct. Keep webhook body/retries bounded, TLS/reverse proxy/rate limits, key rotation, backup and incident runbook. Use vetted auth, not a new credential broker. Merchant-level operations require owner's account/contract and deployment approval.
+
+Desktop today: offline Free; explicit isolated DEVELOPMENT_PLUS fixture is not paid/TRIAL and is not available in production. Downgrade leaves project/history/knowledge/export data intact. No commercial authentication state is trusted from local labels. No signup/checkout/cancellation button claims availability.
+
+2026-10-27 boundary update: basic reusable request access is Free and independent of development/paid state. Advanced automation remains unavailable. A real14-day no-card trial must not be substituted with DEVELOPMENT_PLUS. Before enabling a paid flow, approve an eligible Provider route, actual merchant/auth service and signed receipt binding, checkout/cancel/refund/access-until-period-end policy, expiry/offline recovery and sandbox lifecycle validation. Existing projection remains checkoutAvailable=false and desktopEntitlement=false. No live or merchant-sandbox payment was executed.

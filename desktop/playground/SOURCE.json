@@ -1,0 +1,80 @@
+{
+  "sourceHead": "642f2bd51fa5994b38405798d6bb631c4a6a00e8",
+  "scope": "Internal source reuse; original release gates unchanged",
+  "files": [
+    {
+      "source": "packages/pdf-tools/src/index.ts",
+      "sourceSha256": "758722b6a5eed94d0a6d432c4b7404dfa787bd401ac3f91f9eed7460789a2510",
+      "output": "pdf-tools.cjs",
+      "sha256": "4e69cb17c9e7e7f6e1fca4a31254e06df12bc6b0bbee4f052fbba8e69182eb64"
+    },
+    {
+      "source": "apps/web/src/lib/text-tools.ts",
+      "sourceSha256": "200a76c8c64c28efaf963004224c557c9bd720dbb78d3ffe9070bc73ac796fef",
+      "output": "text-tools.cjs",
+      "sha256": "13edc3249596b0dc44a7f8a54cac762ce4c6238aee62ab0a27d0640d06aef48e"
+    },
+    {
+      "source": "pdf-lib/dist/pdf-lib.min.js",
+      "output": "pdf-lib.cjs",
+      "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f"
+    }
+  ],
+  "dependencies": [
+    {
+      "name": "pdf-lib",
+      "version": "1.17.1",
+      "license": "MIT",
+      "notices": [
+        {
+          "file": "LICENSE.md",
+          "sha256": "f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb"
+        }
+      ]
+    },
+    {
+      "name": "@pdf-lib/standard-fonts",
+      "version": "1.0.0",
+      "license": "MIT",
+      "notices": [
+        {
+          "file": "LICENSE.md",
+          "sha256": "45cc2bb9957ed43f5c7f5eb1912f9f670730394d614079510477cae626194649"
+        }
+      ]
+    },
+    {
+      "name": "@pdf-lib/upng",
+      "version": "1.0.1",
+      "license": "MIT",
+      "notices": [
+        {
+          "file": "LICENSE",
+          "sha256": "c1fb8861eca211bf5aea574358aba7039396c0c1824c2a1477cc126d398efd89"
+        }
+      ]
+    },
+    {
+      "name": "pako",
+      "version": "1.0.11",
+      "license": "(MIT AND Zlib)",
+      "notices": [
+        {
+          "file": "LICENSE",
+          "sha256": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539"
+        }
+      ]
+    },
+    {
+      "name": "tslib",
+      "version": "1.14.1",
+      "license": "0BSD",
+      "notices": [
+        {
+          "file": "LICENSE.txt",
+          "sha256": "210b19e543130388c68654b7497e967119ce17145f66ab7d85688fbd70f08751"
+        }
+      ]
+    }
+  ]
+}

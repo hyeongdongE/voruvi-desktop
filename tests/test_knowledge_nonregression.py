@@ -16,6 +16,7 @@ import ast
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -60,7 +61,7 @@ class NoHiddenDependencyTest(unittest.TestCase):
         offenders = []
         for package in CORE_PACKAGES:
             for path in sorted((ROOT / package).rglob("*.py")):
-                relative = str(path.relative_to(ROOT))
+                relative = path.relative_to(ROOT).as_posix()
                 if relative == self.CLI_ENTRY:
                     continue
                 if "knowledge" in imports_of(path):
@@ -218,9 +219,14 @@ class VaultUnavailableTest(unittest.TestCase):
         """N3, N12 — Evidence / Checkpoint 경로가 Vault 와 무관하다."""
         env = dict(os.environ, AI_COMPANY_BRAIN_DISABLED="1",
                    AI_COMPANY_BRAIN=str(ROOT / "_workspace" / "does-not-exist"))
-        done = subprocess.run(
-            [sys.executable, "-m", "company", "session", "bootstrap"],
-            cwd=ROOT, capture_output=True, text=True, env=env, timeout=180)
+        from company_session.store import SessionStore
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(['git','init','-q',directory],check=True,capture_output=True)
+            subprocess.run(['git','-C',directory,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-qm','synthetic fixture'],check=True,capture_output=True)
+            SessionStore(directory).create('Isolated bootstrap regression',provider='codex')
+            done = subprocess.run(
+                [sys.executable, "-m", "company", "session", "--root",directory,"bootstrap"],
+                cwd=ROOT, capture_output=True, text=True, env=env, timeout=180)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("company_session_id", done.stdout)
 

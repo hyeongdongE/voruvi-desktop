@@ -105,6 +105,11 @@ class RunnerStateBoundaryTests(unittest.TestCase):
     def test_private_state_roundtrip_and_hardlink_rejection(self):
         from harness.customer_runner import State
         with tempfile.TemporaryDirectory() as folder:
+            if os.name!='posix':
+                with self.assertRaisesRegex(RuntimeError,'POSIX file isolation'):
+                    State(Path(folder)/'state')
+                self.assertEqual(list(Path(folder).iterdir()),[])
+                return
             root=Path(folder)/'state'; state=State(root)
             state.write('test.json', {'synthetic':True})
             self.assertEqual(state.read('test.json'), {'synthetic':True})
@@ -115,6 +120,11 @@ class RunnerStateBoundaryTests(unittest.TestCase):
     def test_ancestor_symlink_and_public_directory_are_rejected(self):
         from harness.customer_runner import State
         with tempfile.TemporaryDirectory() as folder:
+            if os.name!='posix':
+                with self.assertRaisesRegex(RuntimeError,'POSIX file isolation'):
+                    State(Path(folder)/'linked'/'state')
+                self.assertEqual(list(Path(folder).iterdir()),[])
+                return
             root=Path(folder); (root/'actual').mkdir(mode=0o700)
             (root/'linked').symlink_to(root/'actual',target_is_directory=True)
             with self.assertRaises((OSError,ValueError,RuntimeError)):

@@ -144,3 +144,48 @@ def overlap(left: str, right: str) -> float:
     if not a or not b:
         return 0.0
     return len(a & b) / len(a | b)
+
+class SearchIndex:
+    """Incremental term postings, with exactly the same scoring contract as rank().
+
+    Only tokenization/postings are cached. The caller still applies current scope,
+    provenance and version checks before supplying eligible documents.
+    """
+    def __init__(self):
+        self.texts={}
+        self.tokens={}
+        self.postings={}
+
+    def sync(self,documents):
+        for key in list(self.texts):
+            if key not in documents or self.texts[key]!=documents[key]:
+                for term in self.tokens.pop(key):
+                    self.postings[term].discard(key)
+                    if not self.postings[term]:del self.postings[term]
+                del self.texts[key]
+        for key,text in documents.items():
+            if key not in self.texts:
+                self.texts[key]=text
+                self.tokens[key]=set(tokenize(text))
+                for term in self.tokens[key]:self.postings.setdefault(term,set()).add(key)
+
+    def rank(self,query,documents,*,limit=8,min_score=MIN_SCORE):
+        self.sync(documents)
+        terms=set(tokenize(query));n=max(len(documents),1)
+        candidates=set().union(*(self.postings.get(t,set()) for t in terms)) if terms else set()
+        if min_score<=0:candidates=set(documents)
+        weights={}
+        def weight(term):
+            if term not in weights:weights[term]=math.log(1+n/(1+len(self.postings.get(term,()))))
+            return weights[term]
+        query_total=sum(weight(t) for t in terms) or 1.0
+        ranked=[]
+        for key in candidates:
+            doc=self.tokens[key]
+            value=0.0
+            if terms and doc:
+                hit=sum(weight(t) for t in terms if t in doc)
+                value=0.5*(hit/query_total+hit/(sum(weight(t) for t in doc) or 1.0))
+            if value>=min_score:ranked.append((key,round(value,4)))
+        ranked.sort(key=lambda pair:(-pair[1],pair[0]))
+        return ranked[:limit]

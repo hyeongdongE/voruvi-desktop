@@ -46,9 +46,16 @@ def home(repository):
     return path
 
 
+def _require_posix():
+    if (os.name != 'posix' or not all(hasattr(os, name) for name in ('O_NOFOLLOW','O_DIRECTORY','O_NONBLOCK'))
+            or os.open not in os.supports_dir_fd):
+        raise KnowledgeUnavailable('POSIX private storage isolation unavailable')
+
+
 @contextmanager
 def directory(path, *, create=False, private_root=None):
     """Walk each absolute component without symlinks; never chmod ancestors."""
+    _require_posix()
     fd=os.open(path.anchor,os.O_RDONLY|os.O_DIRECTORY)
     try:
         walked=Path(path.anchor)
@@ -206,6 +213,7 @@ class ManagedSources:
             self.gateway.ledger.replace_links(conn,note_id,links)
 
     def mutate(self, *, action,expected_revision,receipt_id,authorize,files=None,note_id=None,version=None):
+        _require_posix()
         if action not in {'import','archive','restore','disconnect','reconnect'}: raise ValueError("Unknown managed operation")
         authorize()
         if not isinstance(receipt_id,str) or not receipt_id.startswith('wcr_'): raise ValueError("Authenticated command receipt required")

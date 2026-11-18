@@ -263,32 +263,45 @@ def db_path(root: Path | None = None) -> Path:
         project_root() / "_workspace" / DB_NAME)
 
 
+class _Connection(sqlite3.Connection):
+    """Close an owned context after SQLite commits or rolls its transaction back."""
+    def __exit__(self, *args):
+        try:
+            return super().__exit__(*args)
+        finally:
+            self.close()
+
+
 def connect(root: Path | None = None) -> sqlite3.Connection:
     path = db_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-    )
-    conn.executescript(SCHEMA)
-    _add_missing_columns(conn)
-    # Older Phase 1 databases recorded SI identity only in project_requests.
-    # Preserve that identity on migration so a later missing request fails
-    # closed at the delivery Gate instead of making the Project look legacy.
-    conn.execute("UPDATE projects SET si_delivery=1 WHERE id IN "
-                 "(SELECT project_id FROM project_requests)")
-    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_project_transition_request "
-                 "ON project_transitions(project_id, request_id)")
-    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_authority_receipt_once "
-                 "ON authority_receipts(project_id, from_state, to_state, authority)")
-    conn.execute(
-        "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', ?)",
-        (str(SCHEMA_VERSION),),
-    )
-    conn.commit()
-    return conn
+    conn = sqlite3.connect(path, factory=_Connection)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        conn.executescript(SCHEMA)
+        _add_missing_columns(conn)
+        # Older Phase 1 databases recorded SI identity only in project_requests.
+        # Preserve that identity on migration so a later missing request fails
+        # closed at the delivery Gate instead of making the Project look legacy.
+        conn.execute("UPDATE projects SET si_delivery=1 WHERE id IN "
+                     "(SELECT project_id FROM project_requests)")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_project_transition_request "
+                     "ON project_transitions(project_id, request_id)")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_authority_receipt_once "
+                     "ON authority_receipts(project_id, from_state, to_state, authority)")
+        conn.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', ?)",
+            (str(SCHEMA_VERSION),),
+        )
+        conn.commit()
+        return conn
+    except BaseException:
+        conn.close()
+        raise
 
 
 #: 나중에 추가된 열. `CREATE TABLE IF NOT EXISTS` 는 이미 있는 표에 열을

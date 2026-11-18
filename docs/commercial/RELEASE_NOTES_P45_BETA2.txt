@@ -1,0 +1,11 @@
+Voruvi0.4.1-beta.2 — private Windows candidate, not publicly released
+Date: 2026-10-22 Asia/Seoul. Runtime/permission/model/Brain policy unchanged from beta.1; version and release documentation updated.
+
+Windows branding: confirmed the prior taskbar issue was a same-AppID legacy Start Menu/Desktop shortcut collision, not missing ICO frames or bad packaged resources. Same branded EXE + same product AppID failed before icon-reference correction and succeeded afterward. A temporary diagnostic identity also separated the symptom. Owner explicitly approved only the two shortcut icon references; target, arguments, name, AppID, install binary and data preserved. Backups and before/after evidence retained in the evaluation run. No permanent AppID change, pin removal, Explorer restart or global cache reset.
+The release does not scan or silently modify other users' shortcuts. On another PC, inspect the same-AppID shortcut before proposing a scoped correction. A fresh installed shortcut must reference its installed Voruvi EXE and stable AppID; actual NSIS install/upgrade remains NOT_RUN, explicitly deferred by the owner.
+
+Free keeps automatic role selection/collaboration, configured independent checks, bounded rework, project Brain, result/evidence/export. First project permission remains explicit; returning saved permissions are reused. AI usage is separate and subject to Provider account/distribution terms; see PAYMENT_PROVIDER_REVIEW.txt. No authentication files need copying.
+Plus9,900KRW/month is a proposed price, not for sale. Local webhook projection/development fixtures are not a commercial subscription. No working checkout or confirmed paid-value claim.
+
+Unsigned candidate: keep Windows/organization security protections; no claim of SmartScreen clearance. No installer was run on the main installation. Clean-VM install, upgrade, uninstall, actual OS DPI100/125/150, external novice timing, external users, payment sandbox and live payments remain outstanding.
+See BETA_GUIDE.txt for project connection, scope, support and backup/upgrade/data-preservation instructions. Report build/Windows/theme/zoom/reproduction and redacted evidence; never send auth files or private code by default.

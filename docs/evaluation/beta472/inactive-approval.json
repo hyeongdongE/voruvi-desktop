@@ -1,0 +1,21 @@
+{
+  "version": "beta472-inactive-approval-template",
+  "executable": false,
+  "approved": false,
+  "provider": null,
+  "model": null,
+  "maximumCalls": 0,
+  "totalMicroUsd": null,
+  "requestMicroUsd": null,
+  "scope": "VORUVI_BETA47_2_EVALUATION",
+  "externalTransferApproved": false,
+  "transmissionCandidate": "Request text, explicit clarifications and public capability metadata only; no CSV contents, paths, credentials or evaluation gold",
+  "expiresAt": null,
+  "approvalRecord": null,
+  "supplierHardCapProof": null,
+  "blockingConditions": [
+    "No explicit call/cost/model/transfer grant",
+    "Supplier absolute billing cap is not proved by SDK maxBudgetUsd",
+    "Current subscription authentication is not approved evaluation or unlimited API permission"
+  ]
+}

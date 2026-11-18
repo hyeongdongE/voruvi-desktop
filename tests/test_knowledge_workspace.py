@@ -1,15 +1,22 @@
 """Read-only customer knowledge: real Gateway/HTTP, disposable Vaults only."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from knowledge.gateway import Gateway
 from knowledge.workspace import read_markdown, relative_markdown
 from tests.knowledge_fixtures import KnowledgeCase, note_text
 from tests import test_verification_web as web_tests
+
+# These integrations require the production POSIX descriptor/private-mode
+# boundary, not a chmod approximation or mocked authentication on Windows.
+POSIX_BOUND_READ = 'POSIX bound-file isolation required; run in WSL. Windows denial: tests.test_knowledge_platform.OptionalPosixTests'
+POSIX_AUTH = 'POSIX private operator-auth store required; run in WSL. Denial: tests.test_knowledge_platform.AuthFixtureResourceTests'
 
 
 class LocalFolderTests(unittest.TestCase):
@@ -44,6 +51,7 @@ class LocalFolderTests(unittest.TestCase):
                       [{'path':f'{i}.md','content':'a'} for i in range(81)]):
             with self.assertRaises(ValueError):Gateway.preview_folder(files)
 
+    @unittest.skipUnless(os.name == 'posix', POSIX_BOUND_READ)
     def test_reader_rejects_symlinks_hardlinks_and_preserves_source(self):
         with tempfile.TemporaryDirectory() as name:
             root=Path(name);(root/'notes').mkdir();source=root/'notes/a.md';source.write_text('# Untouched')
@@ -59,6 +67,20 @@ class LocalFolderTests(unittest.TestCase):
 
 
 class GatewayWorkspaceTests(KnowledgeCase):
+    def test_unavailable_bound_reader_returns_no_notes_edges_or_source_content(self):
+        self.canonical('customer-alpha',extra_body='## Related\n[[customer-beta]]')
+        self.canonical('customer-beta')
+        paths=[self.vault_path/f'wiki/concepts/{slug}.md' for slug in ('customer-alpha','customer-beta')]
+        before=[path.read_bytes() for path in paths]
+        with patch('knowledge.workspace.os',SimpleNamespace(name='nt',open=unittest.mock.Mock())) as unavailable:
+            result=self.gateway.workspace_view(note_ids=['customer-alpha','customer-beta'],task_ids=[])
+            unavailable.open.assert_not_called()
+        self.assertEqual(result['notes'],[]);self.assertEqual(result['edges'],[])
+        self.assertEqual(result['errors'],[{'id':slug,'code':'STALE_OR_UNREADABLE'} for slug in ('customer-alpha','customer-beta')])
+        self.assertEqual(result['provider_invocations'],0)
+        self.assertEqual([path.read_bytes() for path in paths],before)
+
+    @unittest.skipUnless(os.name == 'posix', POSIX_BOUND_READ)
     def test_graph_uses_real_ledger_links_without_cross_scope_targets(self):
         self.canonical('customer-beta',claims=['Build cache expiration preserves dependency resolution identity for reproducible bundles'])
         self.canonical('private-company',claims=['Payroll banking records belong exclusively to the finance workspace'])
@@ -68,6 +90,7 @@ class GatewayWorkspaceTests(KnowledgeCase):
         self.assertEqual(value['edges'],[{'source':'customer-alpha','target':'customer-beta','type':'KNOWLEDGE_LINK'}])
         self.assertNotIn('private-company',json.dumps(value['edges']))
 
+    @unittest.skipUnless(os.name == 'posix', POSIX_BOUND_READ)
     def test_exact_scoped_rows_links_versions_and_read_only_connection(self):
         self.canonical('customer-alpha');self.canonical('private-company')
         before=self.vault_path.joinpath('wiki').stat().st_mtime_ns
@@ -83,6 +106,7 @@ class GatewayWorkspaceTests(KnowledgeCase):
             with self.assertRaises(Exception):conn.execute("DELETE FROM knowledge_notes")
         finally:conn.close()
 
+    @unittest.skipUnless(os.name == 'posix', POSIX_BOUND_READ)
     def test_changed_deleted_or_symlink_note_is_not_current_knowledge(self):
         item=self.canonical('customer-alpha')
         path=self.vault_path/'wiki/concepts/customer-alpha.md'
@@ -93,6 +117,7 @@ class GatewayWorkspaceTests(KnowledgeCase):
         self.assertEqual(self.gateway.workspace_view(note_ids=['customer-alpha'],task_ids=[])['notes'],[])
 
 
+@unittest.skipUnless(os.name == 'posix', POSIX_AUTH)
 class KnowledgeWebTests(unittest.TestCase):
     setUp = web_tests.VerificationWebTests.setUp
     request = web_tests.VerificationWebTests.request

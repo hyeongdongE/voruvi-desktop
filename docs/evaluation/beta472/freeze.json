@@ -1,0 +1,12 @@
+{
+  "version": "beta472-evaluation-v1",
+  "legacyUnchanged": {
+    "legacy-cases.json": "d80cc9626afb9909c66806b96e28ae53fde3a444aa4e0b449c40d6d24463edd9",
+    "legacy-results.json": "b024a2e84ee73ba10a50d93cdf687f5347b632ec6dfc6fdd8a3ff5b8ec48fec9",
+    "request-contract.json": "b26ff8c932723072c1b94692c7f0137acc59cf163941e9bfec81577515126d9e",
+    "freeze.json": "256a91307667d25622d471b09cc2ae0bdea78186d2af0cfb20a7fcf743115a00"
+  },
+  "supplementSha256": "b4258ed5e23f412cc17633ba3a98c7c94e234b730c9c4aa5b434d515a4b51db1",
+  "realProviderCallsApproved": 0,
+  "realAIAndHybrid": "NOT_MEASURED"
+}

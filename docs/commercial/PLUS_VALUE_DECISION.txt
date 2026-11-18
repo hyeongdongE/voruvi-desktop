@@ -1,0 +1,29 @@
+Price proposal: Free 0 KRW; Plus 9,900 KRW/month, AI Provider costs separate. No current sale.
+Free retains automatic composition/multiple collaborating agents, independent public verification, bounded rework, project Brain, mode reuse, data/export. No new quality restriction or local data deletion.
+
+Verified Workflow Memory: experimental reusable request now carries historical commands/contract/manifest/grant reference. Comparison checks declared environment and current saved allowance, no authority copied, source must be rechecked. Local test benefit: reference visibility without re-entering old goal. Real reductions in re-explanation/time/cost NOT_MEASURED. Candidate, not confirmed paid core feature.
+Multi-Task Autopilot: existing single-task multi-agent runtime is not an independent-task queue. New scheduler NOT_IMPLEMENTED; demand unproven, no speculative framework added.
+Cross-Project Personalization: existing explicitly scoped personal knowledge remains optional; no scope expanded. No new real ON/OFF run (Provider budget exhausted). General efficacy unproven. Current-project Brain remains Free.
+Advanced outcomes: existing local evidence/usage report reused; UNKNOWN human time/cost retained, no artificial productivity percentages. No new remote analytics.
+
+Adoption gate: repeated real use, fewer observed interventions, independent scope/quality preserved, explained added Provider cost and actual customer reasons. No candidate meets all external evidence gates yet. Recommend external Free usability study and Plus value validation before charging, not feature-count expansion.
+
+
+2026-10-27 implementation update
+Basic verified-history request save/load is now Free, including after the isolated development test expires. This is draft convenience, not a confirmed Plus benefit. Only the current project's saved request can be loaded; it never copies consent, file scope, execution budget or prior verification verdict. Existing drafts require an explicit replacement choice. Legacy requests remain readable. Historical check references now persist through the existing SQLite validator with bounded non-authority fields.
+Plus candidates remain advanced multi-step workflow reuse, independent-task management and explicitly scoped cross-project personalization. None is marketed as available or proven. No new scheduler was built without demand evidence. Price9,900KRW/month remains proposed, checkout unavailable, no paid entitlement issued.
+Historical work records show actual Provider-reported vs synthetic/mixed/unknown observations separately; observed approvals only, no invented saved time or membership lift. Real-user value and paid demand remain NOT_MEASURED.
+
+
+2026-10-27 repeat-work implementation checkpoint
+Free retains basic saved input and now also offers current-state preparation of a verified historical method, narrower request-specific host dispatch/rework limits, and local PR/issue summary preparation. This is not sold as an exclusive Plus benefit and does not reduce Free task quality.
+Prepared methods are exact request/mode/scope references with current grant/Registry/source revalidation. Only normal Send executes; current checks and granted bounded repair run in the existing engine. Historical checks are not silently rerun or promoted. Total host attempts include initial/repair/AI review and persist across restart/failed launch. Actual billing/internal calls remain UNKNOWN; no claim of monetary savings or an exact currency cap.
+Local share drafts bind current sealed command/scope evidence, source freshness, approval and provenance; common credentials are masked, but content still requires human inspection. Clipboard only; no remote PR, issue trigger, commit/push, deployment or new credentials.
+Plus opportunities are now beyond these basics: multiple recurring jobs with approved schedules/follow-ups, cross-job prioritization and permitted cross-project personalization. These remain candidates, not shipped paid automation. Actual benefit, model quality, savings, attention reduction, payment conversion and retention remain NOT_MEASURED. No unsupported cheap-model API routing was added to the CLI integration.
+
+
+2026-10-28 implementation checkpoint, beta.35
+A manually started2-5-project saved-method batch is now a locally verified candidate. Preparation is read-only; explicit start rechecks current allowances, commands and source, then reuses existing Runtime/independent checks sequentially. Shared host-attempt limits, retryable stop, recovery without ambiguous replay and current exception summaries are implemented. No new scheduler, engine, model router, grant or paid entitlement.
+The folded conversation control preserves existing Free features and drafts. Actual packaged synthetic execution and SQLite restart were checked; real user supervision reduction and extra willingness to pay are NOT_MEASURED. This implementation does not establish a9,900KRW paid benefit. Existing confirmedPlusBenefits remains empty and checkout remains unavailable.
+Schedules, command-only preflight that calls AI only upon test failure, remote PR/publication and customer billing remain deferred. Historical requests are not current permission or current PASS. Normal saved-method Agent execution still incurs its ordinary Provider usage when separately authorized; no monetary saving is claimed.
+Evidence: C:/Dev/Voruvi-chat-ux/20261027-ux-fixes/batch-next/REPORT.txt and INTEGRATION.json. Desktop733 PASS; current Provider evaluations0. Next is an approved real repeat-work/value pilot against an appropriately configured incumbent tool and Voruvi Free.

@@ -1,0 +1,9 @@
+# Repeat Work End-to-End UX Design
+
+Approved context: user wants the complete saved-method → request limit → actual execution/check/repair → current share-summary flow verified and simplified without real Providers. Historical chat-first/progressive disclosure/Free and permission constraints settle the product direction; routine design decisions are delegated. No renewed approval is required.
+
+Approaches: retaining nested controls leaves discoverability poor; a wizard or new execution service adds unnecessary steps/authority. Chosen implementation decision: reuse existing actions and one current composer, add a compact applied-limit row beside prepared work, one link opens the existing limit editor, and one result action opens the existing fresh local summary. Technical source/mode/command details remain folded; no automatic send/copy/grant/verification.
+
+Limits: renderer/presentation changes only unless a demonstrated bug demands more. Current grants and backend validation remain authoritative. No new Worker framework or shipped test hook. Use existing native-test prototype seam only in owned synthetic app/profile to replace Worker/probe with explicit stubs; actual Electron/main IPC/EngineClient/SQLite/Registry/scope commands remain real. No real model or auth, remote publish, NSIS execution, primary install replacement, website edit, commit or push. Reuse existing isolated source worktree; preserve open beta.31 profile.
+
+Completion: method preparation protects drafts and changes no plan/grant; displayed limits match Send payload and durable plan; normal PASS, repair within2, FAIL at cap1 with no extra Worker; current summary carries actual check/scope/outcome and never promotes failure; project/turn races do not overwrite/copy other results. Default process/evidence remains folded. Keyboard, long text, Light/Dark and18 viewport/zoom environments preserve composer space. Real SQLite restart and guarded main integration with fresh evidence.

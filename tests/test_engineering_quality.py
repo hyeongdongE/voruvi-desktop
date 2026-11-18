@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from contextlib import closing
 
 from engineering_quality.classification import classify
 from engineering_quality.context import quality_context
@@ -220,7 +221,7 @@ class EngineeringQualityTest(unittest.TestCase):
     def test_check_failure_becomes_existing_test_and_finding(self):
         from harness import db as harness_db, tasks as harness_tasks
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        with harness_db.connect(self.root) as conn:
+        with closing(harness_db.connect(self.root)) as conn, conn:
             goal = harness_tasks.create_goal(conn, "Quality dogfood")
             task_id = harness_tasks.create_task(conn, goal, "Check implementation",
                                                 ["conventions pass"])
@@ -264,13 +265,13 @@ class EngineeringQualityTest(unittest.TestCase):
     def test_metrics_missing_source_is_unavailable(self):
         work = self.root / "_workspace"
         work.mkdir()
-        with sqlite3.connect(work / "company.db") as c:
+        with closing(sqlite3.connect(work / "company.db")) as c, c:
             c.executescript("CREATE TABLE projects(id INTEGER,name TEXT,state TEXT,created_at TEXT);"
                             "CREATE TABLE project_work_requests(project_id INTEGER,task_id INTEGER,required_capability TEXT);"
                             "CREATE TABLE project_rework(project_id INTEGER,original_task_id INTEGER,rework_task_id INTEGER);"
                             "CREATE TABLE project_transitions(project_id INTEGER,to_state TEXT,created_at TEXT,id INTEGER);")
             c.execute("INSERT INTO projects VALUES(1,'Example','START','2026-01-01T00:00:00+00:00')")
-        with sqlite3.connect(work / "harness.db") as c:
+        with closing(sqlite3.connect(work / "harness.db")) as c, c:
             c.executescript("CREATE TABLE tasks(id INTEGER,status TEXT);"
                             "CREATE TABLE findings(task_id INTEGER,severity TEXT,resolved INTEGER,evidence TEXT);"
                             "CREATE TABLE runs(id INTEGER,task_id INTEGER,result TEXT,created_at TEXT);"

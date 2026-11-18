@@ -30,6 +30,7 @@ Wiki 는 derived layer 다. 이 모듈은 `company_evidence_provenance` 를 **�
 from __future__ import annotations
 
 import sqlite3
+import hashlib
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -331,7 +332,8 @@ class Gateway:
                          base_version: int | None = None,
                          base_hash: str | None = None,
                          task_id: int | None = None,
-                         evidence_refs: Iterable[str] = ()) -> dict:
+                         evidence_refs: Iterable[str] = (),
+                         dedupe_key: str | None = None) -> dict:
         """장기 기억 가치가 있다고 **제안**한다. canonical 이 되지는 않는다.
 
         Candidate 는 unique identity 를 갖는다 (§59). Codex candidate A 와
@@ -357,13 +359,21 @@ class Gateway:
 
         with self.ledger.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
+            candidate_id = ("kcand_" + hashlib.sha256(dedupe_key.encode()).hexdigest()
+                            if dedupe_key is not None else ledger_mod.new_id("kcand"))
+            previous = conn.execute("SELECT * FROM knowledge_candidates WHERE candidate_id=?",
+                                    (candidate_id,)).fetchone()
+            if previous:
+                if previous['note_id'] != note.note_id:
+                    raise ValueError("candidate dedupe identity mismatch")
+                return dict(candidate_id=candidate_id,note_id=note.note_id,
+                            status=previous['status'],kind=previous['kind'],base_version=previous['base_version'])
             row = self.ledger.note(conn, note.note_id)
             current_version = int(row["version"]) if row else 0
             current_hash = row["content_hash"] if row else ""
             resolved_version = (current_version if base_version is None
                                 else int(base_version))
             resolved_hash = current_hash if base_hash is None else base_hash
-            candidate_id = ledger_mod.new_id("kcand")
             stamp = ledger_mod.now()
             conn.execute(
                 "INSERT INTO knowledge_candidates VALUES"
@@ -392,7 +402,7 @@ class Gateway:
                 (candidate_id,)).fetchone()
             if row is None:
                 raise KnowledgeUnavailable(f"candidate 가 없다: {candidate_id}")
-            if row["status"] in ("PROMOTED", "REJECTED"):
+            if row["status"] in ("PROMOTED", "REJECTED", "SUPERSEDED"):
                 raise CandidateRejected(
                     f"이미 {row['status']} 된 candidate 는 고칠 수 없다")
             new_content = content if content is not None else row["content"]
@@ -413,9 +423,15 @@ class Gateway:
     def reject_candidate(self, candidate_id: str, *, reason: str) -> dict:
         self.require()
         with self.ledger.connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            row=conn.execute('SELECT status FROM knowledge_candidates WHERE candidate_id=?',(candidate_id,)).fetchone()
+            if row is None:raise KnowledgeUnavailable(f'candidate 가 없다: {candidate_id}')
+            if row['status']=='REJECTED':return dict(candidate_id=candidate_id,status='REJECTED')
+            if row['status'] in ('PROMOTED','SUPERSEDED') or conn.execute('SELECT 1 FROM knowledge_revisions WHERE candidate_id=?',(candidate_id,)).fetchone():
+                raise CandidateRejected('Terminal or durably committed candidate cannot be rejected')
             conn.execute(
                 "UPDATE knowledge_candidates SET status='REJECTED',decision=?,"
-                "decided_at=? WHERE candidate_id=?",
+                "decided_at=? WHERE candidate_id=? AND status IN ('CANDIDATE','VALIDATED')",
                 (reason, ledger_mod.now(), candidate_id))
             conn.commit()
         return {"candidate_id": candidate_id, "status": "REJECTED"}
@@ -430,11 +446,14 @@ class Gateway:
         """
         self.require()
         with self.ledger.connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
             row = conn.execute(
                 "SELECT * FROM knowledge_candidates WHERE candidate_id=?",
                 (candidate_id,)).fetchone()
             if row is None:
                 raise KnowledgeUnavailable(f"candidate 가 없다: {candidate_id}")
+            if row['status'] in ('PROMOTED','REJECTED','SUPERSEDED'):
+                raise CandidateRejected('Terminal candidate cannot be revalidated')
             report = self._validate(conn, dict(row))
             if report["ok"]:
                 conn.execute(
@@ -625,8 +644,22 @@ class Gateway:
                 (candidate_id,)).fetchone()
             if row is None:
                 raise KnowledgeUnavailable(f"candidate 가 없다: {candidate_id}")
-            if row["status"] == "PROMOTED":
-                raise CandidateRejected("이미 promote 된 candidate 다")
+            if row["status"] in ('PROMOTED','REJECTED','SUPERSEDED'):
+                raise CandidateRejected("Terminal candidate cannot be promoted")
+            committed=conn.execute(
+                'SELECT r.*,n.path,n.status AS note_status FROM knowledge_revisions r '
+                'JOIN knowledge_notes n ON n.note_id=r.note_id AND n.version=r.version '
+                'AND n.content_hash=r.new_hash WHERE r.candidate_id=? AND r.note_id=?',
+                (candidate_id,row['note_id'])).fetchone()
+            if committed and self.vault.digest(committed['path'])==committed['new_hash']:
+                # A durable canonical commit may precede an index/log I/O failure.
+                # Retry that derived projection, never create a second revision.
+                self.rebuild_index()
+                changed=conn.execute("UPDATE knowledge_candidates SET status='PROMOTED',decision=?,decided_at=? WHERE candidate_id=? AND status IN ('CANDIDATE','VALIDATED')",
+                                     ('Recovered committed revision; index rebuilt',ledger_mod.now(),candidate_id)).rowcount
+                if changed!=1:raise CandidateRejected('Candidate lifecycle changed during projection recovery')
+                conn.commit()
+                return dict(note_id=row['note_id'],path=committed['path'],version=committed['version'],content_hash=committed['new_hash'],previous_version=committed['previous_version'],operation=committed['operation'],status=committed['note_status'],candidate_id=candidate_id,recovered=True)
             candidate = dict(row)
             report = self._validate(conn, candidate)
             self._record_conflicts(conn, candidate["note_id"], candidate_id,
@@ -688,10 +721,11 @@ class Gateway:
             evidence_refs=ledger_mod.loads(candidate["evidence_refs_json"], []),
             summary=candidate["reason"])
         with self.ledger.connect() as conn:
-            conn.execute(
+            changed=conn.execute(
                 "UPDATE knowledge_candidates SET status='PROMOTED',decision=?,"
-                "decided_at=? WHERE candidate_id=?",
-                ("deterministic validation PASS", ledger_mod.now(), candidate_id))
+                "decided_at=? WHERE candidate_id=? AND status IN ('CANDIDATE','VALIDATED')",
+                ("deterministic validation PASS", ledger_mod.now(), candidate_id)).rowcount
+            if changed!=1:raise CandidateRejected('Candidate lifecycle changed during promotion')
             conn.commit()
         result["candidate_id"] = candidate_id
         return result
@@ -749,6 +783,10 @@ class Gateway:
         conn = self.ledger.connect()
         try:
             conn.execute("BEGIN IMMEDIATE")
+            if candidate_id:
+                candidate_state=conn.execute('SELECT status FROM knowledge_candidates WHERE candidate_id=?',(candidate_id,)).fetchone()
+                if candidate_state and candidate_state['status'] not in ('CANDIDATE','VALIDATED'):
+                    raise CandidateRejected('Candidate lifecycle changed before canonical commit')
             row = self.ledger.note(conn, note.note_id)
             disk_hash = self.vault.digest(path)
 

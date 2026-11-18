@@ -218,7 +218,15 @@ class Vault:
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(temp_name, target)
+            try:
+                os.replace(temp_name, target)
+            except OSError as error:
+                try:
+                    from .file_diagnostics import report_replace_failure
+                    report_replace_failure(temp_name, target, relative, error)
+                except BaseException:
+                    pass
+                raise
         except BaseException:
             try:
                 os.unlink(temp_name)

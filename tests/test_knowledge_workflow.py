@@ -570,7 +570,7 @@ class ConflictResolutionTest(KnowledgeCase):
         path.write_text(original + "\n손 편집.\n", encoding="utf-8")
         self.gateway.read("a-concept")
         self.assertTrue(self.gateway.conflicts())
-        path.write_text(original, encoding="utf-8")
+        path.write_text(original, encoding="utf-8", newline='')
         result = self.gateway.recheck_conflicts()
         self.assertTrue(result["closed"])
         self.assertEqual(self.gateway.conflicts(), [])

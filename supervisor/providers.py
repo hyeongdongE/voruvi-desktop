@@ -8,7 +8,6 @@ from registry.probes import _json_block
 from .adapters.base import Outcome
 from .adapters.claude_code import ClaudeCodeAdapter
 from .adapters.codex import CodexAdapter
-from .adapters.isolated_worker import IsolatedWorkerAdapter
 from .provider_policy import (
     ExecutionProfile, IndependentReviewLedger,
     IndependentVerificationDecision, Risk, Role, Route,
@@ -43,6 +42,7 @@ def provider_runtime(name: str = "codex", *, model: str | None = None,
     if isolation is not None and reasoning_override is not None:
         raise ValueError("isolated reasoning override is not implemented")
     if isolation is not None:
+        from .adapters.isolated_worker import IsolatedWorkerAdapter
         return IsolatedWorkerAdapter(name, **isolation)
     if name == "codex":
         default_model, default_reasoning = CODEX_PROFILES[
@@ -65,6 +65,7 @@ def runtime_for_route(selected: Route, *, isolation: dict | None = None,
     if isolation is not None and reasoning_override is not None:
         raise ValueError("isolated reasoning override is not implemented")
     if isolation is not None:
+        from .adapters.isolated_worker import IsolatedWorkerAdapter
         return IsolatedWorkerAdapter(selected.provider, **isolation)
     if selected.provider == "claude":
         if reasoning_override is not None:
@@ -85,6 +86,7 @@ def planning_runtime(*, isolation: dict | None = None,
     if isolation is not None and reasoning_override is not None:
         raise ValueError("isolated reasoning override is not implemented")
     if isolation is not None:
+        from .adapters.isolated_worker import IsolatedWorkerAdapter
         return IsolatedWorkerAdapter("codex", **isolation)
     model, reasoning = CODEX_PROFILES[ExecutionProfile.PLAN]
     return CodexAdapter(model=model, reasoning=_reasoning(

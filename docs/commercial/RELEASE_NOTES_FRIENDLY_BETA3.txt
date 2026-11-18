@@ -1,0 +1,14 @@
+Voruvi0.4.1-beta.3 — private Friendly AI Team candidate, NOT PUBLICLY RELEASED
+One request. Agents handle the rest.
+
+Free now presents existing backend/frontend/test/planning/documentation roles as Ari/Lumi/Noa/Kai/Ria with AI labels and visible Provider. Only assigned roles appear. Duplicate names get stable assignment-based suffixes. Other Registry roles retain their real role label; no new Agent or model request is created. Advanced execution IDs and Evidence remain inspectable. No custom avatar/name editor is included.
+
+Cards show actual status, scope, reason, result/files and run-bound dependency delivery. UI status summaries are labeled as UI text. Noa exists only when a real test Agent is selected; independent deterministic checks are always Voruvi verification. Response complete is not Verified. Timeout/permission wait/stop remain distinct.
+
+Second Brain cards show only exact confirmed candidate IDs bound to current run/selection/phase. Preview, dropped oversized context and unknown old records are not represented as confirmed inclusion. Duplicate revision diagnostics and disabled/revision rechecks improved. Included does not mean used effectively; no new productivity result. Existing Workflow Memory checks project, manifest, command and current allowance; it cannot grant authority or prove current source correctness.
+
+Local Free data remains unchanged on membership downgrade. Plus9,900KRW/month is proposed, NOT_FOR_SALE. Advanced workflow/personalization candidates are unproven. Existing membership notification projection is not a payment service or trusted Desktop entitlement.
+
+Windows stable AppID and official icon unchanged. NSIS candidate build is not installation proof. Actual install/upgrade/uninstall remain DEFERRED_BY_USER / NOT_RUN. Candidate is unsigned; no signing/SmartScreen promise. No main-install replacement. Do not install over an active primary installation during this deferred evaluation.
+
+This run uses no-auth synthetic workers/local deterministic checks only. Actual new Provider calls0, cumulative evaluation12/12. No external user study/payment/deployment/contact. User comprehension and paid demand NOT_MEASURED. See BETA_GUIDE, FRIENDLY_TEAM_STUDY, launch gates and manifest for exact evidence.

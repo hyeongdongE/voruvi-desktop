@@ -1,0 +1,14 @@
+Provider 상용 배포 경로 확인 — 2026-10-26
+
+현재 제품의 Codex app-server/Claude Agent SDK 및 사용자 인증은 변경하지 않았습니다. 아래는 공식 문서 점검이며 권리 취득·계약·자격 승인 결과가 아닙니다.
+
+OpenAI
+https://learn.chatgpt.com/docs/app-server#auth-endpoints 는 로컬/오픈소스 사용과 상용/호스팅 인증을 구분합니다. 유료 Voruvi에서 기존 app-server 구독 인증이 된다는 사실만으로 해당 경로를 상용 허용으로 판단하지 않습니다.
+https://developers.openai.com/siwc/token-sharing-open-source 및 공식 Sign in with ChatGPT 경로의 대상/배포 자격을 확인해야 합니다. API 키를 쓴다는 이유만으로 현재 전체 app-server 통합/상품 배포가 자동 승인된다고도 간주하지 않습니다. 배포/비용 부담 방식 확인 후 지원 경로를 선택해야 하며, 이번에 API 구현/토큰 공유/Provider 호출을 추가하지 않았습니다.
+
+Anthropic
+https://code.claude.com/docs/en/legal-and-compliance 는 제3자 SDK 제품과 수정하지 않은 Claude Code 바이너리를 구분하며, 최종 사용자 본인의 인증·직접 과금, 인증 방법 제거 금지, 사용량 재판매/대리 결제 금지 등의 조건을 설명합니다.
+https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan 에는 구독 한도/API credit 사용에 관한 별도 안내가 있습니다. 해당 요금 안내만으로 모든 제3자 상용 배포 권리를 추론하지 않습니다. 현재 SDK npm LICENSE.md는 별도 법적 조건을 가리키므로 MANUAL_REVIEW로 남깁니다.
+
+제품 판정
+두 Provider의 실제 상용 적합성 NOT_CONFIRMED. 인증 파일 수집/재저장/로그인 대행/구독 우회/자동 인증 변경 없음. 회사가 고객 사용량을 대신 결제하거나 판매하는 구조는 도입하지 않습니다. 배포 결정을 위해 운영자가 정확한 앱 구조·인증 흐름·과금 주체로 적합성을 확인해야 합니다. 실제 문의/파트너 신청/계정 개설/약관 동의/유료 전환은 별도 사용자 승인 대상입니다.

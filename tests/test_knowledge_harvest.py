@@ -366,9 +366,12 @@ class HarvestTest(HarvestCase):
 
     def test_live_lease_blocks_second_worker(self):
         self.task(1)
-        source = harvest._task_sources(  # noqa: SLF001
-            sqlite3.connect(self.db_path, factory=_RowConn), {"tasks", "transitions",
-                                                             "runs"}, "")[0]
+        conn=sqlite3.connect(self.db_path, factory=_RowConn)
+        try:
+            source = harvest._task_sources(  # noqa: SLF001
+                conn, {"tasks", "transitions", "runs"}, "")[0]
+        finally:
+            conn.close()
         self.assertTrue(self.harvester(owner="a")._claim(source))  # noqa: SLF001
         report = self.harvester(owner="b").run(kinds=("task",))
         self.assertEqual(report.skipped_leased, 1)
@@ -756,11 +759,11 @@ class DashboardTest(HarvestCase):
         result = self.dashboard.write(self.gateway, db_path=self.db_path)
         self.assertEqual(sorted(result["written"]),
                          sorted([self.dashboard.LEARNING, self.dashboard.CANDIDATES]))
-        candidates = (self.vault_path / self.dashboard.CANDIDATES).read_text()
+        candidates = (self.vault_path / self.dashboard.CANDIDATES).read_text(encoding='utf-8')
         self.assertIn("Reverse proxy identity needs ingress provenance", candidates)
         self.assertIn("✅ EVIDENCE_BACKED", candidates)
         self.assertIn("promote kcand_", candidates)
-        learning = (self.vault_path / self.dashboard.LEARNING).read_text()
+        learning = (self.vault_path / self.dashboard.LEARNING).read_text(encoding='utf-8')
         self.assertIn("버린 교훈과 이유", learning)
         self.assertIn("SPECIFIC", learning)
         self.assertIn("generated: true", learning)
@@ -778,10 +781,10 @@ class DashboardTest(HarvestCase):
     def test_editing_a_page_grants_nothing(self):
         self.dashboard.write(self.gateway, db_path=self.db_path)
         page = self.vault_path / self.dashboard.CANDIDATES
-        page.write_text(page.read_text().replace("generated: true",
-                                                 "generated: true\nstatus: canonical"))
+        page.write_text(page.read_text(encoding='utf-8').replace("generated: true",
+                                                 "generated: true\nstatus: canonical"),encoding='utf-8')
         self.dashboard.write(self.gateway, db_path=self.db_path)
-        self.assertNotIn("status: canonical", page.read_text())
+        self.assertNotIn("status: canonical", page.read_text(encoding='utf-8'))
         self.assertTrue(all(c["status"] == "VALIDATED" for c in self.candidates()))
 
     def test_unavailable_vault_writes_nothing(self):

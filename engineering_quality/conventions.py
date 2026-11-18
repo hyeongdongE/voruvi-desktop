@@ -33,7 +33,7 @@ def check_conventions(root: Path, *, profile: str | None) -> dict:
                        and not excluded.intersection(p.relative_to(root).parts)
                        and p.suffix in {".py", ".js"})
         for path in paths:
-            relative = str(path.relative_to(root))
+            relative = path.relative_to(root).as_posix()
             checked_files.append(relative)
             text = path.read_text(encoding="utf-8")
             if path.suffix == ".py":
@@ -63,9 +63,9 @@ def check_conventions(root: Path, *, profile: str | None) -> dict:
                     findings.append(ConventionFinding(relative, "STATIC_CODE_REQUIRED", "Avoid dynamic source execution"))
     elif profile == "spring-java":
         for path in sorted((root / "src/main/java").rglob("*.java")):
-            checked_files.append(str(path.relative_to(root)))
+            checked_files.append(path.relative_to(root).as_posix())
             text = path.read_text(encoding="utf-8")
-            relative = str(path.relative_to(root))
+            relative = path.relative_to(root).as_posix()
             if path.name.endswith("Controller.java") and "Repository" in text:
                 findings.append(ConventionFinding(relative, "CONTROLLER_REPOSITORY_BOUNDARY",
                                                   "Controller must not depend directly on Repository"))
@@ -77,9 +77,9 @@ def check_conventions(root: Path, *, profile: str | None) -> dict:
                                                   "Java source needs an explicit package"))
     else:
         for path in sorted((root / "src").rglob("*.tsx")):
-            checked_files.append(str(path.relative_to(root)))
+            checked_files.append(path.relative_to(root).as_posix())
             text = path.read_text(encoding="utf-8")
-            relative = str(path.relative_to(root))
+            relative = path.relative_to(root).as_posix()
             if "/features/" in f"/{relative}" and re.search(r"\bfetch\s*\(", text):
                 findings.append(ConventionFinding(relative, "API_CLIENT_BOUNDARY",
                                                   "Feature component must use the API client"))

@@ -1,0 +1,22 @@
+// Passive Provider approval display data only. Never reads files or predicts shell effects.
+const path=require('node:path'),{createHash}=require('node:crypto');
+const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const text=value=>typeof value==='string'?value:null;
+function location(file,cwd){if(typeof file!=='string'||!file||file.length>4096)return {path:null,relativePath:null};const win=/^[a-z]:[\\/]|^\\\\/i.test(cwd||file),p=win?path.win32:path.posix;let relative=file;if(p.isAbsolute(file)&&cwd){const r=p.relative(cwd,file);relative=r&&!p.isAbsolute(r)&&r!=='..'&&!r.startsWith('..'+p.sep)?r:null;}return {path:file,relativePath:relative};}
+function counts(patch){if(typeof patch!=='string'||!/^@@ /m.test(patch))return null;let hunk=false,added=0,removed=0;for(const line of patch.split(/\r?\n/)){if(line.startsWith('@@ ')){hunk=true;continue;}if(line.startsWith('diff --git ')){hunk=false;continue;}if(hunk&&line.startsWith('+'))added++;if(hunk&&line.startsWith('-'))removed++;}return {added,removed};}
+function build({category,tool,cwd,itemId=null,command=null,files=[],source}){
+ const identity={category,tool,cwd,itemId,command,files,source},id=hash(identity),out={id,category,tool,cwd:typeof cwd==='string'?cwd.slice(0,4096):'',itemId,command:typeof command==='string'?command.slice(0,24000):null,commandTruncated:typeof command==='string'&&command.length>24000,source,exact:category==='file'&&files.length>0,totalFiles:files.length,omittedFiles:0,files:[]};let remaining=120000;
+ const limit=value=>{if(typeof value!=='string')return null;const n=Math.min(value.length,remaining),part=value.slice(0,n).replace(/[\uD800-\uDBFF]$/,'');remaining-=part.length;return part;};
+ for(const original of files.slice(0,50)){
+  const f={...location(original.path,cwd),kind:original.kind||'unknown',movePath:typeof original.movePath==='string'&&original.movePath.length<=4096?original.movePath:null,format:original.format||'patch',replaceAll:original.replaceAll===true,binary:original.binary===true,patch:null,before:null,after:null,truncated:false,counts:null};
+  if(!f.path){out.exact=false;f.kind='unknown';}
+  for(const key of ['patch','before','after']){const value=original[key];f[key]=f.binary?null:limit(value);if(typeof value==='string'&&value!==f[key]&&!f.binary)f.truncated=true;}
+  if(!f.binary&&!f.truncated&&f.format==='patch')f.counts=counts(f.patch);
+  out.files.push(f);if(Buffer.byteLength(JSON.stringify(out))>240000){out.files.pop();break;}
+ }
+ out.omittedFiles=files.length-out.files.length;out.exact=out.exact&&out.files.every(f=>f.path&&f.kind!=='unknown');return out;
+}
+function codex(params,changes){const files=Array.isArray(changes)?changes.map(c=>({path:c.path,kind:c.kind?.type==='add'?'create':c.kind?.type==='delete'?'delete':c.kind?.type==='update'?(c.kind.move_path?'rename':'modify'):'unknown',movePath:c.kind?.move_path,patch:text(c.diff),binary:typeof c.diff==='string'&&(/GIT binary patch|Binary files .* differ/.test(c.diff)||c.diff.includes('\0'))})):[];return build({category:params.itemId?'file':'command',tool:params.itemId?'fileChange':'commandExecution',cwd:params.cwd||'',itemId:params.itemId||null,command:params.command,files,source:'CODEX_FILE_CHANGE_ITEM'});}
+function claude(tool,input,cwd){input=input&&typeof input==='object'?input:{};let files=[],category='other';if(tool==='Edit'){category='file';files=[{path:input.file_path,kind:'modify',format:'replacement',before:text(input.old_string),after:text(input.new_string),replaceAll:input.replace_all===true,binary:[input.old_string,input.new_string].some(v=>typeof v==='string'&&v.includes('\0'))}];}else if(tool==='Write'){category='file';files=[{path:input.file_path,kind:'write',format:'content',patch:text(input.content),binary:typeof input.content==='string'&&input.content.includes('\0')}];}else if(['Read','Glob','Grep','LS'].includes(tool)){category='read';if(input.file_path)files=[{path:input.file_path,kind:'read'}];}else if(tool==='Bash')category='command';const value=build({category,tool,cwd,command:input.command,files,source:'CLAUDE_TOOL_INPUT'});if(files.some(f=>f.format==='replacement'&&(f.before===null||f.after===null)||f.format==='content'&&f.patch===null))value.exact=false;return value;}
+function stored(value){if(!value||typeof value!=='object'||!Array.isArray(value.files)||value.files.length>50||!/^([a-f0-9]{64})$/.test(value.id)||Buffer.byteLength(JSON.stringify(value))>262144)return null;return JSON.parse(JSON.stringify(value));}
+module.exports={codex,claude,stored};

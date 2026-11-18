@@ -1,18 +1,42 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>AI Supervisor</title>
+  <title>Voruvi</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="tool-factory.css">
+  <script defer src="i18n-en.js"></script>
+  <script defer src="i18n-en-details.js"></script>
+  <script defer src="i18n-en-tools.js"></script>
+  <script defer src="i18n.js"></script>
   <script defer src="model.js"></script>
   <script defer src="experience.js"></script>
+  <script defer src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
+  <script defer src="local-markdown.js"></script>
+  <script defer src="vendor/cytoscape-3.34.4.min.js"></script>
+  <script defer src="local-wiki.js"></script>
+  <script defer src="local-brain.js"></script>
+  <script defer src="local-approval.js"></script>
+  <script defer src="local-task.js"></script>
+  <script defer src="local-conversations.js"></script>
+  <script defer src="local-team.js"></script>
+  <script defer src="local-batches.js"></script><script defer src="local-pr-followups.js"></script><script defer src="local-schedules.js"></script><script defer src="local-product.js"></script><script defer src="local-final-report.js"></script><script defer src="local-workflow.js"></script>
+  <script defer src="local-readable.js"></script>
+  <script defer src="local-view.js"></script>
+  <script defer src="local-verification.js"></script>
+  <script defer src="local-composition.js"></script>
+  <script defer src="file-tools-contract.js"></script>
+  <script defer src="local-playground.js"></script>
+  <script defer src="local-tool-factory.js"></script>
+  <script defer src="local.js"></script>
   <script defer src="components.js"></script>
   <script defer src="runtime.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
-  <div id="app" aria-busy="true"><p class="startup">개인 워크스페이스를 여는 중입니다…</p></div>
+  <div id="app" aria-busy="true"><div class="startup"><img src="assets/brand/app-icon.svg" alt="Voruvi" width="56" height="56"><p>Opening your workspace…</p></div></div>
   <div id="dialog-root"></div>
 </body>
 </html>

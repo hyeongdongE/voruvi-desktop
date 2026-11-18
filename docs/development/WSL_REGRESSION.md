@@ -1,5 +1,61 @@
 # WSL regression reference and scope
 
+## Knowledge workspace platform contract (2026-11-16)
+
+Run the **same complete discovery command** from the checkout root in native
+Windows and WSL. No module exclusion or artifact-only portable runner is needed:
+
+```powershell
+python -m unittest discover -s tests -p 'test_knowledge*.py' -v
+```
+
+```bash
+python3 -m unittest discover -s tests -p 'test_knowledge*.py' -v
+```
+
+Nine integration cases in `tests/test_knowledge_workspace.py` explicitly require
+POSIX and are reported as **SKIP with a reason on Windows**, never as PASS. WSL
+must run all nine and they must pass before claiming the full integration gate.
+An unavailable WSL run is NOT_RUN, not implied success. Every other Knowledge
+case is still discovered on Windows, including portable workspace validation.
+
+| Original cases | Required facility | Native Windows counterpart |
+|---|---|---|
+| `LocalFolderTests.test_reader_rejects_symlinks_hardlinks_and_preserves_source` | `openat`, `O_NOFOLLOW`, private directory descriptors and real links | `OptionalPosixTests.test_bound_file_reader_without_posix_isolation_opens_nothing` |
+| All three original `GatewayWorkspaceTests` methods: graph scope, successful bound reads, source edit/deletion freshness | Descriptor-bound Markdown reads | `GatewayWorkspaceTests.test_unavailable_bound_reader_returns_no_notes_edges_or_source_content` |
+| All five `KnowledgeWebTests` methods | Private POSIX-mode operator-auth store plus descriptor-bound reads | `AuthFixtureResourceTests.test_broad_auth_permissions_never_issue_credentials_or_write_evidence`, plus bound-reader refusal cases |
+
+Denial cases run on both operating systems. They assert no file read, no exposed
+notes/edges, no credential issuance, no evidence write and original bytes retained.
+They do **not** substitute for real POSIX HTTP authentication, CSRF, scope,
+revocation and symlink/hardlink integration. Those original test bodies and
+production checks are unchanged. This contract does not add Windows ACL support,
+weaken mode checks or enable any server/Provider/fallback.
+
+The edit/deletion test is POSIX-only even though it could previously pass on
+Windows: a blanket unsupported-reader refusal is not evidence that source
+freshness was examined. Only the dedicated denial case claims native refusal
+coverage; real freshness assertions must execute in WSL.
+
+Failure inventory from the previous unallocated Windows attempt: one HTTP
+401-versus-500 assertion was downstream of the unavailable private-mode auth
+store. Of 13 error entries, four were auth issuance refusals, five were cleanup
+lock errors from a leaked fixture-owned SQLite connection, and four used
+unavailable descriptor flags (three Gateway reads and one direct reader).
+After the earlier explicit read refusal fix, fresh module reproduction
+was 3 FAIL / 10 ERROR: two successful bound-read cases correctly returned no
+content. These are execution-contract mismatches, not proof that the security
+gate should be bypassed.
+
+The remaining fixture-owned connection in `auth_witness_fixture` now commits
+before closing. Its regression separately proves persisted rows and a closed
+handle; cleanup errors are not ignored or caught to make tests green.
+
+Current evidence: `C:/Dev/.artifacts/voruvi-platform-tests-20261116`.
+Earlier full native/WSL and Desktop results remain historical evidence, not
+fresh results for this follow-up. Final current counts are recorded in the
+follow-up section of the Company/Harness regression plan and evidence JSON.
+
 This is the same source-only monorepo on gui/windows-start. Root commit
 30b916b67bcd98b2a0af13b9e902e52b32a3d05d is preserved. Local changes do not adopt
 protected source, replace Ubuntu Evidence or update a Trust baseline.

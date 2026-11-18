@@ -1,0 +1,22 @@
+Voruvi 0.4.1-beta.3 — private release candidate, not published
+One request. Agents handle the rest.
+
+Free: automatic role selection and collaboration, four modes, independent configured public checks, bounded rework, project Second Brain, history/evidence/export. Provider usage is separate. No account or membership network connection is required for Free.
+Plus: proposed 9,900 KRW/month; NOT FOR SALE. No confirmed paid benefit or working checkout. Reusable request/check references are isolated development experiments only. No real entitlement is issued by the payment prototype.
+
+Before first work: install a supported original Codex or Claude CLI from its official guide and authenticate yourself. Voruvi detects the local CLI; it never asks you to copy auth files. Select a synthetic or backed-up project, inspect detected stack/test candidates, then explicitly allow the project/provider/data scope, permission and bounded requests/rework. FULL_ACCESS is not a project default. A saved valid allowance is reused for Send; new scope still needs your decision.
+Codex guide: https://developers.openai.com/codex/quickstart
+Claude guide: https://code.claude.com/docs/en/quickstart
+Installation/login may require an account and a separately supported Provider plan. Commercial availability is conditional; see PAYMENT_PROVIDER_REVIEW.txt.
+
+Verified means required checks plus in-scope changes with evidence. No command/no evidence is INCONCLUSIVE. An AI response alone is not verification. Timeouts, user stops and approval waits are separate. Inspect changes and export before sharing; exports can contain prompts, paths and conversations.
+Second Brain: project knowledge is optional; OFF excludes retrieval. Selection explains topic/provenance/version/exclusions. Historical verified checks are references; matching manifests does not verify current source and never grants execution authority.
+
+Windows package: separate unpacked EXE and NSIS candidate; hashes/source fingerprint in release-manifest.json. Unsigned: Windows may show Unknown Publisher/SmartScreen. Do not bypass organization security policy. No claim of signed publisher or clean reputation. A paid signing certificate requires owner approval.
+Do not install this candidate over the main installation. Actual fresh-install, upgrade, uninstall, shortcut cache and OS DPI matrix require a clean disposable Windows VM; NOT_RUN on this host. Preserve the original identity/data path. The previous host taskbar mismatch was traced to two legacy AI Supervisor Development shortcuts sharing the stable AppID and pointing to an Electron-branded executable. After explicit owner approval, only their icon references were corrected with backups; the same unchanged product EXE then showed the official taskbar icon. Do not reset pins/cache or change AppID to work around another installation. New-install/upgrade shortcut behavior still requires isolated NSIS validation, deferred by the owner.
+
+Backup/restore: stop all active jobs normally, exit Voruvi, copy the entire designated app profile and Second Brain data to user-controlled storage (contains private content). Keep versions together. Do not publish the backup. Test recovery in a disposable copy with Providers disconnected. Restore only while the app is closed and retain the newer copy; never reset user state to make tests pass.
+Known limits: no fresh Provider proof in this run (budget 12/12); personalized productivity and willingness to pay unproven; no external users, payment sandbox or deployment.
+Support template: version/build fingerprint, Windows version/DPI, screen size/theme/zoom, reproduction, expected/actual, redacted error/evidence ID. Do not send auth files, API keys or raw source by default.
+
+Friendly Team beta.3: Ari 개발 AI, Lumi 화면 개발 AI, Noa 테스트 AI, Kai 기획 AI, Ria 문서 AI are presentation names for existing assigned Registry roles. No extra Agent/model call is created. Other Registry roles keep their actual role. Open a card for Provider, assignment/session/run IDs, reason and actual files. Voruvi independent checks are separate from AI testing. Included knowledge requires a current-run receipt and is not proof of actual benefit. See RELEASE_NOTES_FRIENDLY_BETA3.txt and FRIENDLY_TEAM_STUDY.txt.

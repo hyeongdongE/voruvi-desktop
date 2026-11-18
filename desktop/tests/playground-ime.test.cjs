@@ -1,0 +1,12 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+test('real app event wiring preserves a Korean composing textarea and commits one complete request',async()=>{
+ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),browser=await chromium.launch({headless:true});
+ try{const p=await browser.newPage();await p.setContent('<div id="app"></div><div id="dialog-root"></div>');
+  await p.addScriptTag({content:`globalThis.SupervisorModel={escape:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};`});
+  for(const file of ['file-tools-contract.js','local-playground.js'])await p.addScriptTag({content:fs.readFileSync(path.join(__dirname,'../renderer',file),'utf8')});
+  await p.addScriptTag({content:`globalThis.SupervisorComponents={routes:{'file-work':{}},shell:()=>'<div id="status-region"></div><div id="page"></div><div id="drawer-slot"></div>',status:()=>'',page:s=>SupervisorPlayground.page(s),drawer:()=>'',dialogs:()=>''};globalThis.SupervisorRuntime=class{constructor(){this.state=globalThis.testState={route:'file-work',fileWork:{enabled:true,busy:false,files:[],jobs:[],text:''},status:{capabilities:{}}};}start(){return Promise.resolve();}};globalThis.SupervisorLocal={wire:(runtime,api,render)=>SupervisorPlayground.wire(runtime.state,{call:()=>{throw Error('dispatch forbidden');},render})};globalThis.aiSupervisor={onRuntime:()=>{},invoke:()=>{throw Error('IPC forbidden');}};`});
+  await p.addScriptTag({content:fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8')});
+  const result=await p.evaluate(()=>{const input=document.getElementById('playground-message');input.focus();input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));const survivedStart=input===document.getElementById('playground-message');input.value='텍스트 공백 정리해줘';input.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,data:'줘'}));const survivedInput=input===document.getElementById('playground-message');input.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:input.value}));return {survivedStart,survivedInput,value:document.getElementById('playground-message').value,draft:globalThis.testState.fileWork.text};});
+  assert.equal(result.survivedStart,true);assert.equal(result.survivedInput,true);assert.equal(result.value,'텍스트 공백 정리해줘');assert.equal(result.draft,result.value);
+ }finally{await browser.close();}
+});

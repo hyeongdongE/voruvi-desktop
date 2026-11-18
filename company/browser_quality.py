@@ -7,7 +7,10 @@ Company/Harness consumers.
 """
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import json
 import os
@@ -251,6 +254,8 @@ def capture_browser(root: Path, *, app_root: Path, start_argv: list[str],
     The source/app itself is never rewritten. A host-wide advisory lock keeps
     the mini PC at one browser QA execution by default.
     """
+    if fcntl is None:
+        raise BrowserQAError('POSIX_BROWSER_QA_LOCK_UNAVAILABLE')
     root, app_root = Path(root).resolve(), Path(app_root).resolve()
     if not app_root.is_dir():
         raise BrowserQAError("BROWSER_APP_ROOT_OUTSIDE_WORKSPACE")

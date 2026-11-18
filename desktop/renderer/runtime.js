@@ -8,7 +8,7 @@
       if(observe)this.unobserve=observe(snapshot=>{if(['STARTING','FAILED','STOPPED','RUNNING'].includes(snapshot?.state)){this.state.status={...this.state.status,engine:snapshot};if(snapshot.state!=='RUNNING')this.invalidateRuntimeConsent();if(['FAILED','STOPPED'].includes(snapshot.state)){this.state.startupFailure=true;this.state.startupPending=false;}if(snapshot.state==='STARTING'){this.state.startupPending=true;this.state.startupFailure=false;}this.update();}});
     }
     update(){this.changed(this.state);}
-    requireReady(){if(this.state.startupPending||this.state.startupFailure||this.state.status?.engine?.state!=='RUNNING')throw new Error('AI Supervisor 준비가 끝난 뒤 현재 작업을 다시 확인하세요.');}
+    requireReady(){if(this.state.startupPending||this.state.startupFailure||this.state.status?.engine?.state!=='RUNNING')throw new Error('Voruvi 준비가 끝난 뒤 현재 작업을 다시 확인하세요.');}
     invalidateRuntimeConsent(){
       this.startSequence++;this.authGeneration++;this.projectSequence++;this.planSequence++;this.readSequence++;
       Object.assign(this.state,{operationReview:null,dialog:null,drawer:null,importConsent:false,context:null,detail:null,agentPlan:null,agentPlanBinding:null,agentReplacements:{},mutationReviewRequired:true});

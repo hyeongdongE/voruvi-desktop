@@ -1,0 +1,9 @@
+# Plain Result Summary Design
+
+User-approved scope: replace raw Markdown-first result review with three scannable sections: what changed, whether checks passed and whether the user has work left. Existing Free, authority, records and open beta33 must remain unchanged. No real Provider, installer execution, payments, remote publication, commit/push or primary install replacement.
+
+Approaches: rendering the same Markdown preserves excessive technical detail; parsing prose to guess outcome can invent success. Chosen implementation decision: extend the existing fresh local.review.prepare read-only response with bounded structured facts from the existing sealed outcomes and current run-bound final report. Keep existing Markdown/copy behind one closed detail. No model call, new endpoint, schema or execution engine.
+
+The basic view has only changes/checks/next steps. Measured filenames and current team-reported change descriptions are identified separately. Counts refer to executed check commands, not invented test-case counts. Only current sealed ready status can say checks/scope passed. Stale, missing, busy, failed or inconsistent records remain explicit uncertainty. A passing check never erases recorded team remaining items; missing final next-step reporting is unknown, never nothing-to-do. Full original text/commands/provenance/cost and explicit fresh-copy remain available folded. Runtime generation checks and post-I/O revision rejection remain intact.
+
+Completion: PASS/FAIL/STALE/NOT_RUN, remaining actions despite PASS, missing final report, HTML/credential escaping and no cross-project overwrite. Actual packaged Electron cards default readable with raw textarea hidden; focus lands on visible summary; keyboard disclosure opens original and closing does not close cards.18 size/theme/zoom conditions plus SQLite restart. Source/package parity and guarded main integration. No human-comprehension or Provider-quality claim.

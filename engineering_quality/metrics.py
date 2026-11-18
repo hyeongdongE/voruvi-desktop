@@ -10,6 +10,7 @@ import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from contextlib import closing
 
 
 def _connect(path: Path) -> sqlite3.Connection:
@@ -33,8 +34,8 @@ def project_metrics(root: Path, project_id: int) -> dict:
     Rework means project_rework rows, not infrastructure retries.
     """
     root = Path(root)
-    with _connect(root / "_workspace/company.db") as company, _connect(
-            root / "_workspace/harness.db") as harness:
+    with closing(_connect(root / "_workspace/company.db")) as company, company, closing(_connect(
+            root / "_workspace/harness.db")) as harness, harness:
         project = company.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
         if project is None:
             raise ValueError("UNKNOWN_PROJECT")

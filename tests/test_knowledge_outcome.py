@@ -131,9 +131,10 @@ class OutcomeCase(AutonomyCase):
                             [("CONTRADICTED", self.candidate["note_id"], None)],
                             consumer="codex", task_id=13, query="self report")
         self.cycle_now()
-        self.assertEqual(self.gateway.ledger.connect().execute(
-            "SELECT trust FROM knowledge_trust WHERE note_id=?",
-            (self.candidate["note_id"],)).fetchone()[0], "provisional")
+        with self.gateway.ledger.connect() as conn:
+            self.assertEqual(conn.execute(
+                "SELECT trust FROM knowledge_trust WHERE note_id=?",
+                (self.candidate["note_id"],)).fetchone()[0], "provisional")
 
     def test_two_independent_projects_supported_establish_current_revision(self):
         for project_id in (1, 2):

@@ -1,0 +1,11 @@
+✔ existing knowledge panel: explicit changes, exact correction, escaped provenance and OFF (740.8054ms)
+✔ slash commands stay local and absent grants never silently authorize execution (2.8543ms)
+✔ managed Obsidian projection preserves source records and existing workspace (21.4139ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1119.2607

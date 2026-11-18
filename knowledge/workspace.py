@@ -40,6 +40,9 @@ def relative_markdown(value: str) -> str:
 def read_markdown(root: Path, relative: str) -> str:
     """openat+O_NOFOLLOW for every component; no source write or shell command."""
     relative_markdown(relative)
+    if (os.name != 'posix' or not all(hasattr(os, name) for name in ('O_NOFOLLOW','O_DIRECTORY','O_NONBLOCK'))
+            or os.open not in os.supports_dir_fd):
+        raise ValueError('POSIX descriptor isolation unavailable for bound Markdown reads')
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     if not root.is_absolute():
         raise ValueError("Absolute bound root required")

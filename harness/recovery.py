@@ -346,9 +346,8 @@ SUCCESS_DECISIONS = (RESTORED, ROLLED_BACK, QUARANTINED, KILLED, RESTARTED)
 #: 보낼 수 있는 신호. 목록 밖은 거부한다 — 호출자가 임의 신호를 고르는 것은
 #: 능력을 하나 더 주는 것이다.
 ALLOWED_SIGNALS = {
-    "TERM": signal.SIGTERM,
-    "KILL": signal.SIGKILL,
-    "INT": signal.SIGINT,
+    name: getattr(signal, 'SIG'+name)
+    for name in ('TERM', 'KILL', 'INT') if hasattr(signal, 'SIG'+name)
 }
 
 #: worker id 로 쓸 수 있는 모양. 경로 성분이 되므로 좁게 잡는다.

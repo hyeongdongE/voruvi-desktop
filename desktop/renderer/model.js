@@ -2,7 +2,7 @@
   'use strict';
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function initialState() {
-    return {route:'dashboard',viewLevel:'basic',operationReview:null,status:null,preferences:{sidebar_collapsed:false,notifications:false},
+    return {route:'dashboard',viewLevel:'basic',operationReview:null,status:null,preferences:{sidebar_collapsed:false,notifications:false,background_on_close:false,compact_layout:false},
       draft:{instruction:'',criteria:'',goal:'',priority:'normal',outputs:[],reference_ids:[]},savedAt:null,
       error:null,notice:'',session:{authenticated:false},mutationReviewRequired:false,busy:false,
       knowledge:{sources:[],candidates:[],notes:[]},knowledgeTab:'sources',query:'',knowledgeFilter:'all',
@@ -18,7 +18,7 @@
   const draftPayload = draft => ({instruction:draft.instruction,criteria:draft.criteria,goal:draft.goal,priority:draft.priority,outputs:[...draft.outputs],reference_ids:[...draft.reference_ids]});
   function companyPermission(state, action) {
     const no = reason => ({allowed:false,reason});
-    if (state.startupPending || state.startupFailure || state.status?.engine?.state!=='RUNNING') return no('AI Supervisor 준비가 끝난 뒤 현재 작업을 다시 확인하세요.');
+    if (state.startupPending || state.startupFailure || state.status?.engine?.state!=='RUNNING') return no('Voruvi 준비가 끝난 뒤 현재 작업을 다시 확인하세요.');
     if (!state.status?.capabilities?.company || !state.status?.capabilities?.test_fixture) return no('이 기기의 로컬 모드에서는 Company 실행을 지원하지 않습니다.');
     if (!state.session?.authenticated) return no('개발 Fixture에 인증한 뒤 세션을 확인하세요.');
     if (state.mutationReviewRequired) return no('세션을 다시 동기화하고 현재 버전을 확인한 뒤 직접 다시 요청하세요.');

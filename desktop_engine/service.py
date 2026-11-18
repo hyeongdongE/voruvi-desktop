@@ -17,6 +17,7 @@ import uuid
 from knowledge import schema
 from knowledge.bootstrap import initialize
 from knowledge.gateway import Gateway
+from knowledge.desktop_brain import DesktopBrain
 from knowledge.ledger import Ledger
 from knowledge.ingest import ingest, TEXT_SUFFIXES
 from knowledge.errors import KnowledgeError
@@ -43,6 +44,30 @@ def _text(value, maximum=20000):
     if not isinstance(value, str) or len(value) > maximum or '\x00' in value:
         raise EngineError("INVALID_INPUT", "텍스트 형식을 확인해 주세요.")
     return value
+
+
+def _workflow_reference(value, source_plan_id):
+    keys={'version','sourcePlanId','contractHash','versions','grantId','provider','commands'}
+    _object(value, keys, keys)
+    if type(value['version']) is not int or value['version']!=1 or value['sourcePlanId']!=source_plan_id:
+        raise EngineError('INVALID_INPUT','이전 작업의 참고정보를 확인하세요.')
+    _text(value['sourcePlanId'],200)
+    for key in ('contractHash','grantId'):
+        if value[key] is not None and not _text(value[key],256):
+            raise EngineError('INVALID_INPUT','이전 작업의 참고정보를 확인하세요.')
+    if value['provider'] not in (None,'codex','claude') or not isinstance(value['versions'],dict) or len(value['versions'])>32:
+        raise EngineError('INVALID_INPUT','이전 작업의 참고정보를 확인하세요.')
+    for key, item in value['versions'].items():
+        if not _text(key,1024):raise EngineError('INVALID_INPUT','이전 작업의 파일을 확인하세요.')
+        _text(item,256)
+    commands=value['commands']
+    if not isinstance(commands,list) or len(commands)>24:
+        raise EngineError('INVALID_INPUT','이전 작업의 검사 명령을 확인하세요.')
+    for argv in commands:
+        if not isinstance(argv,list) or not 1<=len(argv)<=128:
+            raise EngineError('INVALID_INPUT','이전 작업의 검사 명령을 확인하세요.')
+        for arg in argv:_text(arg,4096)
+        if not argv[0].strip():raise EngineError('INVALID_INPUT','이전 작업의 검사 명령을 확인하세요.')
 
 
 def _atomic(path, value):
@@ -120,6 +145,97 @@ def _gateway(repository, vault, db):
     gateway.ledger=LocalLedger(repository,db_path=db)
     return gateway
 
+def _schedules(records):
+    import re
+    from datetime import timedelta
+    def bad():raise EngineError('INVALID_INPUT','예약 기록을 확인해 주세요.')
+    def date(v):
+        if not isinstance(v,str) or len(v)>50:bad()
+        try:d=datetime.fromisoformat(v.replace('Z','+00:00'))
+        except (ValueError,TypeError):bad()
+        if d.tzinfo is None:bad()
+        return d
+    def text(v):
+        if not isinstance(v,str) or not v or len(v)>200 or '\x00' in v:bad()
+    if len(records)>20:bad()
+    ids=set();quotes=set();occurrences=set()
+    fields={'schemaVersion','id','revision','projectId','workflowId','quoteId','stamp','grantId','sourcePlanId','permission','rule','time','weekday','timeZone','maxRuns','executionLimits','attempts','createdAt','expiresAt','nextRunAt','state','reason','occurrence','history','consent'}
+    for s in records:
+        _object(s,fields,fields)
+        for k in ('id','projectId','workflowId','quoteId','grantId','sourcePlanId','timeZone'):text(s[k])
+        if s['id'] in ids or s['quoteId'] in quotes:bad()
+        ids.add(s['id']);quotes.add(s['quoteId'])
+        if (type(s['schemaVersion']) is not int or s['schemaVersion']!=1 or type(s['revision']) is not int or s['revision']<1 or
+            s['permission'] not in ('MANUAL','PROJECT_AUTO') or s['state'] not in ('ACTIVE','PAUSED','ATTENTION','FINISHED') or
+            not isinstance(s['stamp'],str) or not re.fullmatch('[a-f0-9]{64}',s['stamp']) or
+            not isinstance(s['time'],str) or not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d',s['time']) or
+            s['rule'] not in ('DAILY','WEEKLY') or (s['weekday'] is not None if s['rule']=='DAILY' else type(s['weekday']) is not int or not 0<=s['weekday']<=6) or
+            type(s['maxRuns']) is not int or not 1<=s['maxRuns']<=30 or type(s['attempts']) is not int or not 0<=s['attempts']<=s['maxRuns']):bad()
+        limits=s['executionLimits'];_object(limits,{'maxProviderRequests','maxRework'},{'maxProviderRequests','maxRework'})
+        if type(limits['maxProviderRequests']) is not int or not 1<=limits['maxProviderRequests']<=13 or type(limits['maxRework']) is not int or not 0<=limits['maxRework']<=min(1,limits['maxProviderRequests']-1):bad()
+        if not isinstance(s['reason'],str) or len(s['reason'])>200:bad()
+        start=date(s['createdAt']);end=date(s['expiresAt']);date(s['nextRunAt'])
+        if not timedelta(0)<end-start<=timedelta(days=30):bad()
+        _object(s['consent'],{'version','at'},{'version','at'})
+        if type(s['consent']['version']) is not int or s['consent']['version']!=1 or not start<=date(s['consent']['at'])<end:bad()
+        if not isinstance(s['history'],list) or len(s['history'])>29:bad()
+        if len(s['history'])+(s['occurrence'] is not None)!=s['attempts']:bad()
+        for o in s['history']+([s['occurrence']] if s['occurrence'] is not None else []):
+            _object(o,{'id','scheduledAt','status','planId','reason'},{'id','scheduledAt','status','planId','reason'})
+            text(o['id']);date(o['scheduledAt'])
+            if o['id'] in occurrences:bad()
+            occurrences.add(o['id'])
+            if o['status'] not in ('RESERVED','RUNNING','VERIFIED','NEEDS_REVIEW','FAILED','INTERRUPTED') or not isinstance(o['reason'],str) or len(o['reason'])>200:bad()
+            if o['planId'] is not None:text(o['planId'])
+            if o['status'] in ('RUNNING','VERIFIED') and o['planId'] is None:bad()
+        if any(o['status'] in ('RESERVED','RUNNING') for o in s['history']):bad()
+
+def _followups(records):
+    import re
+    from datetime import timedelta
+    if len(records)>20:raise EngineError('INVALID_INPUT','PR 후속 기록 보관 한도를 확인하세요.')
+    ids=set();quotes=set()
+    fields={'version','id','quoteId','projectId','workflowId','provider','url','head','grantId','stamp','allowedChanges','maxProviderRequests','maxRework','state','createdAt','expiresAt','checkedAt','reason','remoteStatus','events','planId','preflight'}
+    def bad():raise EngineError('INVALID_INPUT','PR 후속 기록 형식을 확인하세요.')
+    def date(v):
+        if not isinstance(v,str) or len(v)>100:bad()
+        try:return datetime.fromisoformat(v.replace('Z','+00:00'))
+        except (ValueError,TypeError):bad()
+    for w in records:
+        _object(w,fields,fields)
+        for k in ('id','quoteId','projectId','workflowId','grantId','stamp','head'):
+            if not _text(w[k],200):bad()
+        if w['id'] in ids or w['quoteId'] in quotes:bad()
+        ids.add(w['id']);quotes.add(w['quoteId'])
+        if (type(w['version']) is not int or w['version']!=1 or w['provider'] not in ('codex','claude') or
+            w['state'] not in ('WATCHING','CHECKING','STARTING','RUNNING','REVIEW_READY','ATTENTION','PAUSED','STOPPING','STOPPED') or
+            type(w['maxProviderRequests']) is not int or not 1<=w['maxProviderRequests']<=13 or
+            type(w['maxRework']) is not int or not 0<=w['maxRework']<=min(1,w['maxProviderRequests']-1) or
+            not re.fullmatch('[a-f0-9]{40}',w['head']) or not re.fullmatch('[a-f0-9]{64}',w['stamp']) or
+            not re.fullmatch(r'https://github\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*',_text(w['url'],1000)) or
+            w['remoteStatus'] not in ('NOT_CHECKED','ACTION_NEEDED','NO_ACTIONABLE_EVENTS','WAITING')):bad()
+        _text(w['reason'],4000)
+        start=date(w['createdAt']);end=date(w['expiresAt'])
+        if start.tzinfo is None or end.tzinfo is None or not timedelta(0)<end-start<=timedelta(days=1):bad()
+        if w['checkedAt'] is not None:date(w['checkedAt'])
+        if w['planId'] is not None and not _text(w['planId'],200):bad()
+        paths=w['allowedChanges']
+        if not isinstance(paths,list) or len(paths)>60:bad()
+        for p in paths:
+            _text(p,1024)
+            if not p or p.startswith(('/','\\')) or any(x in ('','.','..','.git') for x in p.lower().replace('\\','/').split('/')) or re.search(r'[:?<>|"\x00-\x1f]',p):bad()
+        if not isinstance(w['events'],list) or len(w['events'])>50:bad()
+        event_ids=set()
+        for e in w['events']:
+            _object(e,{'id','kind','text','digest'},{'id','kind','text','digest'})
+            if not _text(e['id'],200) or e['id'] in event_ids or e['kind'] not in ('CI_FAILURE','REVIEW_CHANGE') or not re.fullmatch('[a-f0-9]{64}',_text(e['digest'],64)):bad()
+            event_ids.add(e['id']);_text(e['text'],18000)
+        if w['preflight'] is not None:
+            c=w['preflight'];_object(c,{'status','exitCode','at'},{'status','exitCode','at'})
+            if c['status'] not in ('PASS','FAIL','BLOCKED') or c['exitCode'] is not None and type(c['exitCode']) is not int or c['status']=='PASS' and c['exitCode']!=0 or c['status']=='FAIL' and (c['exitCode'] is None or c['exitCode']==0):bad()
+            date(c['at'])
+
+
 class DesktopEngine:
     def __init__(self, state_dir):
         self.root=_safe_path(state_dir)
@@ -176,6 +292,11 @@ class DesktopEngine:
 
     def dispatch(self, method, params):
         handlers={
+            **{'factory.'+name:(lambda params,name=name:self.factory_action(name,params)) for name in ('analyze','clarify','capabilities','provider-ledger','inspect','preview','confirm','receipt','cancel','status','output','restore','delete','recover','purge')},
+            **{'brain.'+name:(lambda params,name=name:self.brain_action(name,params)) for name in ('capture','list','retrieve','detail','configure','include','outcome','manage','attest','remember','graph')},
+            'verification.contract':self.verification_contract,'verification.assess':self.verification_assess,'verification.review':self.verification_review,
+            'composition.preview':self.composition_preview,'composition.catalog':self.composition_catalog,'composition.validate':self.composition_validate,
+            'local.state.read':self.local_state_read,'local.state.write':self.local_state_write,
             'runtime.probe':self.runtime_probe, 'app.status':self.status, 'app.preferences':self.preferences,
             'app.preferences.save':self.save_preferences, 'draft.load':self.load_draft,
             'draft.save':self.save_draft, 'plan.preview':self.preview, 'agents.list':self.agents,
@@ -193,8 +314,30 @@ class DesktopEngine:
             messages={'SECRET_DETECTED':'자격증명으로 보이는 내용이 있어 가져오기를 차단했습니다.',
                       'DUPLICATE_SOURCE':'동일한 내용의 자료가 이미 저장되어 있습니다.'}
             raise EngineError(exc.code, messages.get(exc.code, 'Knowledge 계약 검증에 실패했습니다.'),409) from None
-        except (OSError, UnicodeError, ValueError, KeyError, TypeError):
+        except ValueError as exc:
+            if method.startswith('factory.'):
+                raise EngineError(getattr(exc,'code','TOOL_INVALID'),str(exc),400) from None
+            if method.startswith('brain.'):
+                raise EngineError('BRAIN_INVALID',str(exc),400) from None
+            if method.startswith('verification.'):
+                raise EngineError('VERIFICATION_INVALID',str(exc),400) from None
+            if method.startswith('composition.'):
+                raise EngineError('COMPOSITION_INVALID',str(exc),400) from None
             raise EngineError('LOCAL_STORAGE_ERROR','로컬 자료를 처리하지 못했습니다. 상태를 확인해 주세요.',503) from None
+        except (OSError, UnicodeError, KeyError, TypeError):
+            raise EngineError('LOCAL_STORAGE_ERROR','로컬 자료를 처리하지 못했습니다. 상태를 확인해 주세요.',503) from None
+
+    def factory_action(self, name, params):
+        if name == 'provider-ledger':
+            from personal_tools.provider_ledger import ProviderLedger
+            _object(params, ('operation','body'), ('operation','body'))
+            if not hasattr(self, '_provider_ledger'):
+                self._provider_ledger = ProviderLedger(self.root/'tool-factory')
+            return self._provider_ledger.action(params['operation'], params['body'])
+        from personal_tools.factory import ToolFactory
+        if not hasattr(self, '_factory'):
+            self._factory = ToolFactory(self.root/'tool-factory')
+        return self._factory.action(name, params)
 
     def status(self, params):
         _object(params, ())
@@ -205,6 +348,101 @@ class DesktopEngine:
             capabilities=dict(native_sandbox_probe=os.name=='nt',local_knowledge=True,dynamic_agents=True,company=False,test_fixture=False,
                               execution=False,billing=False,provider_connection=False),
             protection=PROTECTION.copy(), development_fixture=False,probe_cleanup=self.probe_cleanup)
+
+    def brain_action(self, name, params):
+        contracts={
+            'capture':('planId','taskId','verificationId'),
+            'graph':('projectId','query','focus','limit'),
+            'list':('projectId','query'),'detail':('projectId','candidateId'),
+            'retrieve':('projectId','query','context','planId','taskId','phase'),
+            'configure':('projectId','enabled','limit','budget','includePersonal'),
+            'remember':('projectId','title','content','scope','mode','kind','consent','context','planId','taskId'),
+            'include':('projectId','selectionId','planId','taskId','runId','phase','sessionId'),
+            'outcome':('planId','taskId','verificationId'),
+            'manage':('projectId','candidateId','operation','consent','content'),
+            'attest':('projectId','candidateId','planId','taskId','verificationId','operation','consent'),
+        }
+        _object(params,contracts[name])
+        brain=getattr(self,'_desktop_brain',None)
+        if brain is None or brain.g.ledger is not self.gateway.ledger:
+            from supervisor import local_verification
+            brain=self._desktop_brain=DesktopBrain(self.gateway,verification=local_verification)
+        return getattr(brain,name)(**params)
+
+    def _local_table(self, conn):
+        conn.execute('CREATE TABLE IF NOT EXISTS local_trusted_runtime (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, value TEXT NOT NULL)')
+
+    def local_state_read(self, params):
+        _object(params, ())
+        with self.gateway.ledger.connect() as conn:
+            self._local_table(conn)
+            row=conn.execute('SELECT revision,value FROM local_trusted_runtime WHERE id=1').fetchone()
+        return dict(revision=row[0],value=json.loads(row[1])) if row else dict(revision=0,value=dict(projects=[],sessions=[],worktrees=[]))
+
+    def local_state_write(self, params):
+        _object(params, ('revision','value'), ('revision','value'))
+        value=params['value'];revision=params['revision']
+        if (type(revision) is not int or revision<0 or not isinstance(value,dict) or
+            not {'projects','sessions','worktrees'}<=set(value) or set(value)-{'projects','sessions','worktrees','plans','membership','reusableRequests','batches','followups','schedules'} or any(not isinstance(v,list) or len(v)>2000 for k,v in value.items() if k!='membership') or len(value.get('plans',[]))>200):
+            raise EngineError('INVALID_INPUT','로컬 세션 저장 형식을 확인하세요.')
+        if 'membership' in value:
+            member=value['membership']
+            expected={'kind','issuedAt','expiresAt'} if isinstance(member,dict) and member.get('kind')=='DEVELOPMENT_PLUS' else {'kind','endedAt'}
+            if (not isinstance(member,dict) or set(member)!=expected or member.get('kind') not in ('FREE','DEVELOPMENT_PLUS') or
+                any(type(v) is not int or v<0 for k,v in member.items() if k!='kind')):
+                raise EngineError('INVALID_INPUT','개발용 멤버십 기록을 확인하세요.')
+        _schedules(value.get('schedules',[]))
+        _followups(value.get('followups',[]))
+        batches=value.get('batches',[])
+        if len(batches)>50:
+            raise EngineError('INVALID_INPUT','업무 묶음 보관 한도를 확인하세요.')
+        batch_ids=set();quote_ids=set()
+        for batch in batches:
+            _object(batch, {'version','id','quoteId','state','createdAt','maxProviderRequests','items'}, {'version','id','quoteId','state','createdAt','maxProviderRequests','items'})
+            if (type(batch['version']) is not int or batch['version']!=1 or
+                batch['state'] not in ('RUNNING','PAUSED','STOPPING','STOPPED','COMPLETED','ATTENTION') or
+                type(batch['maxProviderRequests']) is not int or not 1<=batch['maxProviderRequests']<=65 or
+                not isinstance(batch['items'],list) or not 2<=len(batch['items'])<=5):
+                raise EngineError('INVALID_INPUT','업무 묶음 기록을 확인하세요.')
+            for key in ('id','quoteId','createdAt'):_text(batch[key],200)
+            if not batch['id'] or not batch['quoteId'] or batch['id'] in batch_ids or batch['quoteId'] in quote_ids:
+                raise EngineError('INVALID_INPUT','중복된 업무 묶음 기록입니다.')
+            batch_ids.add(batch['id']);quote_ids.add(batch['quoteId']);item_ids=set();project_ids=set()
+            for item in batch['items']:
+                keys={'id','projectId','workflowId','name','provider','stamp','maxProviderRequests','maxRework','state','planId','reason'}
+                _object(item,keys,keys)
+                for key in ('id','projectId','workflowId','name','stamp'):
+                    if not _text(item[key],200):raise EngineError('INVALID_INPUT','업무 연결을 확인하세요.')
+                _text(item['reason'],4000)
+                if (item['provider'] not in ('codex','claude') or item['state'] not in ('WAITING','STARTING','RUNNING','VERIFIED','ATTENTION','STOPPED') or
+                    type(item['maxProviderRequests']) is not int or not 1<=item['maxProviderRequests']<=13 or
+                    type(item['maxRework']) is not int or item['maxRework'] not in (0,1) or
+                    len(item['stamp'])!=64 or any(c not in '0123456789abcdef' for c in item['stamp']) or
+                    item['id'] in item_ids or item['projectId'] in project_ids):
+                    raise EngineError('INVALID_INPUT','업무 실행 기록을 확인하세요.')
+                if item['planId'] is not None and not _text(item['planId'],200):
+                    raise EngineError('INVALID_INPUT','업무 실행 연결을 확인하세요.')
+                item_ids.add(item['id']);project_ids.add(item['projectId'])
+        templates=value.get('reusableRequests',[])
+        if len(templates)>50:
+            raise EngineError('INVALID_INPUT','반복 요청 보관 한도를 확인하세요.')
+        for item in templates:
+            if (not isinstance(item,dict) or set(item)-{'memoryReference'}!={'id','projectId','name','text','executionMode','sourcePlanId','experimental','createdAt'} or
+                item.get('experimental') is not True or item.get('executionMode') not in ('AUTO','PLANNING','DEVELOPMENT','DOCUMENTATION') or
+                any(not isinstance(item.get(k),str) or not item[k] or len(item[k])>limit for k,limit in [('id',200),('projectId',200),('name',100),('text',100000),('sourcePlanId',200),('createdAt',100)])):
+                raise EngineError('INVALID_INPUT','반복 요청 기록을 확인하세요.')
+            if 'memoryReference' in item:_workflow_reference(item['memoryReference'],item['sourcePlanId'])
+        encoded=json.dumps(value,ensure_ascii=False,allow_nan=False,separators=(',',':'))
+        if len(encoded.encode('utf-8'))>16*1024*1024:
+            raise EngineError('LOCAL_STORAGE_FULL','로컬 기록 저장 한도에 도달했습니다. 기존 기록은 보존됩니다.',409)
+        with self.gateway.ledger.connect() as conn:
+            self._local_table(conn)
+            conn.execute('BEGIN IMMEDIATE')
+            row=conn.execute('SELECT revision FROM local_trusted_runtime WHERE id=1').fetchone()
+            if (row[0] if row else 0)!=revision:
+                raise EngineError('LOCAL_STATE_CONFLICT','새로운 세션 기록이 있습니다. 앱을 다시 열어 주세요.',409)
+            conn.execute('INSERT INTO local_trusted_runtime VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,value=excluded.value',(revision+1,encoded))
+        return dict(revision=revision+1)
 
     def runtime_probe(self, params):
         _object(params, ())
@@ -237,10 +475,10 @@ class DesktopEngine:
 
     def preferences(self, params):
         _object(params, ())
-        return self._load('preferences.json',dict(sidebar_collapsed=False,notifications=False))
+        return self._load('preferences.json',dict(sidebar_collapsed=False,notifications=False,background_on_close=False,compact_layout=False))
 
     def save_preferences(self, params):
-        _object(params, ('sidebar_collapsed','notifications'))
+        _object(params, ('sidebar_collapsed','notifications','background_on_close','compact_layout'))
         if any(type(value) is not bool for value in params.values()):
             raise EngineError('INVALID_INPUT','설정 값을 확인해 주세요.')
         _safe_path(self.root/'preferences.json')
@@ -281,6 +519,36 @@ class DesktopEngine:
         agents=read_catalog(seed_dir())
         return dict(schema_version=1,agents=[public_manifest(a) for a in agents],
                     publisher_signature='NOT_IMPLEMENTED',live_available=False)
+
+    def verification_contract(self, params):
+        _object(params,('value','taskIds','planVersion','version'),('value','taskIds','planVersion','version'))
+        from supervisor.local_verification import contract
+        return contract(params['value'],params['taskIds'],params['planVersion'],params['version'])
+
+    def verification_assess(self, params):
+        _object(params,('criteria','evidence','fingerprint'),('criteria','evidence','fingerprint'))
+        from supervisor.local_verification import assess
+        return assess(params['criteria'],params['evidence'],params['fingerprint'])
+
+    def verification_review(self, params):
+        _object(params,('text','evidenceIds','criterionIds','fingerprint'),('text','evidenceIds','criterionIds','fingerprint'))
+        from supervisor.local_verification import review
+        return review(params['text'],params['evidenceIds'],params['criterionIds'],params['fingerprint'])
+
+    def composition_catalog(self, params):
+        _object(params,('registryHome','registryRequired'))
+        from supervisor.local_composition import catalog
+        return dict(roles=catalog(home=_text(params['registryHome'],32768) if params.get('registryHome') else None,required=params.get('registryRequired',True)))
+
+    def composition_preview(self, params):
+        _object(params,('instruction','context','providers','preferred','registryHome','registryRequired'),('instruction','context','providers'))
+        from supervisor.local_composition import preview
+        return preview(_text(params['instruction']),params['context'],params['providers'],params.get('preferred'),home=_text(params['registryHome'],32768) if params.get('registryHome') else None,home_required=params.get('registryRequired',True))
+
+    def composition_validate(self, params):
+        _object(params,('tasks','required','providers','registryHome','registryRequired'),('tasks','required','providers'))
+        from supervisor.local_composition import validate_tasks,catalog
+        return dict(tasks=validate_tasks(params['tasks'],params['required'],catalog(home=_text(params['registryHome'],32768) if params.get('registryHome') else None,required=params.get('registryRequired',True)),params['providers']))
 
     def preview(self, params):
         _object(params, ('instruction','criteria'), ('instruction',))

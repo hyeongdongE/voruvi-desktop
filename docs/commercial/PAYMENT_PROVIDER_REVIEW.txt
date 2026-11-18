@@ -1,0 +1,20 @@
+Official-source review, 2026-10-21. Readiness only, no legal/commercial approval.
+
+Paddle: published standard checkout rate 5% + US$0.50, with negotiated low-value pricing available below US$10. Merchant of Record includes tax handling. At 9,900 KRW, fixed USD fees/FX/refunds must be modeled from the merchant quote; net revenue UNKNOWN. Seller country eligibility/onboarding and product approval are not established by buyer country support.
+https://www.paddle.com/pricing
+Notification verification uses HMAC-SHA256(ts:unchanged raw bytes), notification endpoint secret, timing-safe comparison and 5-second clock tolerance. Subscription events may arrive out of order. Existing subscription entity contains status and billing period; checkout customer binding must be trusted server data.
+https://developer.paddle.com/webhooks/about/signature-verification/
+https://developer.paddle.com/webhooks/subscriptions/subscription-updated/
+
+Toss Payments: recurring billing supports card/account and requires risk review plus an additional contract. A recurring schedule and subscription service must be operated by the merchant. Exact fee, merchant eligibility, refunds/tax obligations and self-service portal implementation remain quote/contract decisions.
+https://docs.tosspayments.com/guides/v2/billing
+Selection: no provider selected/contracted. Paddle prototype is a reversible feasibility check, not a commercial commitment. Compare a KRW merchant quote with MoR operational savings before selection.
+
+OpenAI: App Server is documented as an embeddable rich-client interface; that fact alone does not establish commercial plan rights. The current Sign in with ChatGPT guidance describes open-source/local-personal access and asks paid/hosted apps to request access before offering that integration. Do not market arbitrary ChatGPT subscription reuse in paid Voruvi as guaranteed; validate the actual distribution/auth model with OpenAI before launch. No new authentication system or token copying was implemented.
+https://learn.chatgpt.com/docs/app-server
+https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt
+
+Anthropic: current Claude Code legal guidance permits product use subject to Commercial Terms and conditions: unmodified published binary; do not disable its auth methods; each user authenticates and pays their own Provider usage, without the product intermediating/reselling usage. Confirm the product's specific packaging/license conditions before public release. Existing local adapter is retained; no bundled account/usage promise.
+https://code.claude.com/docs/en/legal-and-compliance
+
+Accounts, contracts, merchant API/sandbox secrets, trusted customer identity binding, hosted checkout, live renewal/cancel/refund and a signed desktop entitlement channel: BLOCKED, absent/unauthorized. Prototype signature/local persistence tests are not provider sandbox payments. No money moved.

@@ -199,7 +199,10 @@ regression 을 통과했다.
 from __future__ import annotations
 
 import hashlib
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import json
 import os
 import re
@@ -315,6 +318,9 @@ JUDGEMENT_MODULES = (
     "harness/policy.py",
     "harness/guard.py",
     "harness/db.py",
+    # db imports the verification schema at module level; keep that judgement
+    # dependency protected rather than leaving a Worker-editable closure gap.
+    "harness/verification_contract.py",
     "harness/tasks.py",
     "harness/states.py",
     "harness/cli.py",
@@ -2492,6 +2498,8 @@ def _acquire_source_cas(root: Path, expected: str):
     honor the same maintenance/serialization policy; it is not an OS lock on
     arbitrary editors.  Worker UID cannot write this trusted lock directory.
     """
+    if fcntl is None:
+        raise PromotionError("POSIX source lock unavailable; promotion is refused")
     directory = root / "_workspace" / "promotions"
     directory.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(directory / "source-cas.lock",
