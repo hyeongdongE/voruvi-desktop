@@ -72,3 +72,57 @@ regular files copied), stored under
 `C:/Dev/.artifacts/voruvi-ime-boundary-launch-20261118/`. It does not share a
 mutable database with the original process. Actual Provider workers and schedule
 timers remain disabled in that QA launch. The installation is unchanged.
+
+## Rapid editing validation of the corrected version
+
+2026-11-18, starting at `e2befa9`. No production app code changed in this pass.
+The same shared exercise now runs against both a new conversation and the editor
+of an existing completed conversation, in the browser and the actual Electron
+app with an isolated synthetic profile. It checks these 13 checkpoints:
+
+1. Rapid continuous Korean sentence composition.
+2. Twenty consecutive composition/Backspace cycles.
+3. Repeated held Backspace keydown.
+4. Korean insertion in the middle of a sentence.
+5. Replacing a selected Korean phrase with another phrase.
+6. Forward Delete at the middle caret.
+7. Backspace of a selection, preserving adjacent characters.
+8. Reducing an unfinished syllable and cancelling it without losing committed text.
+9. Mixed English, numbers, Korean, spaces and a Shift+Enter newline.
+10. Background refresh preserving a nonterminal caret.
+11. Resuming Korean composition at that retained caret.
+12. Selecting and erasing the entire draft.
+13. Typing `프로젝트` afresh after erasing.
+
+Every checkpoint asserts the complete expected text, focus and expected caret.
+Background snapshots are also injected while composition is active. Tests assert
+the composing node stays attached and existing plan/message/project/grant data
+does not change. No Send action is used during editing and no real Provider is
+available to the synthetic native transport.
+
+An initial helper measured a DOM handle acquired before an idle redraw; a later
+measurement could observe an already detached old handle. This produced false
+identity/focus/selection failures. Measurement now captures the actual node at
+compositionstart and resolves focus/caret/selection directly in one synchronous
+page evaluation. Text, position, history and dispatch assertions were retained.
+This was a test observation correction, not an application behavior fix.
+
+Fresh results:
+
+- Browser regression: **61 PASS / 0 FAIL / 0 SKIP**.
+- The two new edit scenarios repeated three times: **2/2 PASS on each run**.
+  These are reruns, not six additional distinct tests.
+- Actual Electron: **13/13 checkpoints in each of new and follow-up editors**,
+  with complete screenshots visually checked. Existing schedule/check/restart
+  regression also passes; real Provider calls **0**, page errors **0**.
+- Existing installed app, running QA windows and user profiles were not touched;
+  no build or installation was performed. The current correction needs no
+  additional app restart for these test-only changes.
+
+Evidence files outside tracked source:
+`C:/Dev/.artifacts/voruvi-ime-editing-20261118-regression.log`,
+`C:/Dev/.artifacts/voruvi-ime-editing-20261118-repeat.log`, and
+`C:/Dev/.artifacts/voruvi-ime-editing-20261118/native/native-results.json`.
+Native captures: `korean-editing-new.png` and `korean-editing-follow-up.png` in
+that native directory. This validates Chromium IME automation and event ordering;
+it does not certify every Windows physical keyboard/IME configuration.

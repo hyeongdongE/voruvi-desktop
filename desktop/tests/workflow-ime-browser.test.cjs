@@ -1,5 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {setup,seedWorkflow}=require('./helpers/workspace-fixture.cjs');
+const {exercise}=require('./helpers/korean-editing.cjs');
+for(const followup of [false,true])test(`rapid Korean editing, deletion and middle replacements in ${followup?'follow-up':'new conversation'} preserve draft and history`,async()=>{
+ const {browser,page,errors}=await setup();try{
+  if(followup)await seedWorkflow(page);else await page.locator('[data-action=local-new]').first().click();
+  const before=await page.evaluate(()=>JSON.stringify({plans:__local.plans,sessions:__local.sessions,projects:__local.projects}));
+  const result=await exercise(page,{refresh:()=>page.evaluate(()=>__emit())});assert.equal(result.checkpoints.length,13);
+  assert.equal(await page.evaluate(()=>JSON.stringify({plans:__local.plans,sessions:__local.sessions,projects:__local.projects})),before);
+  assert.equal(await page.evaluate(()=>__calls.some(c=>['local.workflow.start','local.session.send','local.workflow.configure','plan.preview'].includes(c.action))),false);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
 test('continuous Korean syllable commits keep the same editor through end/start and the final input event',async()=>{
  const {browser,page,errors}=await setup();try{
   await page.locator('[data-action=local-new]').first().click();
