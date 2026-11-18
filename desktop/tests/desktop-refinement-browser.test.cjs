@@ -37,13 +37,15 @@ test('attention updates outside search, opens the exact approval with the keyboa
    b.state='WAITING_APPROVAL';b.runId='current-run';b.approval={requestId:'current-request',runId:b.runId,title:'선택한 파일 수정',detail:'Synthetic permission request'};
    q.state='WAITING_APPROVAL';q.runId='private-run';q.approval={requestId:'private-request',runId:q.runId,title:'PRIVATE_APPROVAL'};__emit();
   });
-  const attention=page.getByTestId('local-attention');await attention.waitFor();assert.equal(await attention.locator('button').count(),2);assert.doesNotMatch(await attention.innerText(),/PRIVATE_APPROVAL|SECRET_OTHER_PROJECT/);
-  const opener=attention.locator('button').first();await opener.focus();await opener.press('Enter');
+  const attention=page.getByTestId('local-attention');await page.waitForFunction(()=>document.querySelectorAll('.local-attention-row').length===2);
+  assert.equal(await attention.locator('.local-attention-row').count(),2);assert.equal(await attention.locator('[data-action=local-attention-scope]').count(),1);assert.doesNotMatch(await attention.innerText(),/PRIVATE_APPROVAL|SECRET_OTHER_PROJECT/);
+  const opener=attention.locator('.local-attention-row[data-value=b]');assert.equal(await opener.getAttribute('data-project-id'),'p');assert.equal(await opener.getAttribute('data-run-id'),'current-run');assert.equal(await opener.getAttribute('data-request-id'),'current-request');await opener.focus();await opener.press('Enter');
   await page.getByTestId('local-approval').waitFor();await page.waitForFunction(()=>document.querySelector('#local-approval')===document.activeElement);
   assert.equal(await page.getByTestId('local-approve').getAttribute('data-request-id'),'current-request');
   assert.equal(await page.getByTestId('local-approve').getAttribute('data-run-id'),'current-run');
   await page.evaluate(()=>{const b=__local.sessions.find(s=>s.id==='b');b.approval.runId='stale-run';__emit();});
-  await page.waitForFunction(()=>document.querySelectorAll('[data-testid=local-attention] button').length===1);
+  await page.waitForFunction(()=>document.querySelectorAll('.local-attention-row').length===1);
+  assert.equal(await attention.locator('.local-attention-row[data-value=b]').count(),0);assert.equal(await attention.locator('.local-attention-row[data-value=a]').count(),1);
   assert.equal(await page.evaluate(()=>__calls.some(x=>['local.session.approve','local.session.send','local.session.create','local.workflow.start'].includes(x.action))),false);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
@@ -94,11 +96,11 @@ test('companion settings preview is local, explicitly scoped and never offers re
 test('attention remains reachable with many long titles and a collapsed navigation rail',async()=>{
  const {browser,page,errors}=await setup();try{
   await page.evaluate(()=>{for(let i=0;i<14;i++)__local.sessions.push({...__local.sessions[0],id:'failed-'+i,state:'FAILED',title:'아주 긴 작업 이름과 오류 확인 '.repeat(12)});__emit();});
-  const attention=page.getByTestId('local-attention');await attention.waitFor();
-  assert.equal(await attention.locator('button').count(),14);
+  const attention=page.getByTestId('local-attention');await page.waitForFunction(()=>document.querySelectorAll('.local-attention-row').length===14);
+  assert.equal(await attention.locator('.local-attention-row').count(),14);assert.equal(await attention.locator('[data-action=local-attention-scope]').count(),1);
   const shape=await attention.locator('.local-attention-list').evaluate(n=>({height:n.clientHeight,scroll:n.scrollHeight,width:n.clientWidth,content:n.scrollWidth}));assert.ok(shape.height<=180);assert.ok(shape.scroll>shape.height);assert.ok(shape.content<=shape.width+1);
   await page.getByTestId('sidebar-toggle').click();await page.waitForFunction(()=>document.querySelector('.local-sidebar').classList.contains('collapsed'));
-  const row=attention.locator('button').first();assert.ok(await row.getAttribute('aria-label'));await row.click();
+  const row=attention.locator('.local-attention-row[data-value=failed-0]');assert.ok(await row.getAttribute('aria-label'));assert.equal(await row.getAttribute('data-project-id'),'p');await row.click();
   await page.waitForFunction(()=>document.querySelector('[data-testid=local-conversation]')?.dataset.sessionId==='failed-0');
   assert.equal(await page.evaluate(()=>__calls.some(x=>['local.session.send','local.session.approve','local.session.stop'].includes(x.action))),false);assert.deepEqual(errors,[]);
  }finally{await browser.close();}

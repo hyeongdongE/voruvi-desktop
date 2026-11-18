@@ -29,10 +29,15 @@ call or external customer-data transfer was performed.
 
 The preceding broad desktop run recorded **970 PASS, 3 FAIL, 1 SKIP** across 974
 cases. The three approval-attention test failures reproduce with the pre-schedule
-renderer snapshot; they remain unresolved. The icon-generation SKIP passed in a
+renderer snapshot; they were unresolved at that baseline. The icon-generation SKIP passed in a
 separate run after supplying the existing bundled rasterizer. A Python regression
 run recorded **119 PASS / 1 intentional POSIX-only SKIP** on Windows. These runs
 overlap and must not be added together as distinct test cases.
+
+The later approval-alert test reconciliation, including the current verification
+result, is recorded in [APPROVAL_ATTENTION_REGRESSION.md](APPROVAL_ATTENTION_REGRESSION.md).
+Its final full desktop run on 2026-11-18 passed **974 tests, 0 FAIL, 0 SKIP**;
+the earlier baseline figures above remain historical results.
 
 Isolated native Electron/IPC/SQLite verification completed schedule preview,
 consent, pause/resume, due execution, independent checks and restart across 12

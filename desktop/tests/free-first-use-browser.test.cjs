@@ -64,10 +64,13 @@ test('short screens keep the first request input in view alongside preparation',
   // Wait for the actual controls and inspect their current attached nodes.
   await page.getByTestId('workflow-message').waitFor({state:'visible'});
   await page.getByTestId('workflow-send').waitFor({state:'visible'});
-  const box=await page.getByTestId('workflow-message').evaluate(n=>{const b=n.getBoundingClientRect();return {y:b.y,bottom:b.bottom,height:b.height};});
-  assert.ok(box.height>0&&box.y>=0&&box.bottom<=512,'The first request must be visible without searching below the introduction');
-  const send=await page.getByTestId('workflow-send').evaluate(n=>{const b=n.getBoundingClientRect();return {y:b.y,bottom:b.bottom,height:b.height};});assert.ok(send.height>0&&send.y>=0&&send.bottom<=512,'The send action must stay visible too');
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  // Wait for font/layout readiness, then measure both controls in one frame.
+  // Separate evaluations could straddle a queued snapshot render.
+  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+  const frame=await page.evaluate(()=>{const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {y:r.y,bottom:r.bottom,height:r.height};};return {box:rect('#workflow-message'),send:rect('[data-testid=workflow-send]'),overflow:document.documentElement.scrollWidth>innerWidth+1};});
+  assert.ok(frame.box.height>0&&frame.box.y>=0&&frame.box.bottom<=512,'The first request must be visible without searching below the introduction: '+JSON.stringify(frame));
+  assert.ok(frame.send.height>0&&frame.send.y>=0&&frame.send.bottom<=512,'The send action must stay visible too: '+JSON.stringify(frame));
+  assert.equal(frame.overflow,false);
  }finally{await browser.close();}
 });
 

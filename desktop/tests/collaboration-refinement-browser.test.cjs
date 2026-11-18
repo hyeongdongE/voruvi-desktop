@@ -14,8 +14,11 @@ test('attention expands across projects explicitly and opens the exact failed se
 });
 
 async function diff(page){
- await page.evaluate(()=>{const invoke=aiSupervisor.invoke;aiSupervisor.invoke=async(a,p)=>{if(a==='local.git'){__calls.push({action:a,payload:p});return {ok:true,data:{git:true,files:[{path:'src/login.js',status:' M'}],diff:window.__diff||'--- a/src/login.js\n+++ b/src/login.js\n@@ -1 +1 @@\n-before\n+after',worktrees:[]}};}return invoke(a,p);};});
+  await page.evaluate(()=>{window.__diffFreshnessNode=null;const invoke=aiSupervisor.invoke;aiSupervisor.invoke=async(a,p)=>{if(a==='local.git'){__calls.push({action:a,payload:p});return {ok:true,data:{git:true,files:[{path:'src/login.js',status:' M'}],diff:window.__diff||'--- a/src/login.js\n+++ b/src/login.js\n@@ -1 +1 @@\n-before\n+after',worktrees:[]}};}const result=await invoke(a,p);if(a==='local.snapshot'&&p?.freshnessOnly)window.__diffFreshnessNode=document.querySelector('.local-diff');return result;};});
  await page.locator('#local-detail-open').click();await page.locator('.local-technical>summary').click();await page.locator('.local-diff').waitFor();
+  // Opening details schedules a freshness read and a later render. Select only
+  // after that response has actually replaced the old DOM, rather than sleeping.
+  await page.waitForFunction(()=>window.__diffFreshnessNode&&!window.__diffFreshnessNode.isConnected);
 }
 async function selectDiff(page){await page.locator('.local-diff').evaluate(n=>{const range=document.createRange();range.selectNodeContents(n);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);});}
 
@@ -32,7 +35,7 @@ test('selected diff prepares a follow-up draft without replacing text, transmitt
 test('diff feedback rejects a changed diff and keeps the existing draft intact',async()=>{
  const {browser,page}=await setup();try{
   await page.getByTestId('local-message').fill('Do not replace this.');await diff(page);await selectDiff(page);await page.evaluate(()=>window.__diff='DIFFERENT CURRENT DIFF');
-  await page.locator('[data-action=product-diff-feedback]').click();assert.equal(await page.getByTestId('local-message').inputValue(),'Do not replace this.');assert.deepEqual(await noExecution(page),[]);
+  await page.locator('[data-action=product-diff-feedback]').click();await page.locator('.local-session-error[role=alert]').filter({hasText:'파일 변경이 달라졌어요. 현재 내용을 다시 선택해 주세요.'}).waitFor();assert.equal(await page.getByTestId('local-message').inputValue(),'Do not replace this.');assert.deepEqual(await noExecution(page),[]);
  }finally{await browser.close();}
 });
 

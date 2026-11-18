@@ -74,8 +74,11 @@ and one in `refinement.test.cjs` (expects the old `local-approval-open` action;
 current sidebar uses `local-attention-open`). Current rerun and a staged pre-task
 renderer snapshot both yield 10 PASS / the same 3 FAIL. Tests were not deleted or
 weakened, and the existing sidebar implementation was not modified. The whole
-desktop suite therefore is **not claimed all-green**. Whether those old tests or
-the current consolidated attention UX should change is a separate follow-up.
+desktop suite therefore was **not all-green at that point**. The subsequent
+reconciliation kept the current consolidated attention UX and approval checks,
+updated the test contracts and render-readiness barriers, and verified the full
+desktop suite at **974 PASS / 0 FAIL / 0 SKIP**. See
+`docs/development/APPROVAL_ATTENTION_REGRESSION.md` for the final evidence.
 
 Evidence directory: `C:/Dev/.artifacts/voruvi-schedules-20261118/`. Contains
 pre-edit source copies, task-only diff, broad/targeted logs, pre-task comparison,
@@ -87,5 +90,6 @@ harness status (`no such table: goals`) remain pre-existing local-session issues
 no operational database was initialized to bypass them.
 
 Next scope: reconcile the three existing attention tests against the intended
-approval UX; a separate future contract is required for scheduled mutable inputs.
+approval UX (subsequently reconciled in
+`docs/development/APPROVAL_ATTENTION_REGRESSION.md`); a separate future contract is required for scheduled mutable inputs.
 Do not silently relax the exact-fingerprint guard to accept changing files.

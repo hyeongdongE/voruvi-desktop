@@ -14,12 +14,16 @@ test('composer gives the next action without changing existing send guards or co
  s.local.sessions.push({...v,id:'parallel',state:'RUNNING'});assert.equal(ui.sendGuidance(s,v).action,'local-workspace-info');s.local.sessions.pop();v.state='WAITING_APPROVAL';v.approval={requestId:'request',runId:'run'};assert.equal(ui.sendGuidance(s,v).action,'local-approval-open');assert(ui.sendReason(s,v));assert.doesNotMatch(ui.page(s),/class="local-send-checks"/);assert.match(ui.page(s),/id="local-consent"[^>]*disabled/);assert.match(ui.sendGuidance(s,v).reason,/승인을 기다려요/);
 });
 test('pending approval navigation stays visible outside search, isolated to current project, and never approves',async()=>{
- const {ui,root,state:s,session:v}=fixture();s.localSearch='no match';s.localGroups={codex:true};v.state='WAITING_APPROVAL';v.runId='run';v.approval={requestId:'request',runId:'run',title:'TEST approval',detail:'TEST file operation'};s.local.sessions.push({...v,id:'foreign',projectId:'other',title:'SECRET_OTHER_PROJECT'});
- const html=ui.sidebar(s);assert.match(html,/data-action="local-approval-open"/);assert.match(html,/승인 대기 1/);assert.doesNotMatch(html,/SECRET_OTHER_PROJECT/);
+ const {ui,root,state:s,session:v}=fixture();s.localSearch='no match';s.localGroups={codex:true};v.state='WAITING_APPROVAL';v.runId='run';v.approval={requestId:'request',runId:'run',title:'TEST approval',detail:'TEST file operation'};s.local.projects.push({id:'other',name:'Private project',path:'C:/TEST/private'});s.local.sessions.push({...v,id:'foreign',projectId:'other',title:'SECRET_OTHER_PROJECT'});
+ const html=ui.sidebar(s);assert.match(html,/data-action="local-attention-open"/);assert.match(html,/data-project-id="p"/);assert.match(html,/data-run-id="run"/);assert.match(html,/data-request-id="request"/);assert.match(html,/승인 대기 1/);assert.doesNotMatch(html,/SECRET_OTHER_PROJECT|data-action="local-approve"/);
  const calls=[];let focused=0;s.localSessionId=null;const originalDraft=s.localInputs.s;const controller=ui.wire({state:s,call:async(action,payload)=>{calls.push({action,payload});return {git:false,files:[],worktrees:[]};}},{},()=>{});
  root.document.querySelector=()=>({scrollIntoView(){},focus(){focused++;}});
- await controller.handlers['local-approval-open']({dataset:{value:'s'}});assert.equal(focused,1);assert.equal(s.localSessionId,'s');assert.equal(s.localInputs.s,originalDraft);assert.equal(s.localConsents.s,undefined);assert.equal(calls.filter(c=>c.action==='local.session.approve'||c.action==='local.session.send').length,0);
- s.localSessionId=null;await controller.handlers['local-approval-open']({dataset:{value:'foreign'}}).catch(()=>{});assert.equal(s.localSessionId,null);
+ const data={value:'s',projectId:'p',runId:'run',requestId:'request'},before=JSON.stringify(s.local);
+ await controller.handlers['local-attention-open']({dataset:data});assert.equal(focused,1);assert.equal(s.localSessionId,'s');assert.equal(s.localInputs.s,originalDraft);assert.equal(s.localConsents.s,undefined);assert.equal(JSON.stringify(s.local),before);
+ for(const patch of [{value:'foreign',projectId:'other'},{projectId:'other'},{runId:'old-run'},{requestId:'old-request'},{runId:undefined},{requestId:undefined}]){
+  s.localSessionId=null;await assert.rejects(()=>controller.handlers['local-attention-open']({dataset:{...data,...patch}}));assert.equal(s.localSessionId,null);assert.equal(focused,1);assert.equal(s.localInputs.s,originalDraft);assert.equal(JSON.stringify(s.local),before);
+ }
+ assert.equal(calls.filter(c=>/^local\.(session\.(approve|send|create|stop)|workflow\.(start|configure)|plan\.(approve|retry))$/.test(c.action)).length,0);
 });
 test('readiness rejects oversized input and explains global capacity without changing the draft',()=>{
  const {ui,state:s,session:v}=fixture();s.localInputs.s='x'.repeat(100001);assert.equal(ui.sendGuidance(s,v).action,'local-message-focus');assert.match(ui.page(s),/요청을 100,000자 이내로 입력/);assert.equal(s.localInputs.s.length,100001);
