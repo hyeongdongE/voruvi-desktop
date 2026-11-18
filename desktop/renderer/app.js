@@ -2,7 +2,7 @@
   'use strict';const I=globalThis.SupervisorI18n||{text:v=>v,fragment:v=>v,labels:v=>v,html:(s,...v)=>s.reduce((o,p,i)=>o+p+(i<v.length?v[i]:''),'')};
   const M=globalThis.SupervisorModel,C=globalThis.SupervisorComponents;
   const appNode=document.getElementById('app'),dialogRoot=document.getElementById('dialog-root');
-  let previousDialog=null,returnFocus=null,composing=false,rendering=false,localChangeNumber=0;const pending=new Set(),chatScrolls=new Map(),inputPositions=new Map(),approvalScrolls=new Map(),disclosures=new Map();
+  let previousDialog=null,returnFocus=null,composing=false,compositionFinish=null,rendering=false,localChangeNumber=0;const pending=new Set(),chatScrolls=new Map(),inputPositions=new Map(),approvalScrolls=new Map(),disclosures=new Map();
   function render(s){
     if(composing)return;
     document.documentElement.lang=globalThis.SupervisorI18n?.language||'en';
@@ -167,8 +167,14 @@
     else if(event.key==='Tab'&&s.dialog){const nodes=[...dialogRoot.querySelectorAll('button:not(:disabled),input,select,textarea,[tabindex="0"]')];const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
   });
   document.addEventListener('compositionstart',event=>{
-    if(event.target.matches('input,textarea,[contenteditable="true"]'))composing=true;});
-  document.addEventListener('compositionend',event=>{if(composing){try{onInput(event);}finally{composing=false;render(s);}}});
+    if(event.target.matches('input,textarea,[contenteditable="true"]')){if(compositionFinish!==null)cancelAnimationFrame(compositionFinish);compositionFinish=null;composing=true;}});
+  document.addEventListener('compositionend',event=>{if(composing){
+    try{onInput(event);}finally{
+      if(compositionFinish!==null)cancelAnimationFrame(compositionFinish);
+      // Windows may still send final input or start the next syllable in this native event batch.
+      compositionFinish=requestAnimationFrame(()=>{compositionFinish=null;composing=false;render(s);});
+    }
+  }});
   document.addEventListener('focusout',event=>{if(!rendering&&event.target.dataset.localChange)requestAnimationFrame(()=>render(s));});
   document.addEventListener('dragover',event=>{event.preventDefault();});
   document.addEventListener('drop',event=>{

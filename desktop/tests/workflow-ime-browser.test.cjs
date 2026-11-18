@@ -1,5 +1,24 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {setup,seedWorkflow}=require('./helpers/workspace-fixture.cjs');
+test('continuous Korean syllable commits keep the same editor through end/start and the final input event',async()=>{
+ const {browser,page,errors}=await setup();try{
+  await page.locator('[data-action=local-new]').first().click();
+  const result=await page.evaluate(()=>{
+   const n=document.getElementById('workflow-message');n.focus();const connected=[];
+   for(const value of ['프','프로','프로젝','프로젝트']){
+    n.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));n.value=value;
+    n.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,inputType:'insertCompositionText',data:value.at(-1)}));
+    n.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:value.at(-1)}));connected.push(n.isConnected);
+    // Windows can deliver the final native input before the next composition begins.
+    n.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:value.at(-1)}));
+   }
+   return {connected,value:document.getElementById('workflow-message').value};
+  });
+  assert.deepEqual(result.connected,[true,true,true,true],'compositionend must not synchronously replace the native editor');
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.equal(await page.getByTestId('workflow-message').inputValue(),'프로젝트');await page.evaluate(()=>__emit());assert.equal(await page.getByTestId('workflow-message').inputValue(),'프로젝트');assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
 for(const followup of [false,true])test(`Korean IME keeps the ${followup?'follow-up':'new request'} composer connected across composition and background updates`,async()=>{
  const {browser,page,errors}=await setup();try{
   if(followup)await seedWorkflow(page);else await page.locator('[data-action=local-new]').first().click();
