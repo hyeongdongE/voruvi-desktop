@@ -25,7 +25,7 @@ class LocalSchedules{
  view(){return structuredClone(this.list());}
  get(id){const s=this.list().find(v=>v.id===id);if(!s)throw fail('예약을 다시 선택해 주세요.');return s;}
  capacity(){return this.list().length<200&&this.list().filter(s=>s.state!=='ARCHIVED').length<20;}
- ready(){if(this.r.closed||this.r.storageError||this.stopped)throw fail('앱과 저장소 상태를 확인해 주세요.');}
+ ready(){if(this.r.closed||this.r.upgradeQuiescing||this.r.storageError||this.stopped)throw fail('앱과 저장소 상태를 확인해 주세요.');}
  async current(projectId,workflowId,inputPaths){
   const p=await this.r.prepareReusable({projectId,workflowId,...(inputPaths?{inputPaths}:{})}),source=this.r.composition.plan(p.sourcePlanId),g=this.r.composition.workflowGrant(projectId,p.provider);
   if((this.r.data.sessions||[]).some(s=>s.previousProcessAlive||s.projectId===projectId&&this.r.active.has(s.id)))throw fail('이전 AI 작업의 종료를 먼저 확인해 주세요.','PREVIOUS_PROCESS_RUNNING');
@@ -129,7 +129,7 @@ class LocalSchedules{
   s.revision++;return true;
  }
  tick(){return this.serial(async()=>{
-  if(this.r.closed||this.r.storageError||this.stopped)return;
+  if(this.r.closed||this.r.upgradeQuiescing||this.r.storageError||this.stopped)return;
   let changed=false;for(const s of this.list()){
    if(await this.settle(s))changed=true;
    if(s.state!=='ACTIVE'||s.occurrence&&!terminal.has(s.occurrence.status))continue;

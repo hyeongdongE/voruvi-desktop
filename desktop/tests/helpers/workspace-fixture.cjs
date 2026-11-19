@@ -11,7 +11,7 @@ async function setup(){const browser=await chromium.launch({headless:true}),page
    if(action==='local.session.stop'){const s=state.sessions.find(s=>s.id===payload.sessionId);s.state='INTERRUPTED';s.approval=null;s.approvals=[];data=structuredClone(s);window.__emit();}
    if(action==='local.session.approve'){const s=state.sessions.find(s=>s.id===payload.sessionId);s.state='RUNNING';s.approval=null;s.approvals=[];data=structuredClone(s);window.__emit();}
    if(action==='local.clipboard.write'){window.__clipboard=payload.text;data={copied:true};}return {ok:true,data};}};
-  localStorage.setItem('aiSupervisor.localUi.v1',JSON.stringify({projectId:'p',sessionId:'a',groups:{}}));
+  if(!localStorage.getItem('aiSupervisor.localUi.v1'))localStorage.setItem('aiSupervisor.localUi.v1',JSON.stringify({projectId:'p',sessionId:'a',groups:{}}));
  });await page.goto('https://workspace.test/index.html');await page.getByTestId('local-message').waitFor();return {browser,page,errors};}
 async function seedWorkflow(page){
  const {fixture,checks}=require('../final-report-fixture.cjs'),{p}=fixture();p.projectId='p';p.goal='로그인 오류를 수정하고 화면 안내를 정리해 주세요';p.createdAt='2026-11-16T00:00:00Z';p.completedAt='2026-11-16T00:01:12Z';checks(p,'NOT_RUN');

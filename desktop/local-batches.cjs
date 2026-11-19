@@ -72,7 +72,7 @@ class LocalBatches{
   return {...i};
  }
  view(){return this.list().map(b=>{const usage=budget(this.r.data,b),items=b.items.map(i=>{const v=this.itemView(i);return usage.attempts==='UNKNOWN'&&v.state==='VERIFIED'?{...v,state:'ATTENTION',reason:'실행 연결 기록을 확인하지 못했어요. 완료 여부를 다시 확인해 주세요.'}:v;}),attention=items.filter(i=>i.state==='ATTENTION').length,verified=items.filter(i=>i.state==='VERIFIED').length,state=['RUNNING','PAUSED','STOPPING','STOPPED'].includes(b.state)?b.state:attention?'ATTENTION':verified===items.length?'COMPLETED':'ATTENTION';return {...b,items,state,attention,verified,...usage,actualBilledUSD:'UNKNOWN'};});}
- wake(){if(this.scheduled||!this.r.data||this.r.closed||this.r.storageError||!this.list().some(b=>b.state==='RUNNING'))return;this.scheduled=true;setImmediate(()=>{this.scheduled=false;this.serial(()=>this.pump()).catch(error=>{this.lastError=error.message;});});}
+ wake(){if(this.scheduled||!this.r.data||this.r.closed||this.r.upgradeQuiescing||this.r.storageError||!this.list().some(b=>b.state==='RUNNING'))return;this.scheduled=true;setImmediate(()=>{this.scheduled=false;this.serial(()=>this.pump()).catch(error=>{this.lastError=error.message;});});}
  async pump(){
   if(this.r.closed||this.r.storageError)return;const b=this.list().find(b=>b.state==='RUNNING');if(!b)return;
   const active=b.items.find(i=>['STARTING','RUNNING'].includes(i.state));

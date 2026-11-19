@@ -1,9 +1,12 @@
 # AI Company / AI Supervisor — clean source snapshot
 
 This is the SAME monorepo, not a new application or a forked execution engine.
-Read [Windows development setup](docs/development/CLEAN_SNAPSHOT_WINDOWS.md) and
-[migration status](docs/mvp/CLEAN_SNAPSHOT_STATUS.md) before the older operational
-handoffs. Original AGENTS.md, source and tests remain unchanged.
+Read the [current guide](README.md), [desktop setup](desktop/README.md), and
+[documentation index](docs/README.md) first. The
+[original Windows setup](docs/development/CLEAN_SNAPSHOT_WINDOWS.md) and
+[migration status](docs/mvp/CLEAN_SNAPSHOT_STATUS.md) describe the earlier snapshot
+stage. Agent instructions and operational authority remain intact; source and
+tests continue to evolve through Git.
 
 This repository starts a NEW source-only history. No Ubuntu operational database,
 customer project, Vault, credentials, Root Evidence, installed CLI or historical

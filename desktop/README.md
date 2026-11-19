@@ -1,102 +1,153 @@
-# Voruvi desktop: first use
+# Voruvi desktop
 
-Voruvi's personal features are free. A connected AI provider may charge separately;
-installing Voruvi does not include an AI subscription or API credit.
+AI conversations, task progress, file review, checks, and project knowledge in
+one workspace. Personal features are free; connected AI usage may cost extra.
+No provider subscription or API credit is included.
 
-1. Open Voruvi and choose the folder you want to work in. Only choose a folder
-   you intend to make available to the connected AI.
-2. Check your AI connection. The preparation checklist lets you explicitly choose
-   Codex or Claude Code. If installation or login is needed, open **Settings →
-   Connections** and use that provider's official instructions. Do not paste
-   passwords or authentication tokens into a conversation.
-3. Select **Back to your work** to return to the request you were writing.
-4. Write a request, or choose **Summarize materials** / **Find improvements**.
-   Examples only fill an empty draft; they do not run the AI or grant permissions.
-   They clear the request's full-access option and set a no-file-change condition
-   for post-run checks. This condition detects changes after execution; it does
-   not prevent all writes or replace the provider's existing permissions.
-5. Review the project's execution scope and how results will be checked before
-   starting. Sending a request is a separate deliberate action.
-6. Read the result and its actual check status. An AI response finishing is not
-   proof that checks passed. Continue in the same conversation for follow-up work;
-   use **New conversation** only when you want a separate conversation.
+## First use
 
-English is the default interface; Korean is available under Settings. Existing
-conversations, knowledge, data export and individual safety controls remain free.
+1. Choose the project folder you intend to work in.
+2. Check **Settings → Connections** for Codex or Claude Code. Install and sign in
+   through the provider's official flow if needed. Never paste a password or
+   authentication token into a conversation.
+3. Start a conversation with the desired AI. Review the project's scope once;
+   existing individual action approvals still apply.
+4. Describe the task and send it. Example prompts only fill an empty draft; they
+   do not execute work or grant access. Their no-file-change check is a
+   post-execution condition, not a replacement for execution permissions.
+5. Read the answer and actual check status. Expand **Work process** for agent
+   activity. Continue here for follow-up work; **New conversation** creates a
+   separate item.
+6. Open the result's **Files** and **Checks** actions to inspect the work.
 
-The source UI verification uses a separate test profile. It does not install or
-upgrade the main application, and synthetic completed records do not demonstrate
-real AI task completion.
+English is the default interface; Korean is available in Settings.
 
-## Historical development fixture notes
+### Editing and checking
 
-The following describes the early Company fixture and its development harness,
-not the capabilities of the current local AI conversation interface.
+Open a supported changed text file, edit it, and explicitly save. If another
+program changes it, compare **your draft** with **the current file** before
+saving. You can copy your draft before reopening. Saving does not automatically
+run AI or checks. A confirmed save remains confirmed if a later status refresh
+fails; refreshing does not submit the save again.
 
-This is one Electron shell over existing Knowledge Gateway contracts. It is a
-development installer, not a proved native Company execution sandbox. Native
-local drafts and selected UTF-8 Raw/Candidate references work offline. Company
-HTTP writes are restricted to a marker-identified disposable development fixture.
-No Provider, payment, independent Review or promotion is enabled.
+The check terminal runs the task's approved command contract, not arbitrary
+commands. It distinguishes current running/stopping/failed/passed/outdated states
+from historical output. A stop request is not confirmed OS process termination.
 
-## Reproducible developer build
+The editor supports bounded UTF-8 files and rejects unsafe paths and stale save
+tickets. Private recovery copies stay outside project Git. Same-volume save
+requirements and manual recovery-file retention remain current limitations.
 
-Use a dedicated Windows build folder outside the WSL checkout. Download the
-Python 3.13.16 x64 embeddable archive from the official pinned URL in
-`tools/stage_windows.py`; the staging script checks its official SHA-256.
-Run the script with `--repository`, `--output`, and `--python-archive` absolute
-paths. Then run `npm ci --no-audit --no-fund` in the output directory. If the npm
-install-script policy blocks Electron's official download, explicitly run
-`node node_modules/electron/install.js` in that same build directory. Run
-`npm test`, `npm run pack`, then `npm run dist`. No Administrator is required.
+### Scheduled repeats
 
-`tools/backend-files.json` is the exact source allowlist. Generated runtime,
-dependencies, release files, local profiles, source ZIP, customer/operating DBs
-and Vaults are excluded from Git. The resulting engine manifest records all
-source hashes. The bundled Python ._pth excludes ambient site/PYTHONPATH.
+Prepare a schedule from an independently verified saved method. Choose a
+daily/weekly time and maximum attempts, review the scope, and explicitly confirm
+automatic AI execution. Scheduling is free; connected AI usage remains separate.
 
-Installed users need no Python, Node, Git, WSL, Docker or development server.
-The app starts its private stdio engine and stops its own child on close.
-Local state belongs to Electron userData/local-profile; partial or replaced
-profiles fail closed. Windows inherited ACLs are not credential-isolation proof.
-The installer is unsigned development software; clean Windows certification,
-updater, membership/OAuth and native isolated execution remain blocked.
+Schedules are checked about every 30 seconds while the app/execution host runs.
+They do not enable background operation or OS startup by themselves. Missed/busy
+slots are not replayed. At most 30 attempts within 30 days are allowed. Pause
+prevents future occurrences; stopping an active task is separate.
 
-## Native developer acceptance harness
+The prepared input/configuration fingerprint is pinned. Changed files, grants,
+checks, role definitions, or time zone require fresh preview and consent.
+Full-access methods cannot be scheduled. Uncertain restarts or failed checks pause
+the schedule. New files and retries are not silently accepted.
 
-### Scheduled verified repeats
+## Source map
 
-In a project with an independently verified saved method, open **Scheduled
-repeats** below the request options. Select the saved method, daily/weekly time
-and maximum runs; review the scope and explicitly confirm automatic AI execution.
-Scheduling is free. Connected AI usage remains separate; launch counts are not
-currency or internal model-call limits. Existing tool approvals still apply.
+| Path | Responsibility |
+| --- | --- |
+| `main.cjs`, `preload.cjs`, `security.cjs` | Electron entry point and restricted IPC |
+| `local-runtime.cjs`, `local-composition.cjs` | Sessions, tasks, orchestration, durable state |
+| `local-verification*.cjs` | Approved checks and result freshness |
+| `local-editor.cjs`, `local-file-review.cjs` | File review, conflict detection, explicit saves |
+| `execution-*.cjs` | Opt-in independent host, local connection, guarded handover |
+| `renderer/` | UI, English/Korean text, styles, brand assets |
+| `tests/` | Source tests and separate native acceptance scripts |
+| `tools/` | Windows staging and backend-inventory verification |
 
-Schedules run only while Voruvi is running, checked about every 30 seconds. They
-do not enable background operation, register startup tasks, or replay missed/busy
-slots. The current host time zone is pinned; DST follows the host's local-clock
-rules. Each schedule allows at most 30 attempts within 30 days. Pause stops future
-occurrences; use the existing task Stop for an already dispatched run.
+Generated `resources/`, `node_modules/`, and `release/` directories are excluded
+from Git. Stage a current runtime before launching or packaging a fresh checkout.
+An old generated engine does not establish that backend code is current.
 
-This initial safe version pins the exact prepared file/configuration fingerprint.
-Changed files, grant, checks, role manifests or time zone require a new preview and
-consent. It does not silently accept new monthly files or changes made by a prior
-run. Full-access methods cannot be scheduled. Uncertain restart, failed checks or
-stale evidence pause execution without an automatic retry. A surviving previous
-AI process blocks new scheduled dispatch. History is preserved; scheduling stops
-before existing task-history capacity is exhausted.
+## Tests
 
-`tests/native_schedules.cjs` uses an isolated profile, actual Electron/IPC/SQLite
-and Python verification, with explicitly synthetic planning and protocol-shaped
-workers. Set `PLAYWRIGHT_MODULE` and `SCHEDULE_CAPTURE_DIR`. It never calls a real
-Provider, installs a package or modifies the user's main installation.
+After installing the locked dependencies, run from this directory:
 
-`tests/native_e2e.cjs` requires PLAYWRIGHT_MODULE (installed Playwright path),
-AI_SUPERVISOR_E2E_EXE (installed executable), AI_SUPERVISOR_E2E_WORK (private test
-folder), AI_SUPERVISOR_WSL_REPOSITORY and optional AI_SUPERVISOR_WSL_DISTRO.
-It runs real installed UI/private RPC/Knowledge and a disposable existing Company
-HTTP fixture, never an operational endpoint. Output is under WORK/results.
-Native OS dialog results are substituted by the test harness; processing and
-server authorization are real. This developer test requires WSL; installed
-local-user product features do not. Fixture exchange credentials remain private
-in pipes/password inputs, and only sanitized action-stage diagnostics are logged.
+```powershell
+npm test
+```
+
+This runs `tests/*.test.cjs` at concurrency 2. Browser cases need Playwright and
+Chromium; icon reproduction needs Sharp. `PLAYWRIGHT_MODULE` is needed when
+Playwright is not locally resolvable; `ICON_SHARP_MODULE` explicitly enables the
+icon reproduction case even when Sharp is installed locally. For example:
+
+```powershell
+$env:PLAYWRIGHT_MODULE = 'C:/path/to/node_modules/playwright'
+$env:ICON_SHARP_MODULE = 'C:/path/to/node_modules/sharp'
+npm test
+```
+
+Missing dependencies can cause skips or failures; report them explicitly.
+`native_*.cjs` acceptance scripts are separate from the default test glob and
+require their documented environment and isolated profiles. For example,
+`native_workspace.cjs` uses real SQLite/Git/file/check operations with synthetic
+initial AI workers. This is not real-provider E2E or external-user validation.
+The earlier `native_e2e.cjs` targets a disposable Company HTTP fixture and may need
+WSL; ordinary local desktop use does not.
+
+From the repository root, focused Python packaging checks are:
+
+```powershell
+python -m unittest tests.test_desktop_bundle -v
+```
+
+## Windows staging and packaging
+
+Use a new build folder outside the checkout and installed user profile. Download
+the pinned Python 3.13.16 x64 embeddable archive from the official URL in
+`tools/stage_windows.py`. Its SHA-256 is verified before staging.
+
+From the repository root:
+
+```powershell
+python desktop/tools/stage_windows.py --repository C:/path/to/repository --output C:/path/to/new-build --python-archive C:/path/to/python-3.13.16-embed-amd64.zip
+Set-Location C:/path/to/new-build
+npm ci --no-audit --no-fund
+npm test
+npm run pack
+# Optional installer candidate; this does not install it
+npm run dist
+```
+
+If local npm policy prevents Electron's install script, review that policy before
+explicitly running `node node_modules/electron/install.js` in the staged folder.
+Do not bypass security controls automatically.
+
+`tools/backend-files.json` is the backend allowlist. The manifest records source
+hashes; `verify-engine-bundle.cjs` rejects missing, extra, or stale backend bytes
+before packaging. Do not bypass this gate by copying an old bundle.
+
+The package embeds Python. Real local AI work also needs its supported provider
+CLI/authentication and the task's project tools; Git/worktree operations need Git.
+Ordinary desktop use does not require Docker, WSL, or a development HTTP server.
+Build success does not demonstrate installation, upgrade safety, actual AI quality,
+or signed release acceptance.
+
+## Data and execution boundaries
+
+Local state belongs to `userData/local-profile`. Keep test profiles separate and
+preserve existing profiles rather than resetting them to repair a test. Provider
+authentication, operational databases, private knowledge, and test captures are
+not source files.
+
+Default execution remains embedded; independent execution is opt-in. Updates must
+respect active work, attached unsaved drafts, ownership leases, and engine identity.
+This is not an unrestricted background service or general automatic updater.
+
+Personal-software/tool-factory modules remain experiments. Real Problem-to-Tool
+Provider evaluation requires explicit allowance; CLI sign-in or UI consent does
+not create an evaluation budget. Payments, managed credits, enterprise access
+control, and public remote deployment are not enabled.

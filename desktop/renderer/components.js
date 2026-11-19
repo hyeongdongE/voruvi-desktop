@@ -90,6 +90,7 @@
   }
   function dialogs(s){
     if(s.startupPending||s.startupFailure||s.status?.engine&&s.status.engine.state!=='RUNNING')return '';
+    if(s.dialog==='local-editor')return root.SupervisorWorkspace?.dialog(s)||'';
     if(s.dialog==='local-approval-preview')return root.SupervisorApproval?.dialog(s)||'';
     if(s.dialog==='local-worktree-remove')return I.html`<div class="dialog-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h1 id="dialog-title">이 작업 공간을 정리할까요?</h1><p>이 앱이 만든 Worktree 폴더를 삭제합니다. 변경 파일 또는 실행 중인 세션이 있으면 거부합니다. Git 브랜치는 유지합니다.</p><pre>${e(s.localRemoval?.path)}</pre><div class="actions">${button('dialog-close',I.text('취소'))}${button('local-remove-confirm',I.text('변경 없는 Worktree 정리'))}</div></section></div>`;
     if(!s.dialog)return '';

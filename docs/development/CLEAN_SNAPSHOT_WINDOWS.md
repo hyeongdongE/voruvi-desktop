@@ -1,5 +1,10 @@
 # Windows11 development from Clean Snapshot A
 
+> Historical migration-stage guide. For current desktop tests and packaging,
+> start with [desktop/README.md](../../desktop/README.md). Remote availability in
+> this record reflects its original date; the [snapshot notice](../../SNAPSHOT_NOTICE.md)
+> records subsequent Git authorization.
+
 Same monorepo, new source-only Git history. No production store or credential is
 included. This setup is documented, NOT executed on Windows/WSL in this session.
 Use the exact tar SHA256 and root commit in the final private migration report.

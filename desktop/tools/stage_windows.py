@@ -71,6 +71,9 @@ def stage(repository,output,archive):
     (engine/'manifest.json').write_text(json.dumps(dict(python_version=VERSION,python_official_source=URL,python_archive_sha256=SHA256,sources=manifest),indent=2)+'\n',encoding='utf-8')
     for name in ('package.json','package-lock.json'):
         shutil.copyfile(repository/'desktop'/name,output/name)
+    (output/'tools').mkdir()
+    for name in ('verify-engine-bundle.cjs','backend-files.json'):
+        shutil.copyfile(repository/'desktop/tools'/name,output/'tools'/name)
     for source in (repository/'desktop').glob('*.cjs'):shutil.copyfile(source,output/source.name)
     stage_playground(repository,output)
     shutil.copytree(repository/'desktop/renderer',output/'renderer')

@@ -55,7 +55,7 @@ class LocalPRFollowups{
  async beforeDispatch(s){const p=this.r.data.plans?.find(p=>p.id===s.planId);if(!p?.followup)return;const w=this.get(p.followup.id);if(this.stopping.has(w.id)||!['STARTING','RUNNING'].includes(w.state))throw fail('후속 작업을 중단했어요.');const prior=this.controllers.get(w.id),controller=prior||new AbortController();if(!prior)this.controllers.set(w.id,controller);try{await this.confirmRemote(w);this.r.composition.permissionFor(p);}finally{if(!prior)this.controllers.delete(w.id);}}
  schedule(w){clearTimeout(this.timers.get(w.id));if(this.r.closed)return;const timer=setTimeout(()=>this.check({followupId:w.id}).catch(()=>{}),60000);timer.unref?.();this.timers.set(w.id,timer);}
  check({followupId}){return this.serial(async()=>{
-  await this.r.init();const w=this.get(followupId);if(this.stopping.has(w.id)||w.state!=='WATCHING'||this.r.closed||this.r.storageError)return structuredClone(w);
+  await this.r.init();const w=this.get(followupId);if(this.stopping.has(w.id)||w.state!=='WATCHING'||this.r.closed||this.r.upgradeQuiescing||this.r.storageError)return structuredClone(w);
   const controller=new AbortController();this.controllers.set(w.id,controller);w.state='CHECKING';await this.r.persist();this.r.broadcast();
   try{
    if(Date.parse(w.expiresAt)<=Date.now())throw fail('24시간 확인 범위가 끝났어요. 필요하면 다시 준비해 주세요.');
