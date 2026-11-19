@@ -1,3 +1,6 @@
 node_modules/
 resources/
 release/
+
+# Local test transcripts are generated output, not app source.
+integrated-tests.txt

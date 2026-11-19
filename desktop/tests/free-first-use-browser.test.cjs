@@ -14,13 +14,13 @@ test('empty first launch has one folder action and concise steps without creatin
  }finally{await browser.close();}
 });
 
-test('preparation exposes explicit provider selection and preserves request without granting or executing',async()=>{
+test('preparation retains the selected AI and preserves the request without granting or executing',async()=>{
  const {browser,page,errors}=await setup();try{
-  await page.evaluate(()=>{Object.assign(__local.providers.find(v=>v.provider==='codex'),{available:false,authenticated:false});__emit();});await entry(page);
-  await page.getByTestId('workflow-message').fill('Keep this exact request.');
-  const picker=page.getByTestId('workflow-ready-provider');assert.equal(await picker.inputValue(),'codex');await picker.selectOption('claude');
+  // The fixture opens a Claude conversation. New conversation must retain it.
+  await entry(page);await page.getByTestId('workflow-message').fill('Keep this exact request.');
+  assert.equal(await page.locator('#workflow-ready-provider,#workflow-provider').count(),0);
+  assert.match(await page.locator('.workflow-ready').innerText(),/Claude Code/);
   assert.equal(await page.getByTestId('workflow-message').inputValue(),'Keep this exact request.');
-  assert.equal(await page.getByTestId('workflow-provider').inputValue(),'claude');
   assert.equal(await page.getByTestId('workflow-setup-open').count(),1);
   assert.deepEqual(await writes(page),[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}

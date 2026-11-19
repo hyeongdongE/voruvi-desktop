@@ -41,20 +41,19 @@ test('each state offers at most one main action, and the failure action only dra
  for(const status of ['PASS','NOT_RUN','STALE']){const x=plan(status),c=x.root.SupervisorWorkflow.page(x.s,x.p).match(/<section class="final-verification[\s\S]*?<\/section>/)[0];assert.ok((c.match(/class="btn primary"/g)||[]).length<=1,status);}
 });
 
-test('first setup: no check is preselected, two separate consents are required and a new choice clears them',async()=>{
+test('first setup: no check is preselected, combined consent is required and a new choice clears it',async()=>{
  const root=load(),s={localProjectId:'p',local:{projects:[{id:'p',name:'Sample',path:'C:/TEST'}],providers:[{provider:'codex',available:true,authenticated:true}],sessions:[],plans:[]}},calls=[];
  const ui=root.SupervisorWorkflow.wire(s,{render(){},call:async(a,b)=>{calls.push({a,b});return a==='local.workflow.inspect'?{testCandidates:[{source:'package.json scripts.test',command:'node --test',argv:['node','--test']}]}:{};},refresh:async()=>{}});
  const entry=root.SupervisorWorkflow.page(s);assert.match(entry,/data-testid="workflow-ready"/);assert.match(entry,/허용 범위 정하기/);
  await ui.handlers['workflow-setup-open']();await new Promise(r=>setTimeout(r,0));
- let html=root.SupervisorWorkflow.page(s);assert.match(html,/아직 고르지 않았어요/);assert.match(html,/data-testid="workflow-consent-send"(?![^>]*checked)/);assert.match(html,/data-testid="workflow-consent-change"(?![^>]*checked)/);
+ let html=root.SupervisorWorkflow.page(s);assert.match(html,/검사하지 않은 결과로 표시/);assert.equal(s.workflowInputs.p.noCheck,true);assert.match(html,/data-testid="workflow-consent"(?![^>]*checked)/);assert.doesNotMatch(html,/workflow-consent-send|workflow-consent-change/);
  assert.match(html,/data-testid="workflow-configure"[^>]*disabled/);
- ui.input({dataset:{workflowInput:'consentSend'},checked:true});ui.input({dataset:{workflowInput:'consentChange'},checked:true});
- assert.match(root.SupervisorWorkflow.page(s),/data-testid="workflow-configure"[^>]*disabled/,'a check choice is still required');
- await assert.rejects(ui.handlers['workflow-configure'](),/확인하는 방법/);
+ ui.input({dataset:{workflowInput:'consent'},checked:true});
+ assert.doesNotMatch(root.SupervisorWorkflow.page(s),/data-testid="workflow-configure"[^>]*disabled/,'unchecked mode is explicitly disclosed by default');assert.equal(calls.some(c=>c.a==='local.workflow.configure'),false);
  ui.handlers['workflow-test-candidate']({dataset:{value:'0'}});const w=s.workflowInputs.p;
  assert.equal(w.consentSend||w.consentChange||w.consent,false,'choosing a check clears earlier consent');
- ui.input({dataset:{workflowInput:'consentSend'},checked:true});assert.match(root.SupervisorWorkflow.page(s),/data-testid="workflow-configure"[^>]*disabled/,'one consent is not enough');
- ui.input({dataset:{workflowInput:'consentChange'},checked:true});assert.doesNotMatch(root.SupervisorWorkflow.page(s),/data-testid="workflow-configure"[^>]*disabled/);
+ ui.input({dataset:{workflowInput:'consentSend'},checked:true});assert.match(root.SupervisorWorkflow.page(s),/data-testid="workflow-configure"[^>]*disabled/,'an obsolete partial-consent event cannot authorize the unified control');
+ ui.input({dataset:{workflowInput:'consent'},checked:true});assert.doesNotMatch(root.SupervisorWorkflow.page(s),/data-testid="workflow-configure"[^>]*disabled/);
  await ui.handlers['workflow-configure']();const c=calls.find(x=>x.a==='local.workflow.configure');
  assert.equal(c.b.consent,true);assert.equal(JSON.stringify(c.b.testArgv),'["node","--test"]');assert.equal(Object.hasOwn(c.b,'consentSend'),false,'stored grant format is unchanged');
 });

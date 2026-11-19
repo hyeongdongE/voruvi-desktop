@@ -158,3 +158,36 @@
 .schedule-record li{margin-block:8px}
 .local-workspace .workflow-entry:has(.schedule-panel[open]) .workflow-intro{display:none}
 .local-workspace .workflow-reuse:has(>.schedule-panel[open]){max-height:none;overflow:visible}
+
+/* File review stays within the existing optional work-details panel. */
+.local-file-list .local-file-select{min-width:0;flex:1;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;background:transparent;color:var(--text);padding:4px 6px;font:inherit;min-height:30px;border-radius:5px}
+.local-file-list .local-file-select[aria-pressed=true]{background:var(--surface);box-shadow:inset 2px 0 var(--accent);font-weight:600}
+.local-file-list .local-file-select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.local-detail-panel{overflow-x:hidden}
+.local-technical .local-detail-tabs{flex-wrap:wrap;padding:0;min-width:0}
+.local-technical .local-detail-tabs .btn{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.local-review-back{padding:0 18px 12px}
+.local-review-back>.btn{font-size:12px;min-height:30px;background:transparent}
+.local-detail-body{box-sizing:border-box;max-width:100%}
+.local-chat-shell .local-diff{box-sizing:border-box;max-width:100%;min-width:0}
+@media(max-width:1100px){
+ .local-chat-body:has(>.local-detail-panel)>.local-conversation{display:none}
+ .local-chat-body>.local-detail-panel{position:static;width:100%;max-width:none;flex:1;border-left:0}
+}
+
+.local-file-list .local-file-select{justify-content:flex-start}
+.local-file-kind{flex:0 0 60px;font-size:11px;color:var(--text-3);padding-top:7px;overflow-wrap:anywhere}
+
+.workspace-editor{width:min(960px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;display:flex;flex-direction:column;gap:10px}
+.workspace-editor textarea{min-height:200px;height:48dvh;resize:vertical;white-space:pre;overflow:auto;font-family:var(--font-mono,monospace);font-size:13px;line-height:1.6;tab-size:2}
+.workspace-editor .actions{flex-wrap:wrap}.workspace-path{overflow-wrap:anywhere;min-width:0}
+.workspace-command{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.workspace-terminal-output{max-height:40dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--border);border-radius:8px;font-size:12px}
+.workspace-terminal .actions{display:flex;flex-wrap:wrap;gap:8px}.workspace-terminal article{padding:12px 0;border-bottom:1px solid var(--border)}
+
+.workspace-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.workspace-editor label,.workspace-check-state{font-weight:600}.workspace-file-comparison h2{font-size:14px;margin:0 0 8px}.workspace-file-comparison pre{max-height:16dvh;margin:0 0 8px}
+.workspace-terminal .workspace-check-state{margin:8px 0;font-size:14px}.workspace-terminal [data-check-state="FAIL"]{color:var(--danger,#b42318)}
+.workspace-terminal [data-check-state="PASS"]{color:var(--pass,var(--text))}.workspace-terminal details{margin-top:8px}
+
+.workspace-editor:has(.workspace-file-comparison) textarea{height:24dvh;min-height:110px}

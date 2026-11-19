@@ -5,7 +5,7 @@ function setup(){const root=load(),s={localProjectId:'p',local:{projects:[{id:'p
  const call=async(a,b)=>{calls.push({a,b});return a==='local.workflow.inspect'?{testCandidates:[{source:'test',command:'node --test',argv:['node','--test']}]}:{};};
  return {root,s,calls,w:root.SupervisorWorkflow.wire(s,{render(){},call,refresh:async()=>{}}),local:root.SupervisorLocal.wire({state:s,call},{},()=>{})};}
 async function prepare(x){await x.w.handlers['workflow-setup-open']();await new Promise(setImmediate);x.w.handlers['workflow-test-candidate']({dataset:{value:'0'}});}
-function agree(x){x.w.input({dataset:{workflowInput:'consentSend'},checked:true});x.w.input({dataset:{workflowInput:'consentChange'},checked:true});}
+function agree(x){x.w.input({dataset:{workflowInput:'consent'},checked:true});}
 const saveButton=x=>x.root.SupervisorWorkflow.page(x.s).match(/<button[^>]*data-testid="workflow-configure"[^>]*>/)?.[0];
 
 test('project round trips clear both ephemeral consents and keep drafts and saved project records',async()=>{
@@ -36,9 +36,9 @@ test('formatting a real command remains valid and changing it clears prior conse
  await x.w.handlers['workflow-configure']();assert.equal(JSON.stringify(x.calls.find(c=>c.a==='local.workflow.configure').b.testArgv),'["node","--test"]');
 });
 test('ready checklist accepts only a consented grant for the current root and supported provider',()=>{
- const grant={version:1,root:'C:/TEST',provider:'codex',consent:true,permission:'MANUAL',testArgv:[]};
+ const grant={id:'grant',version:1,root:'C:/TEST',provider:'codex',consent:true,permission:'MANUAL',testArgv:[]};
  const valid=setup();valid.s.local.projects[0].workflow=grant;const before=JSON.stringify(grant);assert.doesNotMatch(valid.root.SupervisorWorkflow.page(valid.s),/data-testid="workflow-ready"/);assert.equal(JSON.stringify(grant),before);
- for(const patch of [{consent:false},{consent:undefined},{root:'C:/OTHER'},{root:''},{provider:'other'},{revokedAt:'2026-10-27'}]){const x=setup();x.s.local.projects[0].workflow={...grant,...patch};assert.match(x.root.SupervisorWorkflow.page(x.s),/data-testid="workflow-ready"/,JSON.stringify(patch));}
+ for(const patch of [{id:undefined},{id:''},{consent:false},{consent:undefined},{root:'C:/OTHER'},{root:''},{provider:'other'},{revokedAt:'2026-10-27'}]){const x=setup();x.s.local.projects[0].workflow={...grant,...patch};assert.match(x.root.SupervisorWorkflow.page(x.s),/data-testid="workflow-ready"/,JSON.stringify(patch));}
  const windows=setup();windows.s.local.projects[0].workflow={...grant,root:'c:\\test\\'};assert.doesNotMatch(windows.root.SupervisorWorkflow.page(windows.s),/data-testid="workflow-ready"/);
 });
 
