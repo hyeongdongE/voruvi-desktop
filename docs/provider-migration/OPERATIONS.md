@@ -14,6 +14,34 @@ Create the first logical session when none exists:
 python -m company session init "<goal>" --provider codex
 ```
 
+### Missing or incompatible operational state
+
+`company bootstrap`, `company session bootstrap`, and `harness status` observe
+existing state. Bootstrap no longer implicitly creates Company tables or changes
+SQLite journal mode. A source checkout can legitimately have no operational
+session/goal; this is separate from desktop conversations.
+
+- `UNINITIALIZED` and a nonzero exit mean no matching session/store/schema exists.
+  Read the reported reason. Create a real Company session explicitly with the
+  `session init` command above only when that operational work is intended. If a
+  real Harness goal is required, `python -m harness goal new "<real objective>"`
+  uses its existing write/migration path; do not create one merely to obtain a
+  green status. Existing task/authority gates still apply.
+- `INCOMPATIBLE_SCHEMA` means existing tables cannot supply the required view.
+  Stop automatic retries. Preserve the DB and associated WAL state, compare a
+  private disposable copy with `company_session/store.py`'s schema or the Harness
+  schema/migrations, and validate the supported operational upgrade before
+  applying it to the original through its authority path. There is no universal
+  repair command for arbitrary partial Company tables; `session init` is not a
+  repair instruction for that condition.
+- Corruption and unrelated I/O errors are not converted into success or silently
+  repaired. Do not delete the database, directly edit authority rows, fabricate
+  past decisions, or relax adoption/source-integrity checks to clear a diagnostic.
+
+An initialized normal session retains its previous payload and resume behavior.
+Missing-state diagnostics preserve the original database bytes and never grant
+execution or promotion authority.
+
 Checkpoint using the JSON shape in `docs/provider-migration/checkpoint.example.json`:
 
 ```bash

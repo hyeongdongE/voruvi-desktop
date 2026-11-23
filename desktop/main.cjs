@@ -63,6 +63,7 @@ async function invoke(action,payload){
  if(action.startsWith('local.')){
   await resolveExecutionMode();
   if(company||(!independentExecution&&host.state!=='RUNNING'))throw new BoundaryError('로컬 엔진 준비 상태를 확인하세요.',503);
+  if(action==='local.storage.inspect')return require('./recovery-storage.cjs').inspectRecovery(stateDir);
   if(action==='local.clipboard.write'){clipboard.writeText(payload.text);return {copied:true};}
   if(action==='local.link.open'){await shell.openExternal(new URL(payload.url).href);return {opened:true};}
   if(localResetNeeded&&!independentExecution){const previous=localHost;await previous?.shutdown();if(localHost===previous){localHost=null;localResetNeeded=false;}}

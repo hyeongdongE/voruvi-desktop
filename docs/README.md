@@ -5,6 +5,7 @@ Start with the [project README](../README.md) and
 
 ## Current desktop work
 
+- [Current readiness, first-use prerequisites and remaining acceptance](development/CURRENT_READINESS.md)
 - [Unified workspace specification](superpowers/specs/2026-11-19-voruvi-unified-workspace.md)
 - [Workspace implementation and verification record](superpowers/plans/2026-11-19-unified-workspace-delivery.md)
 - [Simplified conversation setup](superpowers/plans/2026-11-18-conversation-setup.md)

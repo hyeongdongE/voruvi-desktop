@@ -30,6 +30,7 @@ terms, and separate charges still apply.
 
 ## Start here
 
+- [Current readiness and what sign-in does and does not provide](docs/development/CURRENT_READINESS.md)
 - [Desktop first use, tests, and build guide](desktop/README.md)
 - [Documentation index](docs/README.md)
 - [Repository instructions for development](AGENTS.md)

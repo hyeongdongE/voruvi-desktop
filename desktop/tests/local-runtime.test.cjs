@@ -5,7 +5,7 @@ async function fixture(t,Runtime){
  let revision=0,value={projects:[],sessions:[],worktrees:[]};const workers=[];
  const store=async(method,p={})=>{if(method==='local.state.read')return {revision,value:structuredClone(value)};assert.equal(p.revision,revision);value=structuredClone(p.value);return {revision:++revision};};
  const make=()=>{const w=new EventEmitter();w.sent=[];w.send=m=>{w.sent.push(m);if(m.type==='stop')setImmediate(()=>w.emit('exit',0));};w.kill=()=>w.emit('exit',1);workers.push(w);return w;};
- const r=new LocalRuntime({store,stateDir:folder,createWorker:make,providers:async()=>[{provider:'codex',available:true,authenticated:true,path:process.execPath,version:'TEST'},{provider:'claude',available:true,authenticated:true,path:process.execPath,version:'TEST'}]});
+ const r=new LocalRuntime({store,stateDir:folder,createWorker:make,providers:async()=>[{provider:'codex',available:true,authenticated:true,path:process.execPath,version:'TEST'},{provider:'claude',available:true,authenticated:true,authMethod:'API_KEY',path:process.execPath,version:'TEST'}]});
  await r.init();const p=await r.addProject(folder);return {r,p,folder,workers,store,make};
 }
 test('late completion cannot overwrite an interrupted run and approval is single use',async t=>{
@@ -13,6 +13,12 @@ test('late completion cannot overwrite an interrupted run and approval is single
  await f.r.send({sessionId:s.id,text:'한글',consent:true});const w=f.workers[0];w.emit('message',{kind:'approval',requestId:'a',title:'command',detail:'echo TEST'});await f.r.idle();
  await f.r.approve({sessionId:s.id,runId:s.runId,requestId:'a',allow:false});await assert.rejects(()=>f.r.approve({sessionId:s.id,runId:s.runId,requestId:'a',allow:true}));
  await f.r.stop(s.id);w.emit('message',{kind:'terminal',status:'COMPLETED'});w.emit('exit',0);await f.r.idle();assert.equal(s.state,'INTERRUPTED');assert.equal(s.messages[0].text,'한글');
+});
+for(const method of ['SUBSCRIPTION','UNKNOWN',undefined])test(`unsupported Claude auth ${method} is rejected before worker dispatch and leaves the draft session intact`,async t=>{
+ const f=await fixture(t);f.r.providerReader=async()=>[{provider:'claude',available:true,authenticated:true,authMethod:method,path:'NO-REAL-CLI',version:'2.1.302'}];
+ const s=await f.r.createSession({projectId:f.p.id,provider:'claude'});
+ await assert.rejects(()=>f.r.send({sessionId:s.id,text:'Keep this request',consent:true}),/API 키/);
+ assert.equal(f.workers.length,0);assert.equal(s.state,'CREATED');assert.equal(s.messages.length,0);assert.equal(f.r.active.size,0);
 });
 test('distinct working directories run independently; same directory is blocked',async t=>{
  const f=await fixture(t),other=path.join(f.folder,'second');await fs.mkdir(other);const p2=await f.r.addProject(other);

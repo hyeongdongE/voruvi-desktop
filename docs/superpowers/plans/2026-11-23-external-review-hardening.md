@@ -1,5 +1,7 @@
 # External review hardening implementation plan
 
+Current-state update: the later owner-approved remaining-improvements pass applies the 38-rule protection patch and improves startup/readiness diagnostics. Earlier proposal-only and no-install/call statements below retain their historical scope. See [current readiness](../../development/CURRENT_READINESS.md) and [follow-up execution record](2026-11-23-readiness-completion.md).
+
 > **For agentic workers:** Use superpowers:executing-plans inline. A fresh independent reviewer checks the final high-risk diff.
 
 **Goal:** Fix the verified editor and execution-lifecycle defects from the November 23 external review without changing user data, grants, free access, or Provider allowances.

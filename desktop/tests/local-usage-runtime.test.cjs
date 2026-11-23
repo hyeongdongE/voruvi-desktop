@@ -3,7 +3,7 @@ const {LocalRuntime}=require('../local-runtime.cjs'),{codexUsage,claudeUsage}=re
 async function fixture(t){
  const folder=await fs.mkdtemp(path.join(os.tmpdir(),'Usage 한글 '));t.after(()=>fs.rm(folder,{recursive:true,force:true}));let revision=0,value={projects:[],sessions:[],worktrees:[],plans:[]};const workers=[];
  const store=async(method,p={})=>{if(method==='local.state.read')return {revision,value:structuredClone(value)};assert.equal(p.revision,revision);value=structuredClone(p.value);return {revision:++revision};};
- const options={store,stateDir:folder,usageEvidence:'SYNTHETIC',providers:async()=>['codex','claude'].map(provider=>({provider,available:true,authenticated:true,path:'FAKE'})),createWorker:()=>{const w=new EventEmitter();w.send=()=>{};workers.push(w);return w;}};
+ const options={store,stateDir:folder,usageEvidence:'SYNTHETIC',providers:async()=>['codex','claude'].map(provider=>({provider,available:true,authenticated:true,authMethod:'API_KEY',path:'FAKE'})),createWorker:()=>{const w=new EventEmitter();w.send=()=>{};workers.push(w);return w;}};
  const restart=async()=>{let saved=await store('local.state.read');const copy=async(method,p)=>method==='local.state.read'?structuredClone(saved):(saved={revision:p.revision+1,value:structuredClone(p.value)});const r=new LocalRuntime({...options,store:copy});await r.init();return r;};
  const r=new LocalRuntime(options);await r.init();const p=await r.addProject(folder);t.after(async()=>{for(const w of workers)w.emit('exit',0);await r.idle();});return {r,p,workers,options,folder,restart};
 }

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -670,6 +671,21 @@ def cmd_status(args) -> int:
         "next_task": None,
     }
     try:
+        if conn is None:
+            payload.update(state="UNINITIALIZED", ready=False,
+                           reason="HARNESS_STORE_ABSENT",
+                           message="No Harness database exists. No state was created.",
+                           next_step="Review docs/HARNESS.md before explicit operational initialization.")
+            print(json.dumps(payload, ensure_ascii=True, indent=2))
+            return EXIT_HUMAN
+        if conn is not None and not conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='goals'").fetchone():
+            payload.update(state="UNINITIALIZED", ready=False,
+                           reason="HARNESS_SCHEMA_ABSENT",
+                           message="Existing database has no Harness goals. No schema or goal was created.",
+                           next_step="Review docs/HARNESS.md before explicit operational initialization.")
+            print(json.dumps(payload, ensure_ascii=True, indent=2))
+            return EXIT_HUMAN
         goal = (db.active_goal(conn) or db.latest_goal(conn)) if conn else None
         if goal:
             payload["goal"] = {
@@ -691,6 +707,15 @@ def cmd_status(args) -> int:
                     "blocked_by": g.reasons,
                     "open_findings": len(tasks.open_findings(conn, task["id"])),
                 }
+    except sqlite3.OperationalError as error:
+        if not str(error).startswith(("no such table:", "no such column:")):
+            raise
+        payload.update(state="INCOMPATIBLE_SCHEMA", ready=False,
+                       reason="HARNESS_SCHEMA_INCOMPLETE", goal=None, next_task=None,
+                       message="Existing Harness tables cannot provide current status. No schema was changed.",
+                       next_step="Inspect the schema through the documented migration/authority path.")
+        print(json.dumps(payload, ensure_ascii=True, indent=2))
+        return EXIT_FAIL
     finally:
         if conn is not None:
             conn.close()

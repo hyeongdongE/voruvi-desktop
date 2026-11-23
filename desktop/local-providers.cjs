@@ -112,7 +112,9 @@ async function startCodex(config,emit,approval,team){
  })().catch(e=>{terminal({kind:'terminal',status:stopping?'INTERRUPTED':'FAILED',error:safeError(e.message)});return terminateTree(child);});
  return control;
 }
-async function startClaude(config,emit,approval,team){
+async function startClaude(config,emit,approval,team,{authenticate=async binary=>{try{const result=await exec(binary,['auth','status','--json'],{windowsHide:true,timeout:15000,maxBuffer:65536});return providerPolicy.authentication('claude',result.stdout);}catch{return {authenticated:false,method:'UNKNOWN'};}}}={}){
+ const authentication=await authenticate(config.binary);
+ if(!authentication?.authenticated||!['API_KEY','CLOUD_PROVIDER'].includes(authentication.method))throw Object.assign(Error('Claude SDK 연동은 API 키 또는 지원 클라우드 인증이 필요해요. 개인 구독 로그인만으로는 실행하지 않아요.'),{code:'PROVIDER_AUTH_UNSUPPORTED'});
  const proposal=config.proposalOnly===true;
  if(proposal&&(config.collaboration||config.providerSessionId||config.permission?.requested&&config.permission.requested!=='MANUAL'))throw Error('문제 분석에는 기존 세션·협업·작업 권한을 연결할 수 없습니다.');
  const permission=permissions.request('claude',config.permission?.requested||'MANUAL',config.cwd,config.permission?.confirmed),permissionOptions=proposal?require('./problem-provider.cjs').proposalOptions(config.maxBudgetUsd,config.model,config.evaluationScope):permissions.claude(permission);

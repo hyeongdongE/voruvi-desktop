@@ -33,7 +33,26 @@ def _bootstrap(argv: list[str]) -> int:
 
     root = Path(args.root).resolve()
     store = SessionStore(root)
-    state = store.bootstrap(args.session)
+    # Bootstrap is read-only; an observation cannot initialize canonical authority.
+    import sqlite3
+    try:
+        state = store.bootstrap(args.session)
+    except KeyError as error:
+        if error.args != ("no active company session",):
+            raise
+        print(json.dumps({'state': 'UNINITIALIZED', 'ready': False,
+                          'reason': 'SESSION_NOT_FOUND' if args.session else 'NO_ACTIVE_COMPANY_SESSION',
+                          'message': 'No matching Company session exists. Desktop conversations are separate. No operational state was created.',
+                          'next_step': 'Review docs/provider-migration/OPERATIONS.md before explicitly creating an operational session.'}, ensure_ascii=True))
+        return 2
+    except sqlite3.OperationalError as error:
+        if not str(error).startswith(("no such table:", "no such column:")):
+            raise
+        print(json.dumps({'state': 'INCOMPATIBLE_SCHEMA', 'ready': False,
+                          'reason': 'COMPANY_SESSION_SCHEMA_INCOMPLETE',
+                          'message': 'Existing Company session schema is incomplete. No schema was changed.',
+                          'next_step': 'Inspect the documented operational migration path.'}, ensure_ascii=True))
+        return 2
     sid = state["session"]["company_session_id"]
     tasks = state.get("active_tasks", [])
     task = next((t for t in tasks if t.get("id") == args.task_id), None)

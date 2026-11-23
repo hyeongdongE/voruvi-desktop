@@ -2,6 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const policy=()=>require('../local-provider-policy.cjs');
 test('CLI status becomes only bounded authentication enums, not identities or credentials',()=>{
  const {authentication}=policy();
+ assert.deepEqual(authentication('claude','{"loggedIn":true,"authMethod":"api_key_helper","apiKeySource":"PRIVATE-helper-output"}'),{authenticated:true,method:'API_KEY'});
  assert.deepEqual(authentication('codex','Logged in using ChatGPT\nuser@example.test'),{authenticated:true,method:'SUBSCRIPTION'});
  assert.deepEqual(authentication('codex','Logged in using an API key - sk-PRIVATE'),{authenticated:true,method:'API_KEY'});
  assert.deepEqual(authentication('claude',JSON.stringify({loggedIn:true,authMethod:'api_key',email:'PRIVATE',apiKey:'sk-PRIVATE'})),{authenticated:true,method:'API_KEY'});

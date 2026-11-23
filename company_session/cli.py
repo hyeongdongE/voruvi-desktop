@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 from pathlib import Path
 
 from .store import ConflictError, SessionStore
@@ -79,6 +80,12 @@ def main(argv: list[str] | None = None) -> int:
         else:
             result = store.accept_handoff(args.session, args.handoff,
                 provider=args.provider, expected_version=args.version)
+    except sqlite3.OperationalError as exc:
+        if args.command != 'bootstrap' or not str(exc).startswith(('no such table:', 'no such column:')):
+            raise
+        print(json.dumps({'ok': False, 'error': 'INCOMPATIBLE_SCHEMA',
+                          'detail': 'Existing Company session schema is incomplete. No schema was changed. Review the documented migration path.'}, ensure_ascii=True))
+        return 1
     except (ConflictError, KeyError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": getattr(exc, "code", type(exc).__name__),
                           "detail": str(exc)}, ensure_ascii=False))

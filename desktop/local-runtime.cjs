@@ -65,6 +65,7 @@ class LocalRuntime extends EventEmitter{
   if(outgoing.length>100000)throw fail('Mode 지침을 포함한 요청이 전송 한도를 넘었어요. 요청을 줄여 주세요.');
   const sessionPrepared=!s.planId?await this.composition.brain.prepareSession({...s,executionMode:mode},outgoing,text):null,delivered=sessionPrepared?.text||outgoing,deliveryContext=diagnosticContext||sessionPrepared?.diagnostics;
   this.providers=await this.providerReader();const provider=this.providers.find(p=>p.provider===s.provider);if(!provider?.available||!provider.authenticated)throw fail('Provider가 설치되지 않았거나 로그인되지 않았습니다. 연결 상태를 확인하세요.');
+  if(s.provider==='claude'&&!['API_KEY','CLOUD_PROVIDER'].includes(provider.authMethod))throw fail('Claude SDK 연동은 API 키 또는 지원 클라우드 인증이 필요해요. 개인 구독 로그인만으로는 실행하지 않아요.');
   if(!permissions.supported(s.provider,provider.version).includes(permission))throw fail('설치된 Provider에서 이 실행 권한을 확인할 수 없습니다. 매번 확인을 사용하세요.');
   const repairRecord=this.data.plans?.find(p=>p.id===s.planId)?.checks?.tasks?.[s.planTaskId];if(verificationRepairPermit&&verificationLease!==this.composition.verifier.dispatchLease||verificationLease===this.composition.verifier.dispatchLease&&repairRecord?.phase==='REWORKING'&&!verificationRepairPermit)throw fail('자동 수정의 현재 실행 확인이 필요해요.');
   // Reserve synchronously after discovery: two concurrent UI requests cannot pass.

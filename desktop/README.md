@@ -6,6 +6,13 @@ No provider subscription or API credit is included.
 
 ## First use
 
+The installer alone plus browser sign-in is not sufficient. Official provider CLIs
+must be installed/authenticated, a workspace selected and its scope confirmed.
+Python is bundled; Git and project-specific check/build tools are separate.
+The Claude SDK route must use supported API/cloud authentication or explicit
+provider approval; personal-subscription login is not a supported blanket promise.
+See [current readiness](../docs/development/CURRENT_READINESS.md).
+
 1. Choose the project folder you intend to work in.
 2. Check **Settings → Connections** for Codex or Claude Code. Install and sign in
    through the provider's official flow if needed. Never paste a password or

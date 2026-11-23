@@ -17,7 +17,7 @@ const schemas={
  'local.brain.remember':['projectId','title','content','scope','mode','kind','consent'],
  'local.brain.manage':['projectId','candidateId','operation','consent','content'],
  'local.brain.attest':['projectId','candidateId','planId','taskId','verificationId','operation','consent'],
- 'local.clipboard.write':['text'],'local.link.open':['url'],
+ 'local.clipboard.write':['text'],'local.link.open':['url'],'local.storage.inspect':[],
  'local.plan.catalog':[],'local.plan.preview':['projectId','text','preferred','worktreePath','permission','executionMode'],
  'local.plan.save':['planId','version','tasks'],'local.plan.approve':['planId','version','consent','verificationConsent','permissionConfirmed'],
  'local.verify.commands':['planId','version','consent'],'local.verify.configure':['planId','version','value'],'local.verify.run':['planId','version','consent'],'local.verify.stop':['planId','version'],

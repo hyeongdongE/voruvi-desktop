@@ -14,6 +14,7 @@ Trust Boundary:
 """
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -399,6 +400,26 @@ class CandidateLimitTest(unittest.TestCase):
 class PromotionStateTest(unittest.TestCase):
     """'승격 가능 판정' 과 '실제 적용' 을 구분한다."""
 
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.expected = {
+            "evaluated": (evolve.EVALUATED, {"status": "EVALUATED"}),
+            "approved": (evolve.APPROVED, {"verdict": "promote", "applied": False}),
+            "applied": (evolve.APPLIED, {"verdict": "promote", "applied": True}),
+            "rejected": (evolve.REJECTED, {"verdict": "reject"}),
+            "rolled-back": (evolve.ROLLED_BACK, {"rolled_back": "2026-01-01"}),
+        }
+        self.original = {}
+        for ref, (status, fields) in self.expected.items():
+            stage = "rejected" if status == evolve.REJECTED else "promoted"
+            path = self.root / "evolution" / stage / (ref + ".json")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            content = json.dumps({"ref": ref, **fields}).encode()
+            path.write_bytes(content)
+            self.original[path] = content
+
     def test_states_are_defined(self):
         self.assertEqual(
             set(evolve.PROMOTION_STATES),
@@ -407,21 +428,39 @@ class PromotionStateTest(unittest.TestCase):
 
     def test_every_record_resolves_to_a_known_status(self):
         """예전 기록에는 status 필드가 없다 — 읽는 쪽이 유도해야 한다."""
-        found = records.decisions(ROOT)
+        found = records.decisions(self.root)
         self.assertTrue(found, "판정 기록이 없어 검증할 수 없다")
+        self.assertEqual({payload['ref']: status for status, payload in found},
+                         {ref: status for ref, (status, _) in self.expected.items()})
         for status, payload in found:
             with self.subTest(ref=payload.get("ref")):
                 self.assertIn(status, evolve.PROMOTION_STATES)
+        for path, content in self.original.items():
+            self.assertEqual(path.read_bytes(), content)
 
     def test_approved_is_not_applied(self):
         """게이트 통과와 활성 영역 적용은 다른 사건이다."""
-        for status, payload in records.decisions(ROOT):
+        found = records.decisions(self.root)
+        self.assertTrue(found)
+        self.assertEqual({payload['ref'] for payload in records.applied(self.root)}, {'applied'})
+        for status, payload in found:
             with self.subTest(ref=payload.get("ref"), status=status):
                 if status == evolve.APPLIED:
                     self.assertTrue(payload.get("applied"))
                 if status == evolve.APPROVED:
                     self.assertFalse(payload.get("applied"))
                     self.assertEqual(payload.get("verdict"), "promote")
+
+    def test_absent_operational_records_never_imply_approval(self):
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(records.decisions(Path(empty)), [])
+            self.assertEqual(records.applied(Path(empty)), [])
+
+    def test_malformed_record_is_not_silently_ignored(self):
+        path = self.root / 'evolution/promoted/invalid.json'
+        path.write_text('{invalid', encoding='utf-8')
+        with self.assertRaises(json.JSONDecodeError):
+            records.decisions(self.root)
 
     def test_legacy_records_without_status_are_still_readable(self):
         self.assertEqual(

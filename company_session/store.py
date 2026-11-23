@@ -284,6 +284,18 @@ class SessionStore:
             conn.close()
             raise
 
+    def connect_readonly(self) -> sqlite3.Connection:
+        """Observe existing canonical state without schema or journal-mode writes."""
+        conn = sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', timeout=30,
+                               uri=True, factory=_Connection)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute('PRAGMA query_only=ON')
+            return conn
+        except BaseException:
+            conn.close()
+            raise
+
     def active(self, conn: sqlite3.Connection) -> sqlite3.Row | None:
         return conn.execute(
             "SELECT * FROM company_sessions WHERE status='ACTIVE' "
@@ -622,7 +634,11 @@ class SessionStore:
         return version
 
     def bootstrap(self, sid: str | None = None) -> dict:
-        with self.connect() as conn:
+        if not self.path.is_file():
+            raise KeyError("no active company session")
+        with self.connect_readonly() as conn:
+            if not self._table(conn, 'company_sessions'):
+                raise KeyError("no active company session")
             session = (conn.execute("SELECT * FROM company_sessions WHERE company_session_id=?",
                                     (sid,)).fetchone() if sid else self.active(conn))
             if not session:
