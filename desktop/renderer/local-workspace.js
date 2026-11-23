@@ -2,7 +2,7 @@
 'use strict';
 const I=root.SupervisorI18n,e=v=>root.SupervisorModel.escape(v);
 const button=(action,label,disabled=false)=>`<button type="button" class="btn" data-action="${action}" data-testid="${action}" ${disabled?'disabled':''}>${I.text(label)}</button>`;
-function dirty(s){const d=s.localEditor;return !!d&&d.text!==d.original;}
+function dirty(s){const d=s.localEditor;return !!d&&d.text.replaceAll('\r\n','\n')!==d.original.replaceAll('\r\n','\n');}
 function plan(s){return (s.local?.plans||[]).find(p=>p.id===(s.composition?.showPlan?s.composition.planId:s.local?.sessions.find(v=>v.id===s.localSessionId)?.planId));}
 function sameTask(s,d){return !!d?.originPlanId&&plan(s)?.id===d.originPlanId&&s.localProjectId===d.projectId;}
 function dialog(s){
@@ -12,7 +12,7 @@ function dialog(s){
  <p class="workspace-path">${e(s.local?.projects?.find(p=>p.id===d.projectId)?.name||'')} / ${e(d.file)}</p>
  <details class="tech-record"><summary>저장 위치</summary><p class="workspace-path">${e(d.cwd)}</p></details>
  <p class="caption">저장 버튼을 눌러야 파일이 바뀌어요. AI에 전송하지 않으며 저장 전 사본을 보관해요.</p>
- <label for="workspace-editor-text">내가 수정한 내용 <span class="caption">Ctrl+S로 저장</span></label><textarea id="workspace-editor-text" data-workspace-editor="1" spellcheck="false" ${d.saving?'disabled':''} ${d.saved?'readonly':''}>${e(d.text)}</textarea>
+ <label for="workspace-editor-text">내가 수정한 내용 <span class="caption">Ctrl+S로 저장</span></label><textarea id="workspace-editor-text" data-workspace-editor="1" spellcheck="false" ${d.saving?'disabled':''} ${d.saved?'readonly':''}>${/^[\r\n]/.test(d.text)?'\n':''}${e(d.text)}</textarea>
  ${s.local?.editorState==='STOP_CONFIRMATION_PENDING'?I.html`<p role="status">저장 프로세스의 종료를 확인하고 있어요. 확인 전까지 새 실행과 검사를 시작하지 않아요.</p>`:''}
  ${d.error?`<p role="alert">${e(I.text(d.error))}</p>`:''}
  ${d.needsReopen?I.html`<p class="caption">내 수정은 위에 그대로 있어요. 현재 파일과 비교한 뒤 저장해 주세요.</p><div class="actions">${button('workspace-editor-recover','현재 파일과 비교')}${button('workspace-editor-copy',d.copied?'복사했어요':'내 수정 복사')}</div>`:''}

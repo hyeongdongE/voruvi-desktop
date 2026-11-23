@@ -71,7 +71,7 @@ GROUPS = {
             'tests.test_web_organization',
             'tests.test_web_read_model',
             'tests.test_web_task_detail',
-        ], 712),
+        ], 713),
     'boundary': (
         [
             'tests.test_knowledge_dependency_boundary',

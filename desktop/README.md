@@ -37,6 +37,10 @@ from historical output. A stop request is not confirmed OS process termination.
 The editor supports bounded UTF-8 files and rejects unsafe paths and stale save
 tickets. Private recovery copies stay outside project Git. Same-volume save
 requirements and manual recovery-file retention remain current limitations.
+Unicode file/profile paths, original LF/CRLF and UTF-8 BOM are preserved. Mixed
+line endings or a newly pasted BOM are refused rather than silently converted.
+Subdirectory projects keep file selection inside the approved project directory;
+non-Git folders do not receive changed-file editor tickets.
 
 ### Scheduled repeats
 
@@ -91,6 +95,11 @@ npm test
 ```
 
 Missing dependencies can cause skips or failures; report them explicitly.
+The suite has a five-minute test timeout. Python-backed fixtures share
+`TEST_PYTHON`; otherwise they choose the platform's virtual environment and then
+`python` (Windows) or `python3` (POSIX). The legacy `PROPOSAL_TEST_PYTHON` override
+remains supported for proposal-ledger tests. Windows ownership/native-save tests
+are explicitly Windows-only; this does not enable those product operations on WSL.
 `native_*.cjs` acceptance scripts are separate from the default test glob and
 require their documented environment and isolated profiles. For example,
 `native_workspace.cjs` uses real SQLite/Git/file/check operations with synthetic
@@ -146,6 +155,10 @@ not source files.
 Default execution remains embedded; independent execution is opt-in. Updates must
 respect active work, attached unsaved drafts, ownership leases, and engine identity.
 This is not an unrestricted background service or general automatic updater.
+Stale connection metadata is preserved in the private profile during recovery;
+PID reuse is not proof that an execution host is alive. An unavailable host with
+uncertain work remains blocked. The 4,096 normal write-record limit is retained
+to prevent replay; reaching it does not disable authenticated stop/handover.
 
 Personal-software/tool-factory modules remain experiments. Real Problem-to-Tool
 Provider evaluation requires explicit allowance; CLI sign-in or UI consent does

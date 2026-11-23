@@ -45,11 +45,11 @@ test('wrong observed model retains cost, blocks plans and cannot dispatch anothe
  const restart=new ProblemProposalClient({store,grant:g,transport:async()=>{calls++;throw Error('unexpected');}});await assert.rejects(restart.analyze(body('two')));assert.equal(calls,1);
 });
 
-test('native approval revocation survives restart and cancellation never refunds a dispatched hold',async t=>{
+test('native approval revocation survives restart and cancellation never refunds a dispatched hold',{timeout:10000},async t=>{
  let entered,calls=0;const started=new Promise(r=>entered=r),store=ledgerStore(async a=>a==='factory.capabilities'?{capabilities:[{id:'csv.read',version:1}]}:{}),g=grant();
  const client=new ProblemProposalClient({store,grant:g,transport:input=>{calls++;entered();return new Promise((_,reject)=>input.signal.addEventListener('abort',()=>reject(Error('synthetic abort')),{once:true}));}});
  t.after(()=>client.cancel());
- const work=client.analyze(body('revoked'));const rejected=assert.rejects(work);await started;
+ const work=client.analyze(body('revoked'));const rejected=assert.rejects(work);await Promise.race([started,rejected.then(()=>{throw Error('Transport did not start; inspect the test Python/ledger failure.');})]);
  await client.revoke();await rejected;await client.close();
  const state=await store('factory.provider-ledger',{operation:'status',body:{}});assert.equal(state.heldMicroUsd,10000);assert.equal(state.requests[0].actualCost,'UNKNOWN');assert.equal(state.requests[0].failureReason,'GRANT_REVOKED');
  const restart=new ProblemProposalClient({store,grant:g,transport:async()=>{calls++;throw Error('unexpected');}});assert.equal((await restart.snapshot()).available,false);await assert.rejects(restart.analyze(body('after-revoke')));assert.equal(calls,1);

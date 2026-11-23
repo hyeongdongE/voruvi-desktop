@@ -1,5 +1,7 @@
 (function(root){'use strict';root.SupervisorEnglish=Object.freeze({...root.SupervisorEnglish,...{
 "Ctrl+S로 저장":"Ctrl+S to save",
+"붙여 넣은 내용이 파일 형식을 바꿔요. 외부 편집기에서 확인해 주세요.":"The pasted content changes the file format. Check it in an external editor.",
+"줄바꿈 형식이 섞인 파일이에요. 원본을 유지하려면 외부 편집기에서 수정해 주세요.":"This file uses mixed line endings. Use an external editor to preserve its original format.",
 "상태 갱신 중":"Refreshing file status",
 "저장 완료 · 목록을 갱신하고 있어요.":"File saved. Refreshing file status.",
 "파일 상태 확인 중":"Checking file status",

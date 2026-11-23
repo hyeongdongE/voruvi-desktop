@@ -42,7 +42,12 @@ function validDescriptor(d){
 async function descriptor(directory){
  await privatePath(directory);const file=path.join(directory,'endpoint.json');await privatePath(file);const s=await fs.lstat(file);
  if(!s.isFile()||s.nlink!==1||s.size>4096)throw fault('EXECUTION_BAD_ENDPOINT');
- const h=await fs.open(file,'r');try{const opened=await h.stat();if(s.ino!==opened.ino||s.dev!==opened.dev)throw fault('EXECUTION_BAD_ENDPOINT');const bytes=await h.readFile();const after=await h.stat();if(bytes.length>4096||after.size!==s.size||after.mtimeMs!==s.mtimeMs)throw fault('EXECUTION_BAD_ENDPOINT');return validDescriptor(JSON.parse(bytes.toString('utf8')));}finally{await h.close();}
+ const h=await fs.open(file,'r');try{const opened=await h.stat();if(s.ino!==opened.ino||s.dev!==opened.dev)throw fault('EXECUTION_BAD_ENDPOINT');const bytes=await h.readFile();const after=await h.stat();if(bytes.length>4096||after.size!==s.size||after.mtimeMs!==s.mtimeMs)throw fault('EXECUTION_BAD_ENDPOINT');let value;try{value=JSON.parse(bytes.toString('utf8'));}catch{throw fault('EXECUTION_BAD_ENDPOINT');}return validDescriptor(value);}finally{await h.close();}
+}
+// Only called while holding the lifetime owner (and launch mutex when spawning).
+// Preserve the old descriptor; never relax the private-file/link checks to recover.
+async function quarantineEndpoint(directory){
+ try{await privatePath(directory);const file=path.join(directory,'endpoint.json');await privatePath(file);const s=await fs.lstat(file);if(!s.isFile()||s.nlink!==1||s.size>4096)throw fault('EXECUTION_UNSAFE_PROFILE');await fs.rename(file,path.join(directory,'stale-'+hex(16)+'.json'));return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}
 }
 function channel(socket,onMessage,onClose,maxFrame=()=>LIMIT){
  let buffer=Buffer.alloc(0),closed=false;
@@ -81,11 +86,21 @@ class ExecutionServer{
   send({type:'challenge',protocol:PROTOCOL,instance:d.instance,build:this.build,profile:d.profile,maintenance:true,challenge});socket.voruviSend=value=>{if(authenticated&&purpose==='CONTROL')send(value);};
  }
  async dispatchAdmitted(action,payload){const release=this.admit(action,payload);try{return await this.dispatch(action,payload);}finally{release();}}
+ async controlAtCapacity(msg,hash){
+  const stop=msg.action==='service.stop',upgrade=msg.action==='service.upgrade.stopIdle';
+  if(!stop&&!upgrade)return {ok:false,error:{code:'EXECUTION_REQUEST_CAPACITY',message:'실행 기록 보호 한도에 도달했습니다. 작업을 마친 뒤 실행 연결을 다시 시작해 주세요.'}};
+  if(stop?Object.keys(msg.payload).length:Object.keys(msg.payload).sort().join()!=='expectedInstance,expectedRevision'||!/^[a-f0-9]{32}$/.test(msg.payload.expectedInstance)||!Number.isSafeInteger(msg.payload.expectedRevision)||msg.payload.expectedRevision<0)return {ok:false,error:{code:'EXECUTION_BAD_CONTROL',message:'현재 종료 확인 요청을 다시 준비해 주세요.'}};
+  const key=stop?'capacityStop':'capacityUpgrade',previous=this[key];if(previous)return previous.hash===hash?previous.pending:{ok:false,error:{code:'EXECUTION_BUSY',message:'진행 중인 종료 확인을 기다려 주세요.'}};
+  // These two idempotent safety actions can only retire the current host; normal
+  // mutations remain blocked. Never evict a write tombstone to make room.
+  const record={hash};this[key]=record;record.pending=this.dispatchAdmitted(msg.action,msg.payload).then(data=>({ok:true,data}),e=>({ok:false,error:{code:typeof e.code==='string'?e.code:'EXECUTION_STOP_UNCONFIRMED',message:'실행 종료를 확인하지 못했습니다.'}}));
+  const result=await record.pending;if(!result.ok&&this[key]===record)delete this[key];return result;
+ }
  async execute(msg){
   if(this.isRead(msg.action))return this.dispatchAdmitted(msg.action,msg.payload).then(data=>({ok:true,data}),e=>({ok:false,error:{code:typeof e.code==='string'?e.code:'EXECUTION_READ_FAILED',message:typeof e.code==='string'?String(e.message).slice(0,1000):'현재 작업 상태를 확인하지 못했습니다.'}}));
   const hash=createHash('sha256').update(JSON.stringify([msg.action,msg.payload])).digest('hex');let record=this.requests.get(msg.requestId);
   if(record){if(record.hash!==hash)return {ok:false,error:{code:'EXECUTION_REQUEST_CONFLICT',message:'다른 내용의 요청에는 새 실행 확인이 필요합니다.'}};return record.pending||record.result||{ok:false,error:{code:'EXECUTION_OUTCOME_UNKNOWN',message:'기존 요청의 결과를 작업 기록에서 확인해 주세요.'}};}
-  if(this.requests.size>=4096)return {ok:false,error:{code:'EXECUTION_REQUEST_CAPACITY',message:'실행 기록 보호 한도에 도달했습니다. 작업을 마친 뒤 실행 연결을 다시 시작해 주세요.'}};
+  if(this.requests.size>=4096)return this.controlAtCapacity(msg,hash);
   record={hash};this.requests.set(msg.requestId,record);
   record.pending=this.dispatchAdmitted(msg.action,msg.payload).then(data=>({ok:true,data}),e=>({ok:false,error:{code:typeof e.code==='string'?e.code:'LOCAL_OPERATION_FAILED',message:e.code?String(e.message).slice(0,1000):'로컬 작업을 완료하지 못했습니다.',status:e.status||409}}));
   const result=await record.pending,bytes=Buffer.byteLength(JSON.stringify(result));delete record.pending;
@@ -127,4 +142,4 @@ class ExecutionClient extends EventEmitter{
  rejectPending(generation){for(const [id,p] of this.pending)if(p.generation===generation){clearTimeout(p.timer);p.reject(fault('EXECUTION_OUTCOME_UNKNOWN','실행 결과를 아직 확인하지 못했습니다. 같은 요청을 자동으로 다시 실행하지 않습니다.'));this.pending.delete(id);}}
  disconnect(){this.connected=false;this.rejectPending(this.generation);this.socket?.destroy();}
 }
-module.exports={preparePrivateDirectory:prepareDirectory,ExecutionServer,ExecutionClient,privatePath,descriptor,acquireOwnership};
+module.exports={preparePrivateDirectory:prepareDirectory,ExecutionServer,ExecutionClient,privatePath,descriptor,acquireOwnership,quarantineEndpoint};

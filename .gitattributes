@@ -7,6 +7,11 @@
 *.css text eol=lf
 *.html text eol=lf
 *.json text eol=lf
+# Original frozen benchmark hashes were recorded over CRLF bytes. Preserve that
+# exact input contract on every OS; do not regenerate the oracle or its hashes.
+docs/evaluation/beta471/legacy-cases.json text eol=crlf
+docs/evaluation/beta471/legacy-results.json text eol=crlf
+docs/evaluation/beta471/request-contract.json text eol=crlf
 *.toml text eol=lf
 *.yaml text eol=lf
 *.yml text eol=lf

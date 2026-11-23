@@ -17,7 +17,7 @@ class WindowsRegressionProfileTests(unittest.TestCase):
         self.assertEqual([g['collected'] for g in data['groups']],[96,162,141])
         self.assertEqual(data['unique_test_ids'],399)
         self.assertEqual(data['full_T4'],'NOT_RUN')
-        for profile,counts,total in [('expanded',[712],712),('boundary',[14,1],15)]:
+        for profile,counts,total in [('expanded',[713],713),('boundary',[14,1],15)]:
             with self.subTest(profile=profile):
                 result=subprocess.run([sys.executable,'-m','development.windows_regression',
                                        '--profile',profile,'--list'],capture_output=True,text=True)

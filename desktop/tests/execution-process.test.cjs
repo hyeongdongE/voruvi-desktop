@@ -4,7 +4,8 @@ const {spawn}=require('node:child_process'),{stageEngine}=require('./helpers/nat
 const {connectOrLaunch,executionMode}=require('../execution-connection.cjs');
 const alive=pid=>{try{process.kill(pid,0);return true;}catch{return false;}};
 async function wait(fn){for(let i=0;i<100;i++){const v=await fn();if(v)return v;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out');}
-test('detached execution survives UI loss, reconnects, and recovers conservatively after host crash',async t=>{
+const windowsTest=(name,fn)=>test(name,{skip:process.platform!=='win32'?'Windows native ownership/save contract':false},fn);
+windowsTest('detached execution survives UI loss, reconnects, and recovers conservatively after host crash',async t=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'voruvi-host-process-')),stateDir=path.join(root,'profile'),desktop=path.resolve(__dirname,'..'),engine=await stageEngine(desktop,root),worker=path.join(root,'worker.cjs'),entry=path.join(root,'host.cjs'),ui=path.join(root,'ui.cjs');await fs.mkdir(stateDir);
  const config={stateDir,...engine,build:'synthetic-process-test',entry};let client,hostPid,workerPid;const children=[];
  t.after(async()=>{client?.disconnect();for(const child of children)if(child.exitCode===null)child.kill();if(hostPid&&alive(hostPid))process.kill(hostPid);if(workerPid)await wait(()=>!alive(workerPid)).catch(()=>{});await fs.rm(root,{recursive:true,force:true}).catch(()=>{});});

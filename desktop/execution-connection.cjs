@@ -1,6 +1,6 @@
 const fs=require('node:fs/promises'),path=require('node:path'),net=require('node:net');
 const {createHash}=require('node:crypto'),{spawn}=require('node:child_process'),{EventEmitter}=require('node:events');
-const {ExecutionClient,descriptor,acquireOwnership}=require('./execution-service.cjs');
+const {ExecutionClient,descriptor,acquireOwnership,quarantineEndpoint}=require('./execution-service.cjs');
 const error=(code,message)=>Object.assign(Error(message),{code,status:409});
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function buildIdentity({root=__dirname,resources=path.join(root,'resources','engine')}={}){
@@ -13,16 +13,21 @@ async function buildIdentity({root=__dirname,resources=path.join(root,'resources
  await include(path.join(resources,'python'),'python');
  return hash.digest('hex');
 }
+const recoverable=e=>['ENOENT','ECONNREFUSED','ECONNRESET','EPIPE','EXECUTION_BAD_ENDPOINT','EXECUTION_CONNECT_TIMEOUT','EXECUTION_DISCONNECTED','EXECUTION_CONNECTION_CLOSED'].includes(e.code);
+function knownIdle(s){
+ if(!s||s.storageError||s.editorState!=='IDLE'||![s.sessions,s.plans,s.schedules,s.followups,s.batches].every(Array.isArray))return false;
+ if(s.sessions.some(v=>!v||v.previousProcessAlive||!['COMPLETED','FAILED','STOPPED','INTERRUPTED','RECOVERABLE'].includes(v.state))||s.plans.some(v=>!v||v.pendingConversationStart||!['DRAFT','COMPLETED','FAILED','PAUSED','STOPPED'].includes(v.state)||Object.values(v.checks?.tasks||{}).some(c=>!c||c.phase!=='IDLE'||c.force)))return false;
+ return !s.schedules.some(v=>!v||!['PAUSED','ARCHIVED','FINISHED','ATTENTION'].includes(v.state)||v.occurrence&&!['VERIFIED','FAILED','NEEDS_REVIEW','INTERRUPTED'].includes(v.occurrence.status))&&!s.followups.some(v=>!v||!['STOPPED','ATTENTION','REVIEW_READY'].includes(v.state))&&!s.batches.some(v=>!v||!['COMPLETED','STOPPED','FAILED','ATTENTION'].includes(v.state));
+}
 async function executionMode(stateDir,requested,{waitMs=15000}={}){
  if(requested)return {independent:true,attachOnly:false};
  const directory=path.join(path.dirname(stateDir),path.basename(stateDir)+'.execution'),deadline=Date.now()+waitMs;
  do{
-  let lease;try{lease=await acquireOwnership(stateDir);}catch(e){if(e.code!=='EADDRINUSE')throw e;}
+  let lease,probe;try{lease=await acquireOwnership(stateDir);}catch(e){if(e.code!=='EADDRINUSE')throw e;}
   try{
-   let d;try{d=await descriptor(directory);}catch(e){if(e.code!=='ENOENT')throw e;}
-   let live=false;if(d)try{process.kill(d.pid,0);live=true;}catch(e){if(e.code!=='ESRCH')throw e;}
-   if(live){await lease?.close();return {independent:true,attachOnly:true};}
-   if(lease)return {independent:false,attachOnly:false,lease};
+   let d;try{d=await descriptor(directory);}catch(e){if(!recoverable(e))throw e;}
+   if(d){probe=new ExecutionClient({directory,build:d.build});try{await probe.connect();await lease?.close();return {independent:true,attachOnly:true};}catch(e){if(!recoverable(e))throw e;}finally{probe.disconnect();}}
+   if(lease){await quarantineEndpoint(directory);return {independent:false,attachOnly:false,lease};}
   }catch(e){await lease?.close();throw e;}
   await pause(50);
  }while(Date.now()<deadline);
@@ -30,7 +35,19 @@ async function executionMode(stateDir,requested,{waitMs=15000}={}){
 }
 async function connectOrLaunch({stateDir,python,backend,build,attachOnly=false,allowIdleUpgrade=false,entry=path.join(__dirname,'execution-host.cjs')}){
  const directory=path.join(path.dirname(stateDir),path.basename(stateDir)+'.execution'),client=new ExecutionClient({directory,build});
- try{await client.connect();return client;}catch(e){client.disconnect();if(e.code==='EXECUTION_VERSION_MISMATCH'&&allowIdleUpgrade){await require('./execution-update-client.cjs').retireIdleHost({stateDir});attachOnly=false;try{await client.connect();return client;}catch(e){client.disconnect();if(e.code!=='ENOENT')throw e;}}else if(attachOnly||e.code==='EXECUTION_UNSAFE_PROFILE')throw e;}
+ try{await client.connect();return client;}catch(e){
+  client.disconnect();
+  if(e.code==='EXECUTION_VERSION_MISMATCH'){
+   let old;try{old=await descriptor(directory);}catch(f){if(attachOnly||!recoverable(f))throw f;}
+   if(old?.build===build){try{await client.connect();return client;}catch(f){client.disconnect();if(attachOnly||!recoverable(f))throw f;}}
+   else if(old){
+    const previous=new ExecutionClient({directory,build:old.build});let live=false;
+    try{await previous.connect();live=true;}catch(f){if(!recoverable(f))throw f;}finally{previous.disconnect();}
+    if(live){if(!allowIdleUpgrade)throw e;await require('./execution-update-client.cjs').retireIdleHost({stateDir});attachOnly=false;try{await client.connect();return client;}catch(f){client.disconnect();if(!recoverable(f))throw f;}}
+    else if(attachOnly)throw e;
+   }
+  }else if(attachOnly||e.code==='EXECUTION_UNSAFE_PROFILE')throw e;
+ }
  // Kernel-owned Windows named-pipe mutex disappears when its launcher dies.
  // It is a launch lock only and never accepts control commands.
  if(process.platform!=='win32')throw error('EXECUTION_PLATFORM_NOT_VERIFIED','이 운영체제의 독립 실행 연결은 아직 검증하지 않았습니다.');
@@ -39,16 +56,11 @@ async function connectOrLaunch({stateDir,python,backend,build,attachOnly=false,a
  try{await new Promise((resolve,reject)=>{mutex.once('error',reject);mutex.listen(name,()=>{locked=true;resolve();});});}
  catch(e){if(e.code!=='EADDRINUSE')throw e;for(let i=0;i<80;i++){await pause(250);try{await client.connect();return client;}catch(e){client.disconnect();if(e.code==='EXECUTION_VERSION_MISMATCH'||e.code==='EXECUTION_UNSAFE_PROFILE')throw e;}}throw error('EXECUTION_LAUNCH_BUSY','다른 창에서 실행 연결을 준비하고 있습니다.');}
  try{
-  let previous;try{previous=await descriptor(directory);}catch(e){if(e.code!=='ENOENT')throw e;}
-  if(previous){
-   let dead=false;try{process.kill(previous.pid,0);}catch(e){if(e.code==='ESRCH')dead=true;else throw e;}
-   if(!dead){try{await client.connect();return client;}catch(e){if(e.code==='EXECUTION_VERSION_MISMATCH')throw e;throw error('EXECUTION_EXISTING_UNREACHABLE','기존 실행 연결을 확인하지 못했습니다. 실행 중인 작업을 보호하기 위해 새로 시작하지 않습니다.');}}
-  }
-  // Probe the lifetime owner before spawning. The child must acquire it again
-  // itself, so a UI crash between spawn and endpoint publication cannot create
-  // two writers even if a normal UI wins the lease during that interval.
-  let probe;try{probe=await acquireOwnership(stateDir);}catch(e){if(e.code==='EADDRINUSE')throw error('EXECUTION_OWNER_BUSY','다른 실행 연결이 이 작업 공간을 사용하고 있습니다.');throw e;}await probe.close();
-  if(previous)await fs.rename(path.join(directory,'endpoint.json'),path.join(directory,'stale-'+previous.instance+'.json'));
+  // Ownership, not a possibly reused PID, proves that a writer is still alive.
+  let probe;try{probe=await acquireOwnership(stateDir);}catch(e){if(e.code==='EADDRINUSE')throw error('EXECUTION_OWNER_BUSY','다른 실행 연결이 이 작업 공간을 사용하고 있습니다.');throw e;}
+  try{await quarantineEndpoint(directory);}finally{await probe.close();}
+  // The spawned host must acquire ownership again; a competing UI still cannot
+  // become a second writer if it wins the lease between this probe and spawn.
   const child=spawn(process.execPath,[entry,JSON.stringify({stateDir,python,backend,build})],{detached:true,windowsHide:true,stdio:'ignore',env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}});let failure;child.on('error',e=>failure=e);child.unref();
   for(let i=0;i<100;i++){await pause(200);if(failure)throw error('EXECUTION_LAUNCH_FAILED','실행 연결을 준비하지 못했습니다.');try{await client.connect();return client;}catch(e){client.disconnect();if(e.code==='EXECUTION_VERSION_MISMATCH')throw e;}}
   throw error('EXECUTION_LAUNCH_TIMEOUT','실행 연결 준비가 지연되고 있습니다. 같은 작업을 다시 보내지 말고 상태를 확인해 주세요.');
@@ -75,7 +87,10 @@ class ExecutionConnection extends EventEmitter{
  async shutdown(){
   if(this.connecting)await this.connecting.catch(()=>{});
   if(!this.client)return {detached:true};
-  if(!this.client.connected){const instance=this.client.instance;await this.client.connect();if(this.client.instance!==instance){this.client.disconnect();throw error('EXECUTION_HOST_CHANGED','실행 연결이 바뀌었습니다. 현재 작업 상태를 다시 확인해 주세요.');}}
+  if(!this.client.connected){const instance=this.client.instance;try{await this.client.connect();}catch(e){
+   if(this.client.instance!==instance){this.client.disconnect();throw error('EXECUTION_HOST_CHANGED','실행 연결이 바뀌었습니다. 현재 작업 상태를 다시 확인해 주세요.');}if(!recoverable(e))throw e;let lease;try{lease=await acquireOwnership(this.options.stateDir);}catch{throw error('EXECUTION_STOP_UNCONFIRMED','기존 실행 연결의 종료를 확인하지 못했습니다.');}
+   try{if(!knownIdle(this.cached))throw error('EXECUTION_STOP_UNCONFIRMED','작업 상태를 확인하지 못했습니다. 현재 기록과 실행 상태를 확인해 주세요.');this.client.disconnect();return {detached:true,hostUnavailable:true};}finally{await lease.close();}
+  }if(this.client.instance!==instance){this.client.disconnect();throw error('EXECUTION_HOST_CHANGED','실행 연결이 바뀌었습니다. 현재 작업 상태를 다시 확인해 주세요.');}}
   const result=await this.request('service.stop');if(result?.stopped!==true)throw error('EXECUTION_STOP_UNCONFIRMED','작업 중단을 확인하지 못했습니다.');this.client.disconnect();return result;
  }
  disconnect(){this.client?.disconnect();}
