@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),{createHash}=require('node:crypto');
-const {FactoryHost}=require('../local-tool-factory.cjs'),{validateAction}=require('../security.cjs');
-test('factory IPC rejects paths, generated code, malformed mappings, unapproved changes and sparse payloads',()=>{
- assert.doesNotThrow(()=>validateAction('factory.analyze',{text:'CSV 합치고 중복 제거해줘'}));
- for(const [action,p]of [['factory.pick',{paths:['C:/secret']}],['factory.preview',{inputs:['secret']}],['factory.preview',{selectionIds:['../secret']}],['factory.confirm',{token:'a'.repeat(32),requestId:'x',approved:false}],['factory.restore',{toolId:'a'.repeat(32),version:1,target:1,requestId:'x',approved:true,command:'whoami'}],['factory.preview',{selectionIds:new Array(10000000)}],['factory.preview',{selectionIds:['x'],mappings:[{amount:()=>3}]}],['factory.output',{runId:'a'.repeat(32)}]])assert.throws(()=>validateAction(action,p),action);
+const {FactoryHost}=require('../local-tool-factory.cjs'),{validateFactoryAction}=require('../tool-factory-policy.cjs');
+test('retained factory validation rejects paths, generated code, malformed mappings, unapproved changes and sparse payloads',()=>{
+ assert.doesNotThrow(()=>validateFactoryAction('factory.analyze',{text:'CSV 합치고 중복 제거해줘'}));
+ for(const [action,p]of [['factory.pick',{paths:['C:/secret']}],['factory.preview',{inputs:['secret']}],['factory.preview',{selectionIds:['../secret']}],['factory.confirm',{token:'a'.repeat(32),requestId:'x',approved:false}],['factory.restore',{toolId:'a'.repeat(32),version:1,target:1,requestId:'x',approved:true,command:'whoami'}],['factory.preview',{selectionIds:new Array(10000000)}],['factory.preview',{selectionIds:['x'],mappings:[{amount:()=>3}]}],['factory.output',{runId:'a'.repeat(32)}]])assert.throws(()=>validateFactoryAction(action,p),action);
 });
 test('native factory tickets are scoped, expire and recheck changed originals before confirmation',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'voruvi-ax-')),file=path.join(dir,'a.csv');await fs.writeFile(file,'a,b\n1,2');

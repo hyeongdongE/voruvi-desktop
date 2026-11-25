@@ -1,7 +1,0 @@
-Claude website handoff — specification only, Voruvi-Website untouched
-Draft title: 원하는 일을 맡기세요. 필요한 AI 팀원은 Voruvi가 배정합니다.
-Subtitle: One request. Agents handle the rest.
-Free: natural-language request, minimum appropriate team, visible Provider/roles/progress, independent configured checks, bounded rework, project Second Brain, evidence/history/export. Show Ari 개발 AI, Lumi 화면 개발 AI, Noa 테스트 AI only when their underlying roles actually run. Explain Voruvi verification separately. Never suggest real people or fake team conversation.
-Use screenshots from final release manifest, marking synthetic-worker execution vs offline presentation replay. No invented customer count/testimonial/time saving/comprehension gain. Reference prior pilots only with exact scope/limits.
-Plus9,900KRW/month+AI usage separate: candidates for advanced reusable workflow, independent-task management and explicitly permitted cross-project personalization, value unproven, not for sale. Current-project knowledge and necessary multi-Agent collaboration stay Free.
-Download/checkout must stay unavailable until owner-approved release/payment gates. NSIS installation/upgrade deferred. Include platform/version/hash/unsigned/known limits/first-project scope/help/data preservation. Commercial Provider eligibility needs product-specific confirmation; do not promise universal ChatGPT or Claude subscription reuse. No live download/payment/backend/DNS deployment performed here.

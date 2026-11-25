@@ -1,6 +1,23 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{spawn}=require('node:child_process'),{once}=require('node:events');
 const {fixture}=require('./workflow-fixture.cjs'),{LocalRuntime}=require('../local-runtime.cjs'),report=require('../renderer/local-final-report.js');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+test('a live snapshot received mid-scan settles through a passive read even without another event',async()=>{
+ const data={projects:[],sessions:[],plans:[]},calls=[];let observe,resolveRead;
+ const read=new Promise(resolve=>{resolveRead=resolve;});
+ const root=load(['model.js','local-view.js','local.js'],{document:{visibilityState:'visible',addEventListener(){}}});
+ const s={local:structuredClone(data),localFreshness:{phase:'READY',serverEpoch:'runtime',serverRevision:1}};
+ root.SupervisorLocal.wire({state:s,call:async(action,payload)=>{calls.push({action,payload});return read;}},{onLocal:fn=>observe=fn},()=>{});
+ const checking={...data,sourceFreshness:{epoch:'runtime',revision:2,phase:'CHECKING',issues:[]}};
+ observe(checking);observe(checking);
+ await sleep(230);
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{action:'local.snapshot',payload:{freshnessOnly:true}}]);
+ resolveRead({...data,sourceFreshness:{epoch:'runtime',revision:3,phase:'READY',issues:[]}});
+ await sleep(100);
+ assert.equal(s.localFreshness.phase,'READY');
+ assert.equal(s.localFreshness.serverRevision,3);
+ assert.equal(calls.length,1);
+});
 function load(names,extra={}){const root={setTimeout,clearTimeout,...extra};for(const name of names)vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer',name),'utf8'),{globalThis:root,URL,structuredClone,Date});return root;}
 test('a restored live child stays blocked until it exits, then snapshot persists recovery without dispatch or renewing permission',async t=>{const f=await fixture(t),child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore',windowsHide:true});await once(child,'spawn');let r;try{const s=await f.r.createSession({projectId:f.project.id,provider:'codex'});s.state='RUNNING';s.workerPid=child.pid;s.providerSessionId='SYNTHETIC-restore';s.permission={ended:false,approvalHash:'original'};await f.r.persist();await f.r.shutdown();let calls=0;r=new LocalRuntime({store:f.store,stateDir:f.dir,providers:async()=>[],createWorker:()=>{calls++;throw Error('no dispatch');}});await r.init();const first=(await r.snapshot()).sessions[0];assert.equal(first.previousProcessAlive,true);const exited=once(child,'exit');child.kill();await exited;const dead=(await r.snapshot()).sessions[0];assert.equal(dead.previousProcessAlive,false);assert.equal(dead.error,first.error);assert.equal(dead.state,'RECOVERABLE');assert.equal(dead.permission.ended,true);assert.equal(dead.permission.approvalHash,'original');assert.equal((await f.store('local.state.read')).value.sessions[0].previousProcessAlive,false);assert.equal(calls,0);}finally{child.kill();if(r)await r.shutdown();}});
 test('an explicit plan retry rechecks dead restored flags while preserving its original project grant',async t=>{const f=await fixture(t);await f.configure({maxInitialRequests:1,maxRework:0});const grant=structuredClone(f.r.project(f.project.id).workflow),p=f.r.composition.plan((await f.start()).id);await f.wait(()=>f.workers.length===1);await f.r.composition.stop({planId:p.id,version:p.version});const s=f.r.session(p.tasks[0].sessionId);s.previousProcessAlive=true;s.workerPid=2147483647;await f.r.persist();await f.r.composition.retry({planId:p.id,version:p.version,consent:true,permissionConfirmed:true});assert.equal(s.previousProcessAlive,false);assert.deepEqual(f.r.project(f.project.id).workflow,grant);});

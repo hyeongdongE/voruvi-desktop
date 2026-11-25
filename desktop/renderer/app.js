@@ -6,6 +6,7 @@
   function render(s){
     if(composing)return;
     document.documentElement.lang=globalThis.SupervisorI18n?.language||'en';
+    local?.layout?.capture();local?.layout?.paint();
     document.body.dataset.density=s.preferences?.compact_layout?'compact':'comfortable';
     const active=document.activeElement,focusedDisclosure=active?.matches('details[data-disclosure] > summary')?active.parentElement.dataset.disclosure:null,focusId=active?.id,focusWasDialog=dialogRoot.contains(active);
     const selection=active&&typeof active.selectionStart==='number'?[active.selectionStart,active.selectionEnd]:null;
@@ -30,7 +31,7 @@
     document.querySelectorAll('[data-approval-scroll]').forEach(n=>{const p=approvalScrolls.get(n.dataset.approvalScroll);if(p){n.scrollLeft=p[0];n.scrollTop=p[1];}});
     document.querySelectorAll('[data-action]').forEach(node=>{if(pending.has(node.dataset.action)||pending.has(node.dataset.action+':'+(node.dataset.sessionId||s.localSessionId)))node.disabled=true;});
     const nextChat=document.querySelector('.local-conversation'),nextMessages=document.querySelector('.local-messages');if(nextMessages){const saved=chatScrolls.get(nextChat.dataset.sessionId);nextMessages.scrollTop=!saved||saved.following?nextMessages.scrollHeight:saved.top;}
-    const nextInput=document.getElementById('local-message');if(nextInput&&nextChat){const position=inputPositions.get(nextChat.dataset.sessionId)||[nextInput.value.length,nextInput.value.length];nextInput.setSelectionRange(...position);nextInput.style.height='auto';nextInput.style.height=Math.min(160,Math.max(58,nextInput.scrollHeight))+'px';}
+    const nextInput=document.getElementById('local-message');if(nextInput&&nextChat){const position=inputPositions.get(nextChat.dataset.sessionId)||[nextInput.value.length,nextInput.value.length];nextInput.setSelectionRange(...position);}
     document.querySelectorAll('[data-action="local-copy-code"]').forEach(node=>{if(s.localCopied===node.dataset.messageId+'/'+node.dataset.codeIndex)node.textContent=I.text('복사됨');});
     const nextNav=document.querySelector('.local-session-nav');if(nextNav)nextNav.scrollTop=oldNavScroll;
     appNode.setAttribute('aria-busy',String(s.busy));
@@ -52,7 +53,7 @@
   const s=runtime.state;
   const local=globalThis.SupervisorLocal?.wire(runtime,globalThis.aiSupervisor,render);
   function localError(error){if(!error.details){M.applyError(s,{status:400,code:'INVALID_ACTION',message:error.message});render(s);}}
-  async function guarded(action,work,node){const key=['local-send','local-stop','local-approve','local-deny'].includes(action)?action+':'+(node?.dataset.sessionId||s.localSessionId):action;if(pending.has(key))return;pending.add(key);if(action.startsWith('local-'))render(s);try{await work();}catch(error){localError(error);}finally{pending.delete(key);if(action==='preferences-language'||action==='navigate'||action==='sidebar-toggle'||/^(workspace-|local-|composition-|verification-|brain-|wiki-|workflow-|product-|batch-|playground-|factory-)/.test(action))render(s);}}
+  async function guarded(action,work,node){const key=['local-send','local-stop','local-approve','local-deny'].includes(action)?action+':'+(node?.dataset.sessionId||s.localSessionId):action;if(pending.has(key))return;pending.add(key);if(action.startsWith('local-'))render(s);try{await work();}catch(error){localError(error);}finally{pending.delete(key);if(action==='preferences-language'||action==='navigate'||action==='sidebar-toggle'||/^(workspace-|local-|composition-|verification-|brain-|wiki-|workflow-|product-|batch-|playground-)/.test(action))render(s);}}
   function navigate(route){
     if(!Object.hasOwn(C.routes,route))return;
     local?.onNavigate?.();
@@ -125,7 +126,6 @@
   });
   function onInput(event){
     if(event.target.dataset.scheduleInput){local?.input(event.target);return;}
-    if(event.target.dataset.factoryInput){local?.input(event.target);return;}
     if(event.target.dataset.playgroundInput){local?.input(event.target);return;}
     const node=event.target,action=node.dataset.action;
     if(node.dataset.taskField){if(node.dataset.taskField==='confirm')local?.input(node);return;}
@@ -141,7 +141,6 @@
   document.addEventListener('input',onInput);
   document.addEventListener('change',event=>{
     if(event.target.dataset.scheduleInput){local?.input(event.target);return;}
-    if(event.target.dataset.factoryInput){local?.input(event.target);return;}
     if(event.target.dataset.workflowChange||event.target.dataset.taskField||event.target.dataset.localChange||event.target.dataset.verificationField||event.target.dataset.verificationSetting||event.target.dataset.verificationBudget||event.target.dataset.verificationConsent){const node=event.target;guarded('local-change-'+(++localChangeNumber),()=>local.change(node));return;}
     if(event.target.dataset.workflowInput||event.target.dataset.localInput){local.input(event.target);return;}
     const node=event.target,action=node.dataset.action;

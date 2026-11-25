@@ -24,11 +24,13 @@ test('discovery reads only CLI status through existing commands and carries safe
  const providers=await detectProviders({resolveBinary:async p=>p,run:async(file,args)=>{calls.push({file,args});return args[0]==='--version'?{stdout:'version 1.2.3',stderr:''}:file==='codex'?{stdout:'',stderr:'Logged in using an API key - sk-PRIVATE'}:{stdout:'{"loggedIn":true,"authMethod":"claude.ai","email":"PRIVATE"}',stderr:''};}});
  assert.equal(calls.length,4);assert.ok(calls.every(c=>c.args[0]==='--version'||c.args.join(' ')==='login status'||c.args.join(' ')==='auth status --json'));
  assert.equal(providers.find(p=>p.provider==='codex').authMethod,'API_KEY');assert.equal(providers.find(p=>p.provider==='claude').authMethod,'SUBSCRIPTION');assert.ok(providers.every(p=>p.authenticated));assert.doesNotMatch(JSON.stringify(providers),/PRIVATE/);
+ assert.equal(providers.find(p=>p.provider==='claude').hostSupported,false);
 });
 test('connection guidance and explicit private support action do not change authentication or execution',async()=>{
  const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),root={};for(const file of ['model.js','local-view.js','local-product.js'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer',file),'utf8'),{globalThis:root});
  const s={local:{providers:[{provider:'codex',available:true,authenticated:true,authMethod:'API_KEY'},{provider:'claude',available:true,authenticated:true,authMethod:'SUBSCRIPTION'}]}},html=root.SupervisorLocalView.connections(s),calls=[];
  assert.match(html,/API 키/);assert.match(html,/개인 구독/);assert.match(html,/AI 사용료·서비스 연동 안내/);assert.match(html,/자동 전송하지 않아요/);assert.match(html,/data-action="product-support"/);assert.doesNotMatch(html,/<details open|type="password"/);
+ assert.match(html,/설치된 공식 AI 도구/);assert.doesNotMatch(html,/지원되는 연동 방식 확인 필요|SDK 연동은 API 키/);
  const ui=root.SupervisorProduct.wire(s,{call:async(a,p)=>calls.push({a,p}),render:()=>{}});assert.equal(calls.length,0);await ui.handlers['product-support']();assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{a:'local.support.export',p:{}}]);
 });
 

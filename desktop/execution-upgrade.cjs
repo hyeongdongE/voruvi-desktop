@@ -11,7 +11,7 @@ class IdleHandover{
   if(r.composition.starting.size||r.composition.scheduled||r.data.plans.some(p=>p.pendingConversationStart||['RUNNING','STOPPING','PLANNING','VERIFYING'].includes(p.state)))reasons.push('PLAN');
   if(r.composition.verifier.operations.size||r.composition.verifier.scheduled||r.data.plans.some(p=>Object.values(p.checks?.tasks||{}).some(c=>c.phase&&c.phase!=='IDLE'||c.force)))reasons.push('CHECK');
   if((r.data.schedules||[]).some(s=>s.state==='ACTIVE'||s.occurrence&&!['VERIFIED','FAILED','NEEDS_REVIEW','INTERRUPTED'].includes(s.occurrence.status)))reasons.push('SCHEDULE');
-  if(r.followups.controllers.size||r.followups.scheduled||(r.data.followups||[]).some(w=>!['STOPPED','ATTENTION','REVIEW_READY'].includes(w.state)))reasons.push('FOLLOWUP');
+  if(r.followups.controllers.size||r.followups.scheduled||(r.data.followups||[]).some(w=>!['PAUSED','STOPPED','ATTENTION','REVIEW_READY'].includes(w.state)))reasons.push('FOLLOWUP');
   if(r.batches.scheduled||(r.data.batches||[]).some(b=>!['COMPLETED','STOPPED','FAILED','ATTENTION'].includes(b.state)))reasons.push('BATCH');
   const liveQuote=(m,used=[])=>m&&[...m.entries()].some(([id,q])=>{if(used.some(v=>v.quoteId===id))return false;const at=Number(q.quoteExpiresAt??q.expiresAt);return !Number.isFinite(at)||at>Date.now();});if(liveQuote(r.followups.quotes,r.data.followups)||liveQuote(r.batches.quotes,r.data.batches)||liveQuote(r.schedules.quotes)||liveQuote(r.schedules.selections))reasons.push('PREPARATION');
   if(r.workspaceEdits?.size)reasons.push('EDITOR');

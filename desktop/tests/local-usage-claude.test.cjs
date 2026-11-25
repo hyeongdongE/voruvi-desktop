@@ -12,7 +12,7 @@ test('real Claude adapter forwards allowlisted SDK usage before terminal without
  `);
  const script=path.join(dir,'probe.cjs');await fs.writeFile(script,`
  const {registerHooks}=require('node:module');registerHooks({resolve(specifier,context,next){if(specifier==='@anthropic-ai/claude-agent-sdk')return {url:${JSON.stringify(pathToFileURL(sdk).href)},shortCircuit:true};return next(specifier,context);}});
- const {startClaude}=require(${JSON.stringify(path.resolve(__dirname,'../local-providers.cjs'))});
+ const {startClaudeSDK:startClaude}=require(${JSON.stringify(path.resolve(__dirname,'../local-providers.cjs'))});
  (async()=>{const events=[];const c=await startClaude({cwd:__dirname,binary:'NO-REAL-CLI',text:'SYNTHETIC'},e=>events.push(e),()=>{throw Error('No tool calls allowed');},null,{authenticate:async()=>({authenticated:true,method:'API_KEY'})});await c.ready;await c.close();console.log(JSON.stringify(events));})().catch(e=>{console.error(e);process.exitCode=1;});
  `);
  const {stdout}=await promisify(execFile)(process.execPath,[script],{windowsHide:true,timeout:10000});const events=JSON.parse(stdout),usage=events.find(e=>e.kind==='usage');assert.equal(usage.scope,'SESSION');assert.equal(usage.executionId,'SYNTHETIC-result');assert.equal(usage.models[0].tokens.inputTokens,10);assert.equal(usage.internalModelRequests,2);assert.equal(events.at(-1).kind,'terminal');assert.ok(events.findIndex(e=>e.kind==='usage')<events.findIndex(e=>e.kind==='terminal'));assert.doesNotMatch(stdout,/PRIVATE|999/);

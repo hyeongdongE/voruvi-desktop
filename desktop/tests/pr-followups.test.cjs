@@ -2,13 +2,29 @@ const test=require('node:test'),assert=require('node:assert/strict'),{verified}=
 const {LocalRuntime}=require('../local-runtime.cjs');
 const sha='a'.repeat(40),url='https://github.com/owner/repo/pull/7';
 async function setup(t,{kind='REVIEW_CHANGE'}={}){
- const f=await verified(t),git=f.r.git.bind(f.r);f.r.git=async(cwd,args)=>args[0]==='remote'?'git@github.com:owner/repo.git':args[0]==='rev-parse'?sha:args[0]==='status'?'':git(cwd,args);
+ const f=await verified(t,{prFollowupsEnabled:true}),git=f.r.git.bind(f.r);f.r.git=async(cwd,args)=>args[0]==='remote'?'git@github.com:owner/repo.git':args[0]==='rev-parse'?sha:args[0]==='status'?'':git(cwd,args);
  f.r.followups.reader=async()=>({head:sha,events:kind?[{id:'event:1',kind,text:'Handle empty input',digest:'b'.repeat(64)}]:[],pending:false,remoteStatus:kind?'ACTION_NEEDED':'WAITING',checkedAt:new Date().toISOString(),coverage:'CHECK_RUNS_AND_CHANGE_REVIEWS'});
  const prepare=()=>f.r.followups.prepare({projectId:f.project.id,workflowId:f.saved.id,url});
  const start=async q=>{q||=await prepare();return f.r.followups.start({quoteId:q.id,confirmed:true,maxProviderRequests:1});};
  const settle=async pred=>{const end=Date.now()+45000;while(Date.now()<end){await new Promise(r=>setTimeout(r,20));await f.r.idle();await f.r.composition.idle();await f.r.composition.verifier.drain();await f.r.followups.idle();if(pred())return;}assert.ok(pred(),'follow-up condition timeout');};
  return {...f,prepare,start,settle};
 }
+test('a repeat prepared with Codex keeps its exact grant after enabling and revoking Claude',async t=>{
+ const f=await setup(t),grant=f.r.composition.workflowGrant(f.project.id,'codex');
+ await f.r.configureWorkflow({projectId:f.project.id,provider:'claude',permission:'MANUAL',consent:true});
+ const quote=await f.prepare();assert.equal(quote.provider,'codex');assert.equal(quote.grantId,grant.id);
+ await f.r.configureWorkflow({projectId:f.project.id,provider:'claude',revoke:true});
+ const watch=await f.start(quote);assert.equal(watch.provider,'codex');assert.equal(watch.grantId,grant.id);
+ await f.settle(()=>f.workers.length===2);await f.finish(1);await f.settle(()=>f.r.followups.view()[0]?.state==='REVIEW_READY');
+});
+test('a change after a verified team handoff preview requires a new preview',async t=>{
+ const f=await verified(t),{handoffSource}=require('../renderer/local-conversations.js');
+ const source=handoffSource(await f.r.snapshot(false,{freshnessOnly:true}),f.project.id,{planId:f.source.id});
+ assert.ok(source);assert.equal(source.source.checks.status,'PASS');
+ const count=f.r.data.sessions.length;await fs.writeFile(path.join(f.dir,'answer.txt'),'Changed since verification');
+ await assert.rejects(f.r.createSession({projectId:f.project.id,provider:'claude',handoff:{planId:f.source.id,stamp:source.stamp}}),/바뀌었어요/);
+ assert.equal(f.r.data.sessions.length,count);assert.equal(f.source.checks.status,'STALE');assert.equal(f.workers.length,1);
+});
 test('preview is read-only, explicit start creates one bounded repair and duplicate start never dispatches twice',async t=>{
  const f=await setup(t),grant=structuredClone(f.r.project(f.project.id).workflow),q=await f.prepare();assert.equal(f.workers.length,1);assert.equal(f.r.data.followups,undefined);
  await assert.rejects(f.r.followups.start({quoteId:q.id,maxProviderRequests:1}));const w=await f.start(q);await f.settle(()=>f.workers.length===2);
@@ -26,7 +42,7 @@ test('scope drift after preview, head mismatch and lack of a valid grant prevent
 });
 test('restart pauses a watcher and never replays a request; stopping a check is durable',async t=>{
  const f=await setup(t,{kind:null}),w=await f.start();await f.settle(()=>f.r.followups.view()[0]?.state==='WATCHING');
- const data=f.durable();let calls=0,rev=0;const r=new LocalRuntime({store:async(a,p)=>a==='local.state.read'?{revision:rev,value:structuredClone(data)}:{revision:++rev},stateDir:path.join(f.dir,'reopened'),createWorker:()=>{calls++;throw Error('must not run');}});await r.init();await r.followups.idle();assert.equal(r.followups.view()[0].state,'PAUSED');assert.equal(calls,0);await r.shutdown();
+ const data=f.durable();let calls=0,rev=0;const r=new LocalRuntime({prFollowupsEnabled:true,store:async(a,p)=>a==='local.state.read'?{revision:rev,value:structuredClone(data)}:{revision:++rev},stateDir:path.join(f.dir,'reopened'),createWorker:()=>{calls++;throw Error('must not run');}});await r.init();await r.followups.idle();assert.equal(r.followups.view()[0].state,'PAUSED');assert.equal(calls,0);await r.shutdown();
  await f.r.followups.stop({followupId:w.id});assert.equal(f.r.followups.view()[0].state,'STOPPED');await f.r.followups.check({followupId:w.id});assert.equal(f.workers.length,1);
 });
 test('unknown usage and terminal evidence invalidation never produce a verified success',async t=>{

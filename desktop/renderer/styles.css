@@ -47,6 +47,12 @@
 .wiki-layout.has-selection {grid-template-columns:minmax(0,1fr) minmax(260px,340px);}
 .wiki-canvas-wrap {min-width:0;position:relative;border:1px solid var(--border,#c9cec4);border-radius:16px;overflow:hidden;background:var(--surface,#faf9f4);}
 .wiki-graph {width:100%;height:clamp(300px,65vh,760px);min-width:0;}
+.wiki-records,.wiki-graph-section{margin-block:16px}
+.wiki-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.wiki-record-list{list-style:none;padding:0;margin:6px 0}
+.wiki-record-list li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:3px 0;border-bottom:1px solid var(--border)}
+.wiki-record-list button.btn{max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.wiki-page>.wiki-detail{margin-block:16px}
 .wiki-legend {display:flex;gap:14px;flex-wrap:wrap;position:absolute;bottom:0;left:16px;right:10px;pointer-events:none;font-size:12px;color:var(--text-2,#627367);background:var(--surface,#faf9f4);padding:6px 8px;border-radius:8px;right:auto;max-width:calc(100% - 24px);}
 .wiki-detail {min-width:0;max-height:75vh;overflow:auto;border:1px solid var(--border,#c9cec4);padding:18px;border-radius:16px;overflow-wrap:anywhere;}
 .wiki-detail-heading {display:flex;align-items:start;gap:8px;justify-content:space-between;}
@@ -63,7 +69,7 @@
 .wiki-source,.wiki-detail li {overflow-wrap:anywhere;}
 .wiki-more,.wiki-catalog,.wiki-edge-catalog {margin-top:18px;}
 .wiki-more summary,.wiki-catalog summary,.wiki-edge-catalog summary {cursor:pointer;}
-.wiki-catalog ul,.wiki-edge-catalog ul {display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;list-style:none;max-height:240px;overflow:auto;}
+.wiki-edge-catalog ul {display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;list-style:none;max-height:240px;overflow:auto;}
 .wiki-catalog button,.wiki-edge-catalog button {max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere;}
 .wiki-more dd {overflow-wrap:anywhere;}
 .wiki-empty {padding:12px 0;color:var(--text-2,#4a525c);line-height:1.7;}.wiki-empty p{margin:6px 0;max-width:70ch;}
@@ -191,3 +197,23 @@
 .workspace-terminal [data-check-state="PASS"]{color:var(--pass,var(--text))}.workspace-terminal details{margin-top:8px}
 
 .workspace-editor:has(.workspace-file-comparison) textarea{height:24dvh;min-height:110px}
+
+.workflow-criteria{min-width:0}
+.workflow-criteria-trigger{min-height:26px;padding:3px 6px;border:0;border-radius:4px;background:transparent;color:var(--text-2,var(--text));font:inherit;font-size:12px;text-align:left}
+.workflow-criteria-trigger:hover:not(:disabled){background:var(--surface)}
+.workflow-criteria-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.workflow-criteria-edit{display:grid;gap:4px;padding:6px 0 0}
+.workflow-criteria-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:12px;font-weight:600}
+.workflow-criteria-edit textarea{box-sizing:border-box;width:100%;min-width:0;min-height:52px;max-height:96px;resize:vertical;font:inherit;font-size:13px}
+.workflow-criteria-edit .caption{margin:0;overflow-wrap:anywhere}
+.workflow-criteria-links{font-size:12px}
+.workflow-criteria-links>summary{cursor:pointer;padding:3px 0}
+.workflow-criteria-selects{display:grid;gap:5px;max-height:125px;overflow:auto;padding:3px 4px}
+.workflow-criteria-selects label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;overflow-wrap:anywhere}
+.workflow-criteria-selects select{min-width:0;width:100%;font-size:12px}
+.workflow-criteria-title{margin:12px 0 4px;font-size:13px}
+.completion-check-preview{list-style:none;margin:0;padding:0}
+.completion-check-preview li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:6px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.completion-check-preview strong{font-size:.9em}
+.completion-check-preview small{grid-column:1/-1}
+@media(max-width:680px){.completion-check-preview li{grid-template-columns:minmax(0,1fr)}}

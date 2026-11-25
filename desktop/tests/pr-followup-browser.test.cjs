@@ -1,9 +1,29 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pw=process.env.PLAYWRIGHT_MODULE;
-test('conversation UI keeps PR control folded; editable URL, scope consent and cap reach real delegation',{skip:!pw,timeout:25000},async()=>{
- const browser=await require(pw).chromium.launch({headless:true});try{const page=await browser.newPage({viewport:{width:1024,height:768}});page.setDefaultTimeout(4500);
- await page.route('http://pr.test/**',route=>{const name=new URL(route.request().url()).pathname.slice(1)||'index.html',file=path.join(__dirname,'../renderer',name);if(!fs.existsSync(file))return route.fulfill({status:404,body:""});return route.fulfill({body:fs.readFileSync(file),contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html'});});
- await page.addInitScript(()=>{const grant={version:1,id:'g',consent:true,provider:'codex',permission:'PROJECT_AUTO',maxInitialRequests:3,maxRework:1,testArgv:['node','--test']},data={projects:[{id:'p',name:'Project',path:'C:/owned',workflow:{...grant,root:'C:/owned'}}],sessions:[],plans:[],worktrees:[],providers:[{provider:'codex',available:true,authenticated:true}],reusableRequests:[{id:'w',projectId:'p',name:'Check API',text:'Check synthetic API',executionMode:'AUTO',memoryReference:{commands:[['node','--test']]}}],followups:[]};window.__calls=[];window.aiSupervisor={onLocal:()=>()=>{},onRuntime:()=>()=>{},invoke:async(a,p={})=>{__calls.push({a,p});if(a==='app.status')return {ok:true,data:{version:'test',mode:'NATIVE_LOCAL',engine:{state:'RUNNING'},workspace:{id:'t',name:'test'},account:{status:'LOCAL_OS_PROFILE'},capabilities:{local_trusted:true,local_knowledge:true,company:false,execution:false,billing:false}}};if(a==='app.preferences')return {ok:true,data:{sidebar_collapsed:false,notifications:false}};if(a==='knowledge.list')return {ok:true,data:{sources:[],candidates:[],notes:[]}};if(a==='auth.session')return {ok:true,data:{authenticated:false,state:'DISCONNECTED'}};if(a==='draft.load')return {ok:true,data:{instruction:'',criteria:'',goal:'',priority:'normal',outputs:[],reference_ids:[]}};if(['local.snapshot','local.providers'].includes(a))return {ok:true,data};if(a==='local.git')return {ok:true,data:{git:false,files:[],worktrees:[]}};if(a==='local.followup.prepare')return {ok:true,data:{id:'quote',maxProviderRequests:2,allowedChanges:['src/api.cjs'],commands:['node','--test'],events:[{kind:'REVIEW_CHANGE',text:'Handle empty input <script>untrusted</script>'}]}};if(a==='local.followup.start'){data.followups=[{id:'watch',projectId:'p',state:'ATTENTION',url:'https://github.com/a/b/pull/1',maxProviderRequests:1,attempts:0,reason:'CI 실패가 로컬에서 재현되지 않았어요.',remoteStatus:'ACTION_NEEDED',events:[],preflight:{status:'PASS'}}];return {ok:true,data:{id:'watch'}};}return {ok:true,data:{}};}};});
- await page.goto('http://pr.test/index.html');const panel=page.locator('.pr-followup-panel');await panel.waitFor();assert.equal(await panel.evaluate(n=>n.open),false);await panel.locator(':scope>summary').click();assert.equal(await page.locator('.workflow-intro').isVisible(),false,'welcome illustration must yield space to an opened PR control');await panel.locator('.pr-followup-setup>summary').click();assert.ok(await page.locator('.workflow-reuse').evaluate(n=>n.clientHeight>200));await panel.locator('[data-followup-input=workflowId]').selectOption('w');await panel.locator('[data-followup-input=url]').fill('https://github.com/a/b/pull/1');await panel.locator('[data-action=followup-prepare]').click();await panel.locator('.batch-ready').waitFor();assert.equal(await page.locator('[data-action=followup-start]').isDisabled(),true);assert.equal(await page.locator('script').filter({hasText:'untrusted'}).count(),0);
- await panel.locator('[data-followup-input=limit]').fill('1');await panel.locator('[data-followup-input=confirmed]').check();await panel.locator('[data-action=followup-start]').click();await panel.locator('.batch-record').waitFor();const calls=await page.evaluate(()=>__calls.filter(c=>c.a.startsWith('local.followup.')));assert.deepEqual(calls.map(c=>c.a),['local.followup.prepare','local.followup.start']);assert.equal(calls[1].p.maxProviderRequests,1);assert.equal(calls[1].p.confirmed,true);assert.match(await panel.innerText(),/再現|재현/);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await panel.locator(':scope>summary').click();assert.equal(await page.locator('.workflow-intro').isVisible(),true);
+const test=require('node:test'),assert=require('node:assert/strict');
+const {setup}=require('./helpers/workspace-fixture.cjs');
+
+test('the app hides retired CSV and PR controls in both languages with saved records present',async()=>{
+ const {browser,page,errors}=await setup();try{
+  await page.evaluate(()=>{
+   __local.reusableRequests=[{id:'saved',projectId:'p',name:'Saved verified request',text:'Check API',executionMode:'AUTO',memoryReference:{commands:[['node','--test']]}}];
+   __local.followups=[{id:'previous-pr',projectId:'p',state:'PAUSED',url:'https://github.com/owner/repo/pull/1',events:[]}];
+   __emit();
+  });
+  await page.getByTestId('local-message').fill('CSV 파일을 합쳐 주세요.');
+  assert.equal(await page.getByTestId('factory-from-chat').count(),0);
+  for(const language of ['en','ko']){
+   await page.locator('[data-action=navigate][data-value=settings]').last().click();
+   await page.getByTestId('interface-language').selectOption(language);
+   await page.waitForFunction(lang=>document.documentElement.lang===lang&&!document.querySelector('#interface-language').disabled,language);
+   await page.locator('[data-action=local-return-to-work]').click();
+   await page.getByTestId('local-new').click();
+   await page.getByTestId('workflow-message').waitFor();
+   assert.equal(await page.getByTestId('factory-open').count(),0);
+   assert.equal(await page.locator('.pr-followup-panel,[data-action^=followup-]').count(),0);
+   assert.equal(await page.locator('.reusable-requests').count(),1);
+   assert.equal(await page.locator('.batch-panel').count(),1);
+   assert.equal(await page.locator('script[src*="local-pr-followups"],script[src*="local-tool-factory"]').count(),0);
+  }
+  assert.equal(await page.evaluate(()=>__calls.some(c=>/^(factory\.|local\.followup\.)/.test(c.action))),false);
+  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

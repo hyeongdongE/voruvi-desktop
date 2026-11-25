@@ -21,11 +21,87 @@
  function parse(text,p){try{if(typeof text!=='string'||text.length>2*1024*1024)return null;const a=text.indexOf(OPEN),b=text.indexOf(CLOSE);if(a<0||b<a||a!==text.lastIndexOf(OPEN)||b!==text.lastIndexOf(CLOSE))return null;const payload=text.slice(a+OPEN.length,b).trim();if(payload.length>10000)return null;const v=JSON.parse(payload),keys=['planId','planVersion','reporterTaskId','coveredTaskIds','summary','changes','remaining'];if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==keys.length||!keys.every(k=>Object.hasOwn(v,k))||v.planId!==p.id||v.planVersion!==p.version||v.reporterTaskId!==p.reporting?.taskId||!sameIds(v.coveredTaskIds,p.tasks.map(t=>t.id)))return null;const string=(s,max)=>typeof s==='string'&&s.trim().length>0&&s.length<=max;if(!string(v.summary,1800)||!Array.isArray(v.changes)||v.changes.length>12||!v.changes.every(c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).length===2&&Object.hasOwn(c,'taskId')&&Object.hasOwn(c,'text')&&p.tasks.some(t=>t.id===c.taskId)&&string(c.text,1000))||!Array.isArray(v.remaining)||v.remaining.length>12||!v.remaining.every(s=>string(s,1000)))return null;return v;}catch{return null;}}
  function select(p,rows){if(p.state!=='COMPLETED'||p.tasks.some(t=>t.status!=='COMPLETED'||!t.runId||t.result?.runId!==t.runId||t.result?.sessionId!==t.sessionId)||p.pendingConversationStart||p.conversationQuarantined||Object.values(p.checks?.tasks||{}).some(r=>r.phase==='REWORKING'))return null;const t=p.tasks.find(t=>reporter(p,t));if(!t)return null;const proof=crypto?sourceState(p):p.finalReportSources;if(!proof?.valid||proof.taskId!==t.id||proof.runId!==t.runId)return null;const row=rows.find(r=>!r.historical&&r.task.id===t.id&&r.session.id===t.sessionId&&r.session.projectId===p.projectId&&r.session.planId===p.id&&r.session.planTaskId===t.id&&r.session.runId===t.runId&&r.runId===t.runId&&r.session.state==='COMPLETED'&&t.status==='COMPLETED'&&r.result?.sessionId===t.sessionId&&r.result?.runId===t.runId);if(!row)return null;const content=parse(row.result.summary,p);return content?{content,row}:null;}
  function currentStatus(status,freshness,planId){if(status!=='PASS')return status;if(freshness?.phase==='CHECKING')return 'CHECKING';if(freshness?.phase==='ERROR'&&(!Array.isArray(freshness.issues)||!planId||freshness.issues.some(i=>i.planId===planId)))return 'UNAVAILABLE';return status;}
- function facts(p,freshness){
-  const c=p.checks,criteria=(c?.contract?.criteria||[]).filter(v=>v.required),phase=Object.values(c?.tasks||{}).map(r=>r.phase).find(v=>['VERIFYING','REWORKING','REVIEWING'].includes(v)),sealed=!!c?.approval&&!!p.approval?.hash&&!!c.contract?.hash&&c.configured&&c.approval?.contractHash===c.contract?.hash&&c.approval?.planVersion===p.version&&c.approval?.planHash===p.approval?.hash;
-  const rows=criteria.map(v=>{const r=c.tasks?.[v.taskId],t=p.tasks.find(t=>t.id===v.taskId),current=r?.current,item=current?.assessment?.rows?.find(a=>a.criterionId===v.id),evidence=current?.evidence?.find(e=>e.id===item?.evidenceId&&e.planId===p.id&&e.taskId===v.taskId&&e.criterionId===v.id&&e.verificationId===current.id),fresh=!!t?.runId&&r?.checkedRunId===t.runId;return {taskId:v.taskId,label:v.label||'설정된 검사',kind:v.kind,status:!t?.runId?'NOT_RUN':!fresh?'STALE':['STALE','NOT_RUN','BLOCKED'].includes(r.status)?r.status:item?.status==='PASS'&&evidence?'PASS':['FAIL','INCONCLUSIVE','BLOCKED'].includes(item?.status)?item.status:'INCONCLUSIVE'};});
-  let status=!sealed?'NOT_RUN':phase||c.status||'NOT_RUN';if(status==='PASS'){if(!criteria.length)status='INCONCLUSIVE';else if(rows.some(v=>v.status==='STALE'))status='STALE';else if(rows.some(v=>v.status!=='PASS'))status='INCONCLUSIVE';}
-  status=currentStatus(status,freshness,p.id);if(!Object.hasOwn(labels,status))status='INCONCLUSIVE';const scoped=rows.filter(v=>v.kind==='change_scope'),scope=!scoped.length?'NOT_RUN':scoped.every(v=>v.status==='PASS')?'PASS':scoped.some(v=>v.status==='FAIL')?'FAIL':'INCONCLUSIVE';return {status,label:labels[status],checks:rows,scope};
+ function validCompletionCriteria(values){
+  if(!Array.isArray(values)||values.length>3)return false;
+  return Array.from(values).every(value=>typeof value==='string'&&value.length>0&&value.length<=160&&value===value.trim()&&!/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/u.test(value))&&new Set(values).size===values.length;
  }
- const api=Object.freeze({OPEN,CLOSE,arrange,reporter,dependencies,contentHash,sourceState,sources,instructions,parse,select,facts,currentStatus});if(typeof module==='object'&&module.exports)module.exports=api;else root.SupervisorFinalReport=api;
+ function validCompletionChecks(criteria,checks){
+  return validCompletionCriteria(criteria)&&Array.isArray(checks)&&checks.length===criteria.length&&Array.from(checks).every(check=>check===null||check==='command'||check==='change_scope');
+ }
+ function completionCheckStamp(p){
+  const criteria=p.workflow?.completionCriteria,binding=p.workflow?.completionCheckBinding;
+  if(!binding?.contractHash||!validCompletionChecks(criteria,binding.checks))return null;
+  return JSON.stringify([p.id,p.version,p.approval?.hash,binding.contractHash,criteria,binding.checks]);
+ }
+ function checkName(argv){
+  if(!Array.isArray(argv)||typeof argv[0]!=='string')return null;
+  const program=argv[0].split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/,'');
+  if(['npm','pnpm','yarn','bun','cargo','dotnet'].includes(program)&&argv.length===2&&argv[1]==='test')return program+' test';
+  if(program==='node')return argv[1]==='--test'?'node --test':'Node.js';
+  if(/^python(?:3(?:\.\d+)?)?$/.test(program))return argv[1]==='-m'&&['pytest','unittest'].includes(argv[2])?'python -m '+argv[2]:'Python';
+  return ['pytest','ruff','eslint','vitest'].includes(program)?program:null;
+ }
+ function checkProof(evidence,criterion){
+  const result=evidence?.result;
+  if(!result||evidence.evidenceType!==criterion.kind)return null;
+  if(criterion.kind==='command'){
+   const command=checkName(criterion.argv),label=command?{command}:{};
+   if(result.timedOut===true)return {...label,interrupted:'TIMEOUT'};
+   if(result.aborted===true)return {...label,interrupted:'CANCELLED'};
+   if(Number.isInteger(result.exitCode))return {...label,exitCode:result.exitCode};
+   if(command)return {...label,recorded:true};
+  }
+  if(criterion.kind==='change_scope'&&Array.isArray(result.changes)&&Array.isArray(result.violations)){
+   const violations=result.violations.length;
+   if(result.code===(violations===0?'IN_SCOPE':'OUTSIDE_TASK_SCOPE'))return {changed:result.changes.length,violations};
+  }
+  return {recorded:true};
+ }
+ function completionFacts(p,rows,sealed){
+  const criteria=p.workflow?.completionCriteria,binding=p.workflow?.completionCheckBinding;
+  if(!validCompletionCriteria(criteria))return [];
+  const stamp=completionCheckStamp(p);
+  const bound=sealed&&stamp&&p.completionCheckApproval===stamp&&binding.contractHash===p.checks.contract.hash;
+  return criteria.map((label,index)=>{
+   const check=bound?binding.checks[index]:null;
+   const checks=check?rows.filter(row=>row.kind===check).map(row=>{
+    if(!['PASS','FAIL'].includes(row.status))return row;
+    const value=check==='command'?row.proof?.exitCode:row.proof?.violations;
+    if(Number.isInteger(value)&&(row.status==='PASS'?value===0:value!==0))return row;
+    return {...row,status:'INCONCLUSIVE',proof:null};
+   }):[];
+   if(!checks.length)return {label,status:'NOT_RUN'};
+   const status=checks.every(row=>row.status==='PASS')?'PASS':['FAIL','BLOCKED','STALE','CHECKING','UNAVAILABLE','INCONCLUSIVE','NOT_RUN'].find(state=>checks.some(row=>row.status===state))||'INCONCLUSIVE';
+   return {label,status,check,checks};
+  });
+ }
+ function facts(p,freshness){
+  const c=p.checks,required=(c?.contract?.criteria||[]).filter(v=>v.required),phase=Object.values(c?.tasks||{}).map(r=>r.phase).find(v=>['VERIFYING','REWORKING','REVIEWING'].includes(v)),sealed=!!c?.approval&&!!p.approval?.hash&&!!c.contract?.hash&&c.configured&&c.approval?.contractHash===c.contract?.hash&&c.approval?.planVersion===p.version&&c.approval?.planHash===p.approval?.hash;
+  const criteria=required.filter(v=>!(p.workflow?.verificationDeferred===true&&v.kind==='manual'&&/^auto-\d+$/.test(v.id)));
+  const pending=currentStatus('PASS',freshness,p.id);
+  const rows=criteria.map(v=>{
+   const r=c.tasks?.[v.taskId],t=p.tasks.find(t=>t.id===v.taskId),current=r?.current,item=current?.assessment?.rows?.find(a=>a.criterionId===v.id);
+   const evidence=current?.evidence?.find(e=>e.id===item?.evidenceId&&e.planId===p.id&&e.taskId===v.taskId&&e.criterionId===v.id&&e.verificationId===current.id
+    &&(!e.taskExecutionId||e.taskExecutionId===t?.runId)&&(!current.sourceExecutionId||e.sourceExecutionId===current.sourceExecutionId)
+    &&(!current.sourceFingerprint||e.sourceFingerprint===current.sourceFingerprint)&&(!e.evidenceType||e.evidenceType===v.kind)&&(!e.status||e.status===item.status));
+   const fresh=!!t?.runId&&r?.checkedRunId===t.runId&&(!current?.taskExecutionId||current.taskExecutionId===t.runId);
+   let status='NOT_RUN',proof=null;
+   if(sealed&&t?.runId){
+    if(!r?.checkedRunId)status=r?.status==='BLOCKED'?'BLOCKED':'NOT_RUN';
+    else if(!fresh||r.status==='STALE')status='STALE';
+    else if(pending!=='PASS')status=pending;
+    else if(r.status==='NOT_RUN'||(r.phase&&r.phase!=='IDLE'))status='NOT_RUN';
+    else{
+     status=r.status==='BLOCKED'?'BLOCKED':evidence&&['PASS','FAIL','BLOCKED'].includes(item?.status)?item.status:'INCONCLUSIVE';
+     if(status===item?.status)proof=checkProof(evidence,v);
+    }
+   }
+   return {taskId:v.taskId,label:v.label||'설정된 검사',kind:v.kind,status,proof};
+  });
+  const completion=completionFacts(p,rows,sealed);
+  const deferredOnly=required.length>0&&criteria.length===0;
+  let status=!sealed||deferredOnly?'NOT_RUN':phase||c.status||'NOT_RUN';if(status==='PASS'){if(pending!=='PASS')status=pending;else if(!criteria.length)status='INCONCLUSIVE';else if(rows.some(v=>v.status==='STALE'))status='STALE';else if(rows.some(v=>v.status!=='PASS'))status='INCONCLUSIVE';}
+  if(!Object.hasOwn(labels,status))status='INCONCLUSIVE';const scoped=rows.filter(v=>v.kind==='change_scope'),scope=!scoped.length?'NOT_RUN':scoped.every(v=>v.status==='PASS')?'PASS':scoped.some(v=>v.status==='FAIL')?'FAIL':'INCONCLUSIVE';return {status,label:labels[status],checks:rows,completion,scope};
+ }
+ const api=Object.freeze({OPEN,CLOSE,arrange,reporter,dependencies,contentHash,sourceState,sources,instructions,parse,select,facts,currentStatus,validCompletionCriteria,validCompletionChecks,completionCheckStamp,checkName});if(typeof module==='object'&&module.exports)module.exports=api;else root.SupervisorFinalReport=api;
 })(globalThis);

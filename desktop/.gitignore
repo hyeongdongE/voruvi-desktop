@@ -1,6 +1,8 @@
 node_modules/
 resources/
 release/
+release-signed-candidate/
+.voruvi-signed-*/
 
 # Local test transcripts are generated output, not app source.
 integrated-tests.txt

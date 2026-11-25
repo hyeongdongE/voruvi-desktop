@@ -17,7 +17,7 @@ const recoverable=e=>['ENOENT','ECONNREFUSED','ECONNRESET','EPIPE','EXECUTION_BA
 function knownIdle(s){
  if(!s||s.storageError||s.editorState!=='IDLE'||![s.sessions,s.plans,s.schedules,s.followups,s.batches].every(Array.isArray))return false;
  if(s.sessions.some(v=>!v||v.previousProcessAlive||!['COMPLETED','FAILED','STOPPED','INTERRUPTED','RECOVERABLE'].includes(v.state))||s.plans.some(v=>!v||v.pendingConversationStart||!['DRAFT','COMPLETED','FAILED','PAUSED','STOPPED'].includes(v.state)||Object.values(v.checks?.tasks||{}).some(c=>!c||c.phase!=='IDLE'||c.force)))return false;
- return !s.schedules.some(v=>!v||!['PAUSED','ARCHIVED','FINISHED','ATTENTION'].includes(v.state)||v.occurrence&&!['VERIFIED','FAILED','NEEDS_REVIEW','INTERRUPTED'].includes(v.occurrence.status))&&!s.followups.some(v=>!v||!['STOPPED','ATTENTION','REVIEW_READY'].includes(v.state))&&!s.batches.some(v=>!v||!['COMPLETED','STOPPED','FAILED','ATTENTION'].includes(v.state));
+ return !s.schedules.some(v=>!v||!['PAUSED','ARCHIVED','FINISHED','ATTENTION'].includes(v.state)||v.occurrence&&!['VERIFIED','FAILED','NEEDS_REVIEW','INTERRUPTED'].includes(v.occurrence.status))&&!s.followups.some(v=>!v||!['PAUSED','STOPPED','ATTENTION','REVIEW_READY'].includes(v.state))&&!s.batches.some(v=>!v||!['COMPLETED','STOPPED','FAILED','ATTENTION'].includes(v.state));
 }
 async function executionMode(stateDir,requested,{waitMs=15000}={}){
  if(requested)return {independent:true,attachOnly:false};
@@ -82,7 +82,7 @@ class ExecutionConnection extends EventEmitter{
  snapshot(refresh=false,options={}){return this.request(refresh?'local.providers':'local.snapshot',options);}
  stop(sessionId){return this.request('local.session.stop',{sessionId});}
  get editor(){return {open:p=>this.request('local.editor.open',p),save:p=>this.request('local.editor.save',p)};}
- gitView(projectId,cwd,file){return this.request('local.git',{projectId,...(cwd?{cwd}:{}),...(file!==undefined?{file}:{})});}
+ gitView(projectId,cwd,file,includeHistory=false){return this.request('local.git',{projectId,...(cwd?{cwd}:{}),...(file!==undefined?{file}:{}),...(includeHistory?{includeHistory:true}:{})});}
  createWorktree(projectId){return this.request('local.worktree.create',{projectId});}
  async shutdown(){
   if(this.connecting)await this.connecting.catch(()=>{});
@@ -96,6 +96,6 @@ class ExecutionConnection extends EventEmitter{
  disconnect(){this.client?.disconnect();}
 }
 for(const [name,action] of Object.entries(methods))ExecutionConnection.prototype[name]=function(payload){return this.request(action,payload);};
-for(const group of ['schedules','followups','batches'])Object.defineProperty(ExecutionConnection.prototype,group,{get(){const names=group==='schedules'?['prepare','create','pause','resume','archive','unarchive']:group==='followups'?['prepare','start','check','stop']:['prepare','start','stop','resume'];return Object.fromEntries(names.map(name=>[name,p=>this.request(`local.${group==='schedules'?'schedule':group==='followups'?'followup':'batch'}.${name}`,p)]).concat(group==='schedules'?[['selectInputs',(p,paths)=>this.request('native.schedule.inputs',{...p,paths})]]:[]));}});
+for(const group of ['schedules','batches'])Object.defineProperty(ExecutionConnection.prototype,group,{get(){const names=group==='schedules'?['prepare','create','pause','resume','archive','unarchive']:['prepare','start','stop','resume'];return Object.fromEntries(names.map(name=>[name,p=>this.request(`local.${group==='schedules'?'schedule':'batch'}.${name}`,p)]).concat(group==='schedules'?[['selectInputs',(p,paths)=>this.request('native.schedule.inputs',{...p,paths})]]:[]));}});
 Object.defineProperty(ExecutionConnection.prototype,'composition',{get(){return {catalog:()=>this.request('local.plan.catalog'),inspect:projectId=>this.request('local.workflow.inspect',{projectId}),...Object.fromEntries(['start','preview','save','approve','stop','retry'].map(name=>[name,p=>this.request(`local.${name==='start'?'workflow.start':'plan.'+name}`,p)])),brain:{action:(name,p)=>this.request('local.brain.'+name,p)},verifier:{runCommands:p=>this.request('local.verify.commands',p),...Object.fromEntries(['configure','run','stop'].map(name=>[name,p=>this.request('local.verify.'+name,p)]))}};}});
 module.exports={ExecutionConnection,connectOrLaunch,buildIdentity,executionMode};

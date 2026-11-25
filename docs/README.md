@@ -5,7 +5,9 @@ Start with the [project README](../README.md) and
 
 ## Current desktop work
 
+- [Windows QA baseline, build hashes and release checks](development/PUBLIC_RELEASE_VALIDATION.md)
 - [Current readiness, first-use prerequisites and remaining acceptance](development/CURRENT_READINESS.md)
+- [Local official CLI workspace implementation and validation](superpowers/plans/2026-11-24-local-cli-workspace.md)
 - [Unified workspace specification](superpowers/specs/2026-11-19-voruvi-unified-workspace.md)
 - [Workspace implementation and verification record](superpowers/plans/2026-11-19-unified-workspace-delivery.md)
 - [Simplified conversation setup](superpowers/plans/2026-11-18-conversation-setup.md)

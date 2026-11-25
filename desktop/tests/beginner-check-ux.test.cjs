@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),{fixture,checks}=require('./final-report-fixture.cjs');
-const FILES=['model.js','local-readable.js','local-conversations.js','local-final-report.js','local-markdown.js','local-team.js','local-product.js','local-task.js','local-verification.js','local-view.js','local-workflow.js'];
+const FILES=['model.js','local-readable.js','local-conversations.js','local-final-report.js','local-markdown.js','local-team.js','local-product.js','local-task.js','local-verification.js','local-view.js','local-workspace.js','local-workflow.js'];
 function load(){const root={markdownit:require('markdown-it'),setTimeout,clearTimeout};for(const name of FILES)vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer',name),'utf8'),{globalThis:root,URL,console,structuredClone});return root;}
 function plan(status){const root=load(),{p}=fixture(),sessions=p.tasks.map(t=>({id:t.sessionId,projectId:p.projectId,provider:t.provider,planId:p.id,planTaskId:t.id,runId:t.runId,state:'COMPLETED',messages:[{id:'m-'+t.id,role:'assistant',runId:t.runId,text:t.result?.summary||''}],logs:[]}));checks(p,status);p.checks.contract.policy||={enabled:true,maxRework:1};p.checks.contract.budget||={codex:0,claude:0};const s={localProjectId:p.projectId,composition:{planId:p.id},local:{plans:[p],sessions,projects:[{id:p.projectId,name:'Synthetic',path:'C:/SYNTHETIC'}],providers:[]}};return {root,p,s};}
 // Visible default text: drop closed technical disclosures, tags and attributes.
@@ -39,6 +39,78 @@ test('each state offers at most one main action, and the failure action only dra
  s.workflowInputs[p.projectId].text='내가 적던 내용';ui.handlers['workflow-fix-draft']({dataset:{value:p.id}});
  assert.match(s.workflowInputs[p.projectId].text,/^내가 적던 내용\n\n/,'existing draft is kept');
  for(const status of ['PASS','NOT_RUN','STALE']){const x=plan(status),c=x.root.SupervisorWorkflow.page(x.s,x.p).match(/<section class="final-verification[\s\S]*?<\/section>/)[0];assert.ok((c.match(/class="btn primary"/g)||[]).length<=1,status);}
+});
+test('current failed command evidence opens its existing output without another execution',()=>{
+ const {root,p,s}=plan('FAIL');
+ s.composition.showPlan=true;
+ Object.assign(p.checks.tasks.a.current.evidence[0],{evidenceType:'command',status:'FAIL',result:{exitCode:1,stderr:'private check output'}});
+ const html=root.SupervisorWorkflow.page(s,p).split('<section class="final-verification')[1];
+ assert.match(html,/data-testid="workflow-failed-check-output"[^>]*>실패한 검사 출력 보기/);
+ assert.doesNotMatch(html,/private check output/);
+ const ws=root.SupervisorWorkspace.wire(s,{render(){},call(){throw Error('opening output is read-only');}});
+ ws.handlers['workspace-open-checks']({dataset:{value:'other-plan'}});assert.equal(s.localDetails,undefined);
+ ws.handlers['workspace-open-checks']({dataset:{value:p.id}});assert.equal(s.localDetailTab,'terminal');
+ s.localFreshness={phase:'CHECKING'};
+ assert.doesNotMatch(root.SupervisorWorkflow.page(s,p),/data-testid="workflow-failed-check-output"/);
+});
+
+test('repair draft carries only current, scoped check facts and never resends output or replaces a draft',()=>{
+ const {root,p,s}=plan('FAIL'),t=p.tasks[0],record=p.checks.tasks[t.id],current=record.current;
+ Object.assign(current.evidence[0],{evidenceType:'command',result:{exitCode:4,stderr:'PRIVATE OUTPUT'}});
+ p.checks.contract.criteria.push({id:'scope',taskId:t.id,kind:'change_scope',required:true,label:'Scope'});
+ current.assessment.rows.push({criterionId:'scope',status:'PASS',evidenceId:'scope-proof'});
+ current.evidence.push({id:'scope-proof',planId:p.id,taskId:t.id,verificationId:current.id,criterionId:'scope',evidenceType:'change_scope',result:{changes:[{path:'src/changed.js'}]}});
+ const other=p.checks.tasks[p.tasks[1].id];
+ other.checkedRunId='old-run';Object.assign(other.current.evidence[0],{evidenceType:'command',result:{exitCode:42}});
+ const wire=root.SupervisorWorkflow.wire(s,{render(){},call(){throw Error('draft should not make a call');},refresh(){throw Error('unexpected refresh');}});
+ s.workflowInputs={[p.projectId]:{text:'기존 내용'}};
+ const button={dataset:{value:p.id}};
+ wire.handlers['workflow-fix-draft'](button);
+ const draft=s.workflowInputs[p.projectId].text;
+ assert.match(draft,/^기존 내용\n\n/);
+ assert.match(draft,/종료 코드 4/);
+ assert.match(draft,/src\/changed\.js/);
+ assert.doesNotMatch(draft,/PRIVATE OUTPUT|종료 코드 42/);
+ p.checks.status='STALE';wire.handlers['workflow-fix-draft'](button);
+ assert.equal(s.workflowInputs[p.projectId].text,draft);
+ p.checks.status='FAIL';current.evidence[0].taskId='foreign-task';current.evidence[1].verificationId='other-check';
+ s.workflowInputs[p.projectId].text='';wire.handlers['workflow-fix-draft'](button);
+ assert.doesNotMatch(s.workflowInputs[p.projectId].text,/종료 코드 4|src\/changed\.js/);
+});
+
+test('stale completion opens an explicit check screen instead of dispatching a model-capable verification',()=>{
+ const {root,p,s}=plan('STALE');
+ let html=root.SupervisorWorkflow.page(s,p);
+ assert.match(html,/class="btn primary" data-action="workspace-open-checks"/);
+ p.checks.contract.budget.codex=1;
+ html=root.SupervisorWorkflow.page(s,p);
+ assert.match(html,/class="btn primary" data-action="verification-resume"/);
+ assert.doesNotMatch(html,/class="btn primary" data-action="verification-run"/);
+ const details=root.SupervisorVerification.details(s);
+ assert.match(details,/data-testid="verification-resume-consent"/);
+ assert.match(details,/data-action="verification-run"[^>]+disabled/);
+});
+
+test('an explicit verification confirmation is single use across two stale results of the same plan',async()=>{
+ const {root,p,s}=plan('STALE'),calls=[];
+ p.checks.contract.budget.codex=1;
+ const wire=root.SupervisorVerification.wire(s,{selected:()=>p,render(){},call:async(action,payload)=>calls.push({action,payload}),refresh:async()=>{}});
+ wire.input({dataset:{verificationConsent:'1'},checked:true});
+ await wire.handlers['verification-run']();
+ p.checks.status='PASS';
+ p.checks.status='STALE';
+ await wire.handlers['verification-run']();
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].payload.consent,true);
+});
+
+test('pending and unavailable file freshness use the same plain language in the check preview',()=>{
+ const {root,p,s}=plan('PASS');
+ for(const [phase,status,label] of [['CHECKING','CHECKING','파일 변경 확인 중'],['ERROR','UNAVAILABLE','파일 상태 확인 필요']]){
+  s.localFreshness={phase};
+  const html=root.SupervisorWorkflow.page(s,p);
+  assert.match(html,new RegExp('data-check-preview-state="'+status+'"[^>]*><span>[^<]+</span><strong>'+label+'</strong>'));
+ }
 });
 
 test('first setup: no check is preselected, combined consent is required and a new choice clears it',async()=>{

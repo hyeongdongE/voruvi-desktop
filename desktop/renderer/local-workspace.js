@@ -5,6 +5,7 @@ const button=(action,label,disabled=false)=>`<button type="button" class="btn" d
 function dirty(s){const d=s.localEditor;return !!d&&d.text.replaceAll('\r\n','\n')!==d.original.replaceAll('\r\n','\n');}
 function plan(s){return (s.local?.plans||[]).find(p=>p.id===(s.composition?.showPlan?s.composition.planId:s.local?.sessions.find(v=>v.id===s.localSessionId)?.planId));}
 function sameTask(s,d){return !!d?.originPlanId&&plan(s)?.id===d.originPlanId&&s.localProjectId===d.projectId;}
+function hasLocalCommands(p){const c=p?.checks?.contract;return !p?.followup&&c?.budget?.codex===0&&c?.budget?.claude===0&&c.criteria?.some(v=>v.kind==='command')&&!c.criteria.some(v=>v.kind==='review');}
 function dialog(s){
  const d=s.localEditor;if(!d)return '';
  return I.html`<div class="dialog-backdrop"><section class="dialog workspace-editor" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
@@ -28,7 +29,7 @@ function dialog(s){
 function terminal(s,p){
  const c=p?.checks,criteria=c?.contract?.criteria?.filter(v=>v.kind==='command')||[];
  if(!criteria.length)return I.html`<section class="workspace-terminal"><h3>검사 터미널</h3><p>이 작업에 승인된 검사 명령이 없어요.</p><p class="caption">작업 설정에서 검사 명령을 선택하면 실행과 결과를 여기에서 볼 수 있어요.</p>${p?button('verification-details','검증 화면 보기'):''}</section>`;
- const only=c.contract.budget?.codex===0&&c.contract.budget?.claude===0&&!c.contract.criteria.some(v=>v.kind==='review');
+ const only=hasLocalCommands(p);
  const running=!c.stopped&&Object.values(c.tasks||{}).some(r=>r.phase!=='IDLE'||r.force),done=p.tasks.every(t=>s.local?.sessions?.some(v=>v.id===t.sessionId&&v.state==='COMPLETED'));
  const saving=['SAVING','STOP_CONFIRMATION_PENDING'].includes(s.local?.editorState);
  const failure=s.workspaceCheckError?.planId===p.id&&s.workspaceCheckError.version===p.version?s.workspaceCheckError.message:null;
@@ -44,7 +45,7 @@ function terminal(s,p){
  const history=!!r&&(c.stopped||pending||stale||sourceChecking||sourceUnknown||record?.status==='BLOCKED');
  const state=c.stopped?'STOP_REQUESTED':pending?'RUNNING':stale?'STALE':sourceChecking?'SOURCE_CHECKING':sourceUnknown?'SOURCE_UNKNOWN':!r?'NOT_RUN':r.aborted?'STOPPED':r.timedOut?'TIMED_OUT':r.error||r.exitCode===null||record?.status==='BLOCKED'?'UNKNOWN':r.exitCode===0?'PASS':'FAIL';
  const labels={SOURCE_CHECKING:'파일 상태 확인 중',SOURCE_UNKNOWN:'파일 상태 확인 필요',STOP_REQUESTED:'검사 중단 요청됨',RUNNING:'검사 중',STALE:'파일 변경 · 다시 검사해 주세요',NOT_RUN:'아직 실행하지 않았어요',STOPPED:'검사 중단됨',TIMED_OUT:'검사 시간 초과',UNKNOWN:'검사 결과 확인 필요',PASS:'검사 통과',FAIL:'검사 실패'};
- return I.html`<article><strong>${e(I.text(q.label))}</strong><p class="workspace-check-state" role="status" data-testid="workspace-check-status" data-check-state="${state}">${e(I.text(labels[state]))}</p>
+ return I.html`<article><strong>${e(I.text(q.label))}</strong><p id="workspace-check-${e(encodeURIComponent(p.id))}/${e(encodeURIComponent(q.id))}" class="workspace-check-state" role="status" tabindex="-1" data-testid="workspace-check-status" data-check-task-id="${e(q.taskId)}" data-check-state="${state}">${e(I.text(labels[state]))}</p>
  ${sourceUnknown?button('local-freshness-refresh','파일 상태 다시 확인'):''}
  ${c.stopped?I.html`<p class="caption">새 검사는 시작하지 않아요. 아래에 이전 출력이 있으면 중단 전 기록이에요.</p>`:pending?I.html`<p class="caption">실행 결과는 검사가 끝나면 표시해요.</p>`:stale?I.html`<p class="caption">아래는 이전 파일의 결과예요. 현재 파일의 통과 여부는 아직 몰라요.</p>`:''}
  <details class="tech-record" data-command-details><summary>실행 명령</summary><code class="workspace-command">${e(q.argv.map(v=>JSON.stringify(v)).join(' '))}</code></details>
@@ -57,7 +58,7 @@ function wire(s,{call,render,refresh,git}){
  function checkFailure(p,error){const message=errorMessage(error.message);s.workspaceCheckError={planId:p.id,version:p.version,message};if(s.localUiError===message)s.localUiError=null;}
  const handlers={
  'workspace-open-files':async()=>{s.localDetails=true;s.localDetailTab='files';render();await git();},
- 'workspace-open-checks':()=>{s.localDetails=true;s.localDetailTab='terminal';render();},
+ 'workspace-open-checks':node=>{if(node?.dataset?.value&&plan(s)?.id!==node.dataset.value)return;s.localDetails=true;s.localDetailTab='terminal';render();},
  'workspace-editor-open':async()=>{if(s.localEditor&&dirty(s)){s.dialog='local-editor';render();return;}const g=s.localGit;if(!g?.selectedFile)return;const d=await call('local.editor.open',{projectId:g.projectId,cwd:g.cwd,file:g.selectedFile});s.localEditor={...d,original:d.text,originPlanId:plan(s)?.id||null};s.dialog='local-editor';render();},
  'workspace-editor-again':async()=>{const old=s.localEditor;if(!old||old.saving||!old.saved)return;const d=await call('local.editor.open',{projectId:old.projectId,cwd:old.cwd,file:old.file});s.localEditor={...d,original:d.text,backup:old.backup,originPlanId:old.originPlanId};render();},
  'workspace-editor-recover':async()=>{const old=s.localEditor;if(!old||old.saving)return;try{const current=await call('local.editor.open',{projectId:old.projectId,cwd:old.cwd,file:old.file});if(s.localEditor!==old)return;if(s.localUiError===old.error)s.localUiError=null;s.localEditor={...current,original:current.text,text:old.text,comparisonText:current.text,originPlanId:old.originPlanId};}catch(error){if(s.localEditor!==old)return;old.error=errorMessage(error.message);old.needsReopen=true;if(s.localUiError===old.error)s.localUiError=null;}render();},
@@ -75,5 +76,5 @@ function wire(s,{call,render,refresh,git}){
  return {handlers,input(node){if(node.dataset.workspaceEditor&&s.localEditor&&!s.localEditor.saved){const d=s.localEditor;d.text=node.value;d.copied=false;const save=root.document?.querySelector('[data-action=workspace-editor-save]'),status=root.document?.querySelector('[data-editor-status]');if(save)save.disabled=!dirty(s)||!!d.saving||!!d.saved||!!d.needsReopen;const copy=root.document?.querySelector('[data-action=workspace-editor-copy]');if(copy)copy.textContent=I.text('내 수정 복사');if(status)status.textContent=I.text(dirty(s)?'저장하지 않은 수정':'아직 수정하지 않았어요.');return true;}return false;}};
 }
 function errorMessage(message){for(const prefix of ['저장 도중 외부에서 파일이 바뀌었어요. 현재 파일에는 작성한 내용이 있을 수 있고 외부 변경본은 이곳에 보관했어요: ','저장하지 못했어요. 작성한 내용은 유지했어요. 임시 사본은 일부만 기록됐을 수 있어요: ','저장 결과를 확인하지 못했어요. 재시도 전에 현재 파일과 임시·복구 사본을 확인해 주세요: '])if(message.startsWith(prefix))return I.text(prefix)+message.slice(prefix.length);return I.text(message);}
-root.SupervisorWorkspace=Object.freeze({dirty,dialog,terminal,wire,errorMessage});
+root.SupervisorWorkspace=Object.freeze({dirty,dialog,terminal,wire,errorMessage,hasLocalCommands});
 })(globalThis);

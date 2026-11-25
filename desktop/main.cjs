@@ -7,7 +7,7 @@ const {LocalRuntime}=require('./local-runtime.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'supervisor',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 if(!app.requestSingleInstanceLock()){app.quit();return;}
 let window,host,company,localHost,presence,localResetNeeded=false;let diagnosticWrite=Promise.resolve();const selections=new Map();
-let nativeTray,nativeTrayActions;const nativeLanguage=new(require('./native-language.cjs').NativeLanguage)(()=>{if(window&&!window.isDestroyed())window.setTitle(nativeLanguage.text('Voruvi — 로컬 개발'));if(nativeTray&&!nativeTray.isDestroyed())updateNativeTray();});
+let nativeTray,nativeTrayActions;const windowTitle=()=>app.isPackaged&&!fixtureMode?'Voruvi':nativeLanguage.text('Voruvi — 로컬 개발');const nativeLanguage=new(require('./native-language.cjs').NativeLanguage)(()=>{if(window&&!window.isDestroyed())window.setTitle(windowTitle());if(nativeTray&&!nativeTray.isDestroyed())updateNativeTray();});
 function updateNativeTray(){nativeTray.setToolTip(nativeLanguage.text('Voruvi — 백그라운드 실행'));nativeTray.setContextMenu(Menu.buildFromTemplate([{label:nativeLanguage.text('Voruvi 열기'),click:nativeTrayActions.show},{type:'separator'},{label:nativeLanguage.text('작업을 중단하고 종료'),click:nativeTrayActions.quit}]));}
 const fixtureMode=process.argv.includes('--development-fixture');
 // Activated only by the isolated launch path until the lifecycle gate is verified.
@@ -17,11 +17,6 @@ async function resolveExecutionMode(){if(!executionModeReady)executionModeReady=
 if(fixtureMode&&process.env.AI_SUPERVISOR_FIXTURE_URL)company=new CompanyClient({baseURL:process.env.AI_SUPERVISOR_FIXTURE_URL,fixtureId:process.env.AI_SUPERVISOR_FIXTURE_ID,fixtureMode});
 const operations=new OperationJournal(stateDir);
 const fileTools=new(require('./local-playground.cjs').PlaygroundHost)({root:path.join(stateDir,'file-work'),enabled:fixtureMode&&!!process.env.AI_SUPERVISOR_TEST_STATE&&process.env.VORUVI_PLAYGROUND_LOCAL==='1'});
-const personalTools=new(require('./local-tool-factory.cjs').FactoryHost)({store:call});
-const {ProblemProposalClient,createProposalTransport}=require('./problem-provider.cjs');
-// No evaluation allowance is inferred from an authenticated CLI or UI consent.
-// A future grant also needs durable accounting before commercial activation.
-const problemProposals=new ProblemProposalClient({store:call,transport:createProposalTransport({root:path.join(stateDir,'problem-proposals')}),grant:{approved:false,calls:0,maxUsd:0,expiresAt:0}});
 async function ticket(paths){
  for(const [id,s] of selections)if(Date.now()-s.created>10*60*1000)selections.delete(id);
  if(selections.size+paths.length>100)throw new BoundaryError('파일 선택 한도에 도달했습니다. 앱을 다시 열어 주세요.',409);
@@ -37,22 +32,6 @@ async function invoke(action,payload){
  validateAction(action,payload);
  if(action==='app.language')return nativeLanguage.set(payload.language);
  if(action==='app.preferences.save'&&presence)return presence.save(payload,value=>call(action,value));
- if(action.startsWith('factory.')){
-  if(company||host.state!=='RUNNING')throw new BoundaryError('작업 공간이 준비된 뒤 도구를 열어 주세요.',503);
-  if(action==='factory.status')return {...await personalTools.snapshot(),problemProvider:await problemProposals.snapshot()};
-  if(['factory.analyze','factory.clarify'].includes(action))return call(action,payload);
-  if(action==='factory.propose')return problemProposals.analyze(payload);
-  if(action==='factory.proposal-cancel')return problemProposals.cancel();
-  if(action==='factory.pick'){const pick=await dialog.showOpenDialog(window,{title:nativeLanguage.text("도구에서 처리할 CSV 선택"),properties:['openFile','multiSelections'],filters:[{name:nativeLanguage.text("CSV 자료"),extensions:['csv']}]});return pick.canceled?{files:[]}:personalTools.pick(pick.filePaths);}
-  if(action==='factory.preview')return personalTools.preview(payload);
-  if(action==='factory.confirm')return personalTools.confirm(payload);
-  if(action==='factory.cancel')return personalTools.cancel(payload);
-  if(action==='factory.restore')return personalTools.restore(payload);
-  if(action==='factory.delete')return personalTools.delete(payload);
-  if(action==='factory.recover')return personalTools.recover(payload);
-  if(action==='factory.purge')return personalTools.purge(payload);
-  if(action==='factory.save'){const pick=await dialog.showSaveDialog(window,{title:nativeLanguage.text("새 CSV 결과 저장"),defaultPath:nativeLanguage.language==='ko'?'Voruvi 합친 자료.csv':'Voruvi merged data.csv',filters:[{name:nativeLanguage.text("CSV 결과"),extensions:['csv']}]});return personalTools.save(payload.runId,pick);}
- }
  if(action.startsWith('playground.')){
   if(action==='playground.status')return fileTools.snapshot();
   fileTools.guard();
@@ -102,10 +81,6 @@ async function invoke(action,payload){
   if(action==='local.plan.catalog')return localHost.composition.catalog();
   if(action==='local.workflow.inspect')return localHost.composition.inspect(payload.projectId);
   if(action==='local.workflow.configure')return localHost.configureWorkflow(payload);
-  if(action==='local.followup.prepare')return localHost.followups.prepare(payload);
-  if(action==='local.followup.start')return localHost.followups.start(payload);
-  if(action==='local.followup.check')return localHost.followups.check(payload);
-  if(action==='local.followup.stop')return localHost.followups.stop(payload);
   if(action==='local.batch.prepare')return localHost.batches.prepare(payload);
   if(action==='local.batch.start')return localHost.batches.start(payload);
   if(action==='local.batch.stop')return localHost.batches.stop(payload);
@@ -127,7 +102,7 @@ async function invoke(action,payload){
   if(action==='local.verify.commands')return localHost.composition.verifier.runCommands(payload);
   if(action==='local.editor.open')return localHost.editor.open(payload);
   if(action==='local.editor.save')return localHost.editor.save(payload);
-  if(action==='local.git')return localHost.gitView(payload.projectId,payload.cwd,payload.file);
+  if(action==='local.git')return localHost.gitView(payload.projectId,payload.cwd,payload.file,payload.includeHistory);
   if(action==='local.worktree.create')return localHost.createWorktree(payload.projectId);
   if(action==='local.worktree.remove')return localHost.removeWorktree(payload);
  }
@@ -178,7 +153,7 @@ app.whenReady().then(async()=>{
    return new Response(response.body,{status:response.status,headers});
   }catch{return new Response('Not found',{status:404});}
  });
- window=new BrowserWindow({width:1440,height:1000,minWidth:1024,minHeight:680,backgroundColor:'#F6F2EA',icon:path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'),title:nativeLanguage.text('Voruvi — 로컬 개발'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
+ window=new BrowserWindow({width:1440,height:1000,minWidth:1024,minHeight:680,backgroundColor:'#F6F2EA',icon:path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'),title:windowTitle(),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
  require('./windows-branding.cjs').apply(window,{platform:process.platform,isPackaged:app.isPackaged,iconPath:path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'),argv:[process.execPath,...process.argv.slice(1)]});
  presence=new(require('./background-window.cjs').BackgroundWindow)({window,isQuitting:()=>quitting,quit:()=>app.quit(),createTray:actions=>{
   const tray=new Tray(path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'));try{nativeTray=tray;nativeTrayActions=actions;updateNativeTray();tray.on('double-click',actions.show);return tray;}catch(error){tray.destroy();throw error;}
@@ -206,4 +181,4 @@ app.whenReady().then(async()=>{
  await starting;
  if(host.state==='RUNNING'){try{presence.restore(await call('app.preferences',{}));}catch{presence.failInitialization();}}else presence.failInitialization();
 });
-let quitting=false;app.on('window-all-closed',()=>app.quit());app.on('before-quit',event=>{event.preventDefault();if(quitting)return;quitting=true;selections.clear();(async()=>{try{await problemProposals.close();await personalTools.close();await fileTools.close();await localHost?.shutdown();await host?.stop();await executionLease?.close();await diagnosticWrite;presence?.dispose();app.exit();}catch(error){quitting=false;presence?.show();await dialog.showMessageBox({type:'error',title:nativeLanguage.text("실행 종료 확인 필요"),message:nativeLanguage.text('AI 프로세스 종료를 확인하지 못했습니다. 앱을 열어 두고 실행 상태를 확인해 주세요.'),detail:String(error.message).slice(0,1000)});}})();});
+let quitting=false;app.on('window-all-closed',()=>app.quit());app.on('before-quit',event=>{event.preventDefault();if(quitting)return;quitting=true;selections.clear();(async()=>{try{await fileTools.close();await localHost?.shutdown();await host?.stop();await executionLease?.close();await diagnosticWrite;presence?.dispose();app.exit();}catch(error){quitting=false;presence?.show();await dialog.showMessageBox({type:'error',title:nativeLanguage.text("실행 종료 확인 필요"),message:nativeLanguage.text('AI 프로세스 종료를 확인하지 못했습니다. 앱을 열어 두고 실행 상태를 확인해 주세요.'),detail:String(error.message).slice(0,1000)});}})();});

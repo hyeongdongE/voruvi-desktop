@@ -31,6 +31,7 @@ def _links(content):
 def project_graph(items,project_id,query='',focus='',limit=200):
     if not isinstance(query,str) or len(query)>2000 or not isinstance(focus,str) or len(focus)>250 or type(limit) is not int or not 1<=limit<=500:raise ValueError('Invalid Wiki query')
     rows=sorted((i for i in items if i.get('projectId')==project_id),key=lambda i:(str(i.get('title','')).casefold(),str(i['candidateId'])))
+    rows.sort(key=lambda i:i.get('savedAt') or '',reverse=True)
     nodes={};edges={};aliases=defaultdict(set);groups=defaultdict(list)
     health=dict(missingLinks=0,ambiguousLinks=0,invalidProvenance=0,orphans=0)
     catalog=[]
@@ -38,7 +39,7 @@ def project_graph(items,project_id,query='',focus='',limit=200):
         ident='knowledge:'+item['candidateId'];title=item.get('title') or '제목 없는 지식'
         current=item.get('lifecycle') in ('CANDIDATE','VALIDATED','PROMOTED')
         nodes[ident]=dict(id=ident,title=title,kind='knowledge',candidateId=item['candidateId'],revision=item.get('revision'),revisionHash=item.get('revisionHash'),status=item.get('knowledgeStatus','UNKNOWN'),lifecycle=item.get('lifecycle','UNKNOWN'),provenanceValid=item.get('provenanceValid') is True,current=current)
-        catalog.append(dict(nodes[ident],summary=str(item.get('lesson',''))[:200]))
+        catalog.append(dict(nodes[ident],summary=str(item.get('lesson',''))[:200],savedAt=item.get('savedAt')))
         for key in (item['candidateId'],item.get('noteId'),title):
             if key:aliases[str(key).casefold()].add(ident)
         if item.get('contextKey'):groups[item['contextKey']].append(item)
@@ -65,7 +66,8 @@ def project_graph(items,project_id,query='',focus='',limit=200):
     adjacent=defaultdict(set)
     for e in edges.values():adjacent[e['source']].add(e['target']);adjacent[e['target']].add(e['source'])
     health['orphans']=sum(not adjacent[n['id']] for n in catalog)
-    matches=[n['id'] for n in catalog if not query or query.casefold() in (n['title']+' '+n['summary']).casefold()]
+    text=query.strip().casefold()
+    matches=[n['id'] for n in catalog] if not text else [n['id'] for n,item in zip(catalog,rows) if text in (n['title']+' '+schema.parse(item.get('content','')).body+' '+n['summary']).casefold()]
     if focus:matches=[focus] if focus in nodes else []
     selected=list(dict.fromkeys(matches[:limit]))
     for ident in list(selected):

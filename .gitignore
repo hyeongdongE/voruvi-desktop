@@ -4,10 +4,8 @@
 # git 이 안으로 내려가지 않아 아래 예외가 동작하지 않는다.
 _workspace/*
 
-# Runtime DB remains canonical ON UBUNTU and must be preserved/backed up there.
-# It is NOT source to upload to GitHub or clone to a second development PC.
-# IMPORTANT: ignore does NOT untrack the existing DB or remove its Git history.
-# Migration push remains BLOCKED until separately approved history remediation.
+# The canonical Ubuntu runtime database and its backups stay outside this
+# source-only repository. See SNAPSHOT_NOTICE.md for the original history boundary.
 
 # 하네스 적용 스크립트가 남기는 적용 전 사본. git 이력에 이미 있으므로 중복이다.
 # 지문 대상에서도 빠진다 - 남겨 두면 백업 존재만으로 진행 중 task 의 근거가

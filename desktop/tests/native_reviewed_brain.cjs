@@ -17,6 +17,7 @@ async function capture(name){await app.evaluate(async({BrowserWindow},file)=>{co
 async function run(projectId,repair){
  await page.getByTestId('local-new').click();
  const configure=page.getByTestId('composition-auto');
+ await configure.waitFor({state:'attached'});
  for(const disclosure of await page.locator('details').filter({has:configure}).all())if(await disclosure.getAttribute('open')===null)await disclosure.locator(':scope > summary').click();
  await configure.click();
  await page.locator('[data-local-change="composition-preferred"]').selectOption('codex');
@@ -67,7 +68,7 @@ require(${JSON.stringify(path.join(desktop,'main.cjs'))});`);
  const options=page.locator('.local-compose-options[open]');if(await options.count())await options.locator(':scope > summary').click();
  await page.locator('.workflow-answer .final-outcome').filter({hasText:'검사 결과를 정리했어요.'}).waitFor();await page.locator('.workflow-answer [data-host-check-state="PASS"]').waitFor();
  const process=page.locator('.workflow-process');await process.waitFor();assert.equal(await process.getAttribute('open'),null);await process.locator(':scope > summary').click();assert.ok(await process.locator('.team-avatar').count()>0);await capture('agent-process.png');await process.locator(':scope > summary').click();assert.ok(!(await page.locator('.workflow-thread').innerText()).includes('<<<VORUVI_FINAL_REPORT_V1>>>'));await capture('conversation.png');
- await page.locator('[data-action=navigate][data-value=knowledge]').first().click();await page.getByTestId('wiki-page').waitFor();await page.getByTestId('wiki-graph').waitFor();
+ await page.locator('[data-action=navigate][data-value=knowledge]').first().click();await page.getByTestId('wiki-page').waitFor();assert.equal(await page.getByTestId('wiki-graph').count(),0);await page.getByTestId('wiki-connections-tab').click();await page.locator('[data-action=wiki-overview]').click();await page.getByTestId('wiki-graph').waitFor();
  await page.locator('[data-action=wiki-node-open]').first().waitFor({state:'attached'});
  await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid=wiki-graph] canvas')].some(canvas=>{const context=canvas.getContext('2d');return context&&context.getImageData(0,0,canvas.width,canvas.height).data.some((value,index)=>index%4===3&&value>0);}));
  await capture('knowledge.png');

@@ -266,7 +266,7 @@ class DesktopBrain:
                 note=schema.parse(row['content'])
                 if note.meta.get('harvest_id')!=h['harvest_id']:continue
                 lifecycle='SUPERSEDED' if d['revision']<latest[d['contextKey']] else row['status']
-                rows.append(dict(**d,candidateId=cid,noteId=row['note_id'],lifecycle=lifecycle,content=row['content'],title=note.title,sources=note.sources,revisionHash=hashlib.sha256(row['content'].encode()).hexdigest(),lesson=note.section('## User Context'),appliesWhen='Explicit user context in '+d['scope']+' scope.',doesNotApplyWhen='Not verified implementation or authority; current request takes priority.',provenanceValid=hashlib.sha256(note.section('## User Context').encode()).hexdigest()==d.get('contentHash'),cause='USER_DECLARED',sequence=[],evidenceIds=[]))
+                rows.append(dict(**d,candidateId=cid,noteId=row['note_id'],savedAt=h['created_at'],lifecycle=lifecycle,content=row['content'],title=note.title,sources=note.sources,revisionHash=hashlib.sha256(row['content'].encode()).hexdigest(),lesson=note.section('## User Context'),appliesWhen='Explicit user context in '+d['scope']+' scope.',doesNotApplyWhen='Not verified implementation or authority; current request takes priority.',provenanceValid=hashlib.sha256(note.section('## User Context').encode()).hexdigest()==d.get('contentHash'),cause='USER_DECLARED',sequence=[],evidenceIds=[]))
         return rows
 
     def capture(self,planId,taskId,verificationId):
@@ -343,7 +343,7 @@ class DesktopBrain:
                     if not row:continue
                     if schema.parse(row['content']).meta.get('harvest_id')!=h['harvest_id']:continue
                     item=dict(candidateId=cid,noteId=row['note_id'],lifecycle=row['status'],revisionHash=hashlib.sha256(row['content'].encode()).hexdigest(),revision=int(row['base_version'])+1,
-                              content=row['content'],**proof)
+                              content=row['content'],savedAt=h['created_at'],**proof)
                     note=schema.parse(row['content']);item.update(title=note.title,sources=note.sources,lesson=note.section('## Lesson'),appliesWhen=note.section('## Applies When'),doesNotApplyWhen=note.section('## Does Not Apply When'))
                     if query and query.casefold() not in (item['title']+' '+item['content']).casefold():continue
                     item['provenanceValid']=self.g._evidence_exists(c,'desktop-'+h['harvest_id'])

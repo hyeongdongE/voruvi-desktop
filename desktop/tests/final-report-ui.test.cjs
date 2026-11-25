@@ -1,4 +1,35 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),report=require('../renderer/local-final-report.js'),{fixture,checks}=require('./final-report-fixture.cjs');
+test('users link a criterion to an available project check and see its actual outcome in the answer',async()=>{
+ const {root,p,s}=ui(),calls=[];p.preferred='codex';s.composition={showPlan:true,planId:p.id};s.local.providers=[{provider:'codex',available:true,authenticated:true}];
+ s.local.projects[0].workflow={id:'grant',version:1,provider:'codex',consent:true,root:'C:/SYNTHETIC',testArgv:['node','--test']};
+ const wire=root.SupervisorWorkflow.wire(s,{call:async(action,value)=>{calls.push({action,value});return p;},render(){},refresh:async()=>{},onStarted(){}});
+ wire.input({dataset:{workflowInput:'text'},value:'로그인 API를 바꿔 주세요'});wire.handlers['workflow-criteria-suggest']();
+ assert.match(root.SupervisorWorkflow.page(s,p),/설정한 프로젝트 검사 통과/);
+ wire.input({dataset:{workflowInput:'completionCriteria'},value:'로그인 API 테스트 통과\n수동 확인'});
+ assert.match(root.SupervisorWorkflow.page(s,p),/data-workflow-change="completionCheck"/);
+ wire.change({dataset:{workflowChange:'completionCheck',criterion:'로그인 API 테스트 통과'},value:'command'});
+ await wire.handlers['workflow-send']();
+ assert.deepEqual(Array.from(calls[0].value.completionChecks),['command',null]);assert.equal(calls[0].value.continuePlanId,p.id);
+ p.workflow={completionCriteria:['로그인 API 테스트 통과','수동 확인'],completionCheckBinding:{contractHash:'contract',checks:['command',null]}};
+ p.completionCheckApproval=report.completionCheckStamp(p);
+ for(const r of Object.values(p.checks.tasks))Object.assign(r.current.evidence[0],{evidenceType:'command',status:'FAIL',result:{exitCode:1}});
+ const html=root.SupervisorWorkflow.page(s,p);
+ assert.match(html,/data-check-preview-state="FAIL"><span>로그인 API 테스트 통과<\/span><strong>미충족<\/strong>[\s\S]+종료 코드 1/);
+ assert.match(html,/data-check-preview-state="NOT_RUN"><span>수동 확인<\/span><strong>미검사<\/strong>/);
+});
+test('optional suggestions stay in the same draft, are editable and show with actual evidence in the answer',async()=>{
+ const {root,p,s}=ui(),calls=[];p.preferred='codex';s.composition={showPlan:true,planId:p.id};s.local.providers=[{provider:'codex',available:true,authenticated:true}];s.local.projects[0].workflow={id:'grant',version:1,provider:'codex',consent:true,root:'C:/SYNTHETIC'};
+ const wire=root.SupervisorWorkflow.wire(s,{call:async(action,value)=>{calls.push({action,value});return p;},render(){},refresh:async()=>{},onStarted(){}});
+ wire.input({dataset:{workflowInput:'text'},value:'로그인 API를 바꿔 주세요'});assert.match(root.SupervisorWorkflow.page(s,p),/workflow-criteria-suggest/);wire.handlers['workflow-criteria-suggest']();assert.equal(calls.length,0);assert.match(root.SupervisorWorkflow.page(s,p),/기존 로그인/);
+ assert.match(root.SupervisorWorkflow.page(s,p),/이 요청에 연결할 수 있는 검사가 없어요/);
+ wire.input({dataset:{workflowInput:'text'},value:'오류 수정'});assert.doesNotMatch(root.SupervisorWorkflow.page(s,p),/id="workflow-completion-criteria"/);
+ wire.input({dataset:{workflowInput:'text'},value:'로그인 API를 바꿔 주세요'});wire.handlers['workflow-criteria-suggest']();wire.input({dataset:{workflowInput:'completionCriteria'},value:'기존 로그인 유지\n새 로그인 작동'});
+ wire.input({dataset:{workflowInput:'text'},value:'결제 화면을 바꿔 주세요'});await assert.rejects(wire.handlers['workflow-send'](),/요청이 바뀌었어요/);assert.equal(calls.length,0);
+ wire.input({dataset:{workflowInput:'text'},value:'로그인 안내를 새로 바꿔 주세요'});wire.handlers['workflow-criteria-keep']();await wire.handlers['workflow-send']();
+ assert.equal(calls.length,1);assert.equal(calls[0].value.continuePlanId,p.id);assert.deepEqual(Array.from(calls[0].value.completionCriteria),['기존 로그인 유지','새 로그인 작동']);
+ p.workflow={completionCriteria:['기존 로그인 유지','<script>새 로그인</script>']};Object.assign(p.checks.tasks.a.current.evidence[0],{evidenceType:'command',status:'FAIL',result:{exitCode:1}});
+ const answer=root.SupervisorWorkflow.page(s,p).split('<details class="final-check-list"')[0];assert.match(answer,/요청한 완료 기준/);assert.match(answer,/프로젝트 검사/);assert.match(answer,/기존 로그인 유지/);assert.match(answer,/&lt;script&gt;/);assert.match(answer,/종료 코드 1/);assert.match(answer,/data-check-preview-state="NOT_RUN"/);
+});
 function ui(){const root={markdownit:require('markdown-it')};for(const name of ['model.js','local-conversations.js','local-final-report.js','local-markdown.js','local-team.js','local-product.js','local-task.js','local-view.js','local-workflow.js'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer',name),'utf8'),{globalThis:root,URL,console});const {p,body,text}=fixture(),sessions=p.tasks.map(t=>({id:t.sessionId,projectId:p.projectId,provider:t.provider,planId:p.id,planTaskId:t.id,runId:t.runId,state:'COMPLETED',messages:[{id:'m-'+t.id,role:'assistant',runId:t.runId,text:t.result?.summary||''}],logs:[]}));checks(p,'FAIL');return {root,p,body,text,s:{localProjectId:p.projectId,local:{plans:[p],sessions,projects:[{id:p.projectId,name:'Synthetic',path:'C:/SYNTHETIC'}],providers:[]}}};}
 test('the final answer consolidates user outcomes and appends real host failure even when the report prose looks successful',()=>{const {root,p,s}=ui(),html=root.SupervisorWorkflow.page(s,p),answer=html.match(/<article class="local-message local-agent workflow-answer"[\s\S]*?<\/article>/)?.[0];assert.ok(answer);for(const text of ['요청한 동작','API 응답 처리 변경','화면 안내 정리','Voruvi 확인','수정이 필요한'])assert.ok(answer.includes(text));assert.match(answer,/data-host-check-state="FAIL"/);assert.doesNotMatch(answer,/VORUVI_FINAL_REPORT|coveredTaskIds|planVersion/);assert.doesNotMatch(html,/<details class="workflow-process"[^>]*\sopen/);});
 test('missing or malformed reports are disclosed without displaying raw control JSON or inventing a new reply',()=>{const {root,p,s}=ui();p.tasks[1].result.summary=report.OPEN+'{"verified":true}'+report.CLOSE;s.local.sessions[1].messages[0].text=p.tasks[1].result.summary;const before=JSON.stringify(s.local),html=root.SupervisorWorkflow.page(s,p),answer=html.match(/<article class="local-message local-agent workflow-answer"[\s\S]*?<\/article>/)[0];assert.match(answer,/정리된 결과/);assert.match(answer,/data-host-check-state="FAIL"/);assert.doesNotMatch(answer,/verified|VORUVI_FINAL_REPORT/);assert.match(html,/verified/);assert.equal(JSON.stringify(s.local),before);const parent={open:false},mine={open:false,dataset:{disclosure:'workflow-insights-'+p.id},closest:()=>parent,scrollIntoView(){}},other={open:false,dataset:{disclosure:'workflow-insights-other'}};root.document={querySelectorAll:()=>[other,mine]};const handlers=root.SupervisorWorkflow.wire(s,{render(){}}).handlers;handlers['workflow-insights']({dataset:{value:p.id},setAttribute(){}});assert.equal(mine.open,true);assert.equal(parent.open,true);assert.equal(other.open,false);});

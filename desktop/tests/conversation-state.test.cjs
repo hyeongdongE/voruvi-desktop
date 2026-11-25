@@ -1,6 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {lineage,groups,executions}=require('../renderer/local-conversations.js');
 const root=()=>({id:'root',projectId:'p',goal:'동일한 제목',tasks:[{id:'a',sessionId:'s1'},{id:'b',sessionId:'s2'}]});
+test('handoffs keep one conversation and retain the provider-local sessions',()=>{
+ const source={id:'a',projectId:'p',provider:'codex',cwd:'C:/test',state:'COMPLETED'},target={id:'b',projectId:'p',provider:'claude',cwd:'C:/test',handoff:{sessionId:'a'}};
+ const before=structuredClone([source,target]),rows=groups({sessions:[source,target]},'p');
+ assert.equal(rows.length,1);assert.equal(rows[0].id,'a');assert.equal(rows[0].session.id,'b');assert.deepEqual(rows[0].handoffSessions.map(s=>s.id),['a','b']);assert.deepEqual([source,target],before);
+ for(const bad of [{...target,cwd:'C:/other'},{...target,provider:'codex'},{...target,projectId:'other'}])assert.equal(groups({sessions:[source,bad]},'p').find(g=>g.id==='a').session.id,'a');
+ const cycle={...source,handoff:{sessionId:'b'}};
+ assert.equal(groups({sessions:[cycle,target]},'p').length,2);
+});
 test('one legacy plan groups its actual agent sessions without altering any original data',()=>{
  const p=root(),data={plans:[p],sessions:[{id:'s1',projectId:'p',planId:'root',planTaskId:'a'},{id:'s2',projectId:'p',planId:'root',planTaskId:'b'},{id:'direct',projectId:'p'}]};const before=JSON.stringify(data),rows=groups(data,'p');assert.equal(rows.length,2);assert.equal(rows[0].kind,'plan');assert.equal(rows[0].root.id,'root');assert.equal(rows[1].session.id,'direct');assert.equal(JSON.stringify(data),before);
 });

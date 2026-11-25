@@ -22,7 +22,7 @@ async function binary(name){
 async function detectProviders({resolveBinary=binary,run=exec}={}){return Promise.all(['codex','claude'].map(async provider=>{
  const filename=await resolveBinary(provider);const result={provider,path:filename,available:false,authenticated:false,version:null,authentication:'NOT_INSTALLED',authMethod:'UNKNOWN'};
  if(!filename)return result;
- try{const v=await run(filename,['--version'],{windowsHide:true,timeout:15000,maxBuffer:65536});result.version=(v.stdout.match(/\d+\.\d+\.\d+/)||[])[0]||null;result.available=Boolean(result.version);result.permissionSupport=permissions.supported(provider,result.version);}catch{result.authentication='EXECUTION_FAILED';return result;}
+ try{const v=await run(filename,['--version'],{windowsHide:true,timeout:15000,maxBuffer:65536});result.version=(v.stdout.match(/\d+\.\d+\.\d+/)||[])[0]||null;result.available=Boolean(result.version);result.permissionSupport=permissions.supported(provider,result.version);if(provider==='claude')result.hostSupported=require('./claude-cli-host.cjs').supportedVersion(result.version);}catch{result.authentication='EXECUTION_FAILED';return result;}
  try{const v=await run(filename,provider==='codex'?['login','status']:['auth','status','--json'],{windowsHide:true,timeout:15000,maxBuffer:65536});const status=providerPolicy.authentication(provider,provider==='codex'?v.stdout+'\n'+v.stderr:v.stdout);result.authenticated=status.authenticated;result.authMethod=status.method;result.authentication=result.authenticated?'AUTHENTICATED':'LOGIN_REQUIRED';}catch{result.authentication='LOGIN_REQUIRED';}
  return result;
 }));}
@@ -112,7 +112,7 @@ async function startCodex(config,emit,approval,team){
  })().catch(e=>{terminal({kind:'terminal',status:stopping?'INTERRUPTED':'FAILED',error:safeError(e.message)});return terminateTree(child);});
  return control;
 }
-async function startClaude(config,emit,approval,team,{authenticate=async binary=>{try{const result=await exec(binary,['auth','status','--json'],{windowsHide:true,timeout:15000,maxBuffer:65536});return providerPolicy.authentication('claude',result.stdout);}catch{return {authenticated:false,method:'UNKNOWN'};}}}={}){
+async function startClaudeSDK(config,emit,approval,team,{authenticate=async binary=>{try{const result=await exec(binary,['auth','status','--json'],{windowsHide:true,timeout:15000,maxBuffer:65536});return providerPolicy.authentication('claude',result.stdout);}catch{return {authenticated:false,method:'UNKNOWN'};}}}={}){
  const authentication=await authenticate(config.binary);
  if(!authentication?.authenticated||!['API_KEY','CLOUD_PROVIDER'].includes(authentication.method))throw Object.assign(Error('Claude SDK 연동은 API 키 또는 지원 클라우드 인증이 필요해요. 개인 구독 로그인만으로는 실행하지 않아요.'),{code:'PROVIDER_AUTH_UNSUPPORTED'});
  const proposal=config.proposalOnly===true;
@@ -134,4 +134,5 @@ async function startClaude(config,emit,approval,team,{authenticate=async binary=
  })().catch(e=>emit({kind:'terminal',status:stopped?'INTERRUPTED':'FAILED',error:safeError(e.message)}));
  return control;
 }
-module.exports={detectProviders,resolveBinary:binary,codexFrame,claudeFrame,CodexPeer,startCodex,startClaude,terminateTree,safeError};
+function startClaude(config,emit,approval,team,dependencies){return config.proposalOnly===true?startClaudeSDK(config,emit,approval,team,dependencies):require('./claude-cli-host.cjs').startClaudeCLI(config,emit,approval,team,dependencies);}
+module.exports={detectProviders,resolveBinary:binary,codexFrame,claudeFrame,CodexPeer,startCodex,startClaude,startClaudeSDK,terminateTree,safeError};

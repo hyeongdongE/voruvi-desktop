@@ -11,12 +11,12 @@ test('desktop shell has one primary conversation action and readable neutral sur
   for(const theme of ['light','dark']){
    await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
    const style=await page.evaluate(()=>{
-    const css=n=>getComputedStyle(n),side=document.querySelector('.local-sidebar'),primary=side.querySelector('[data-action=local-new]'),secondary=side.querySelector('[data-action=factory-open]');
+    const css=n=>getComputedStyle(n),side=document.querySelector('.local-sidebar'),primary=side.querySelector('[data-action=local-new]'),secondary=side.querySelector('[data-action=navigate][data-value=settings]');
     return {primary:{bg:css(primary).backgroundColor,fg:css(primary).color},secondary:css(secondary).backgroundColor,surface:css(document.querySelector('.local-main')).backgroundColor,text:css(document.body).color,sidebar:css(side).backgroundColor};
    });
    assert.notEqual(style.primary.bg,style.secondary,'Secondary navigation must not compete with New conversation');
    assert.equal(await page.getByTestId('local-new').locator('svg').count(),1);
-   assert.equal(await page.locator('.local-new-task[data-action=factory-open] svg').count(),1);
+   assert.equal(await page.getByTestId('factory-open').count(),0);
    const logo=await page.locator('.brand-wordmark:visible').boundingBox();assert.ok(logo.width<=104&&logo.height<=27,'Logo and wordmark should stay compact');
    assert.ok(contrast(style.primary.bg,style.primary.fg)>=4.5,JSON.stringify(style));
    assert.ok(contrast(style.surface,style.text)>=7,JSON.stringify(style));

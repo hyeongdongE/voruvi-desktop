@@ -33,6 +33,14 @@ class WikiTests(unittest.TestCase):
         h=project_graph(rows,'p',query='Rule 11');self.assertIn('Rule 11',[n['title'] for n in h['nodes']])
         self.assertNotIn('content',h['nodes'][0]);self.assertIn('raw/',h['architecture']['raw']);self.assertIn('wiki/index.md',h['architecture']['index'])
         with self.assertRaises(ValueError):project_graph(rows,'p',limit=True)
+    def test_catalog_prioritizes_saved_order_before_the_limit_and_searches_full_content(self):
+        rows=[note('a','Alphabetical first',savedAt='2026-11-20T08:00:00+00:00'),
+              note('z','Recent note','A long introduction. '*25+'Unique detail near the end.',savedAt='2026-11-24T08:00:00+00:00'),
+              note('foreign','Other project','Unique detail near the end.',projectId='other',savedAt='2026-11-25T08:00:00+00:00')]
+        self.assertEqual([n['candidateId'] for n in project_graph(rows,'p',limit=1)['catalog']],['z'])
+        result=project_graph(rows,'p',query='Unique detail near the end.')
+        self.assertEqual([n['candidateId'] for n in result['catalog']],['z'])
+        self.assertNotIn('content',result['catalog'][0])
     def test_search_index_matches_existing_ranking_and_updates_without_stale_hits(self):
         docs={'a':'API response convention','b':'API 오류 응답과 검증 규칙','c':'Document style preference'}
         idx=search.SearchIndex()

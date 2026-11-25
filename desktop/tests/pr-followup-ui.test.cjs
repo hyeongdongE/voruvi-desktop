@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-test('follow-up IPC rejects remote commands, forged contexts, unconfirmed start and unsafe URLs',()=>{
- const {validateAction,assetPath}=require('../security.cjs');assert.doesNotThrow(()=>validateAction('local.followup.prepare',{projectId:'p',workflowId:'w',url:'https://github.com/a/b/pull/1'}));assert.doesNotThrow(()=>validateAction('local.followup.start',{quoteId:'q',maxProviderRequests:1,confirmed:true}));
+test('follow-up actions and assets are excluded from the desktop boundary',()=>{
+ const {validateAction,assetPath}=require('../security.cjs');assert.throws(()=>validateAction('local.followup.prepare',{projectId:'p',workflowId:'w',url:'https://github.com/a/b/pull/1'}));assert.throws(()=>validateAction('local.followup.start',{quoteId:'q',maxProviderRequests:1,confirmed:true}));
  for(const p of [{quoteId:'q',maxProviderRequests:1,confirmed:false},{quoteId:'q',maxProviderRequests:14,confirmed:true},{quoteId:'q',maxProviderRequests:1,confirmed:true,testArgv:['evil']}])assert.throws(()=>validateAction('local.followup.start',p));
- assert.throws(()=>validateAction('local.followup.prepare',{projectId:'p',workflowId:'w',url:'https://evil.test/a/b/pull/1'}));assert.throws(()=>validateAction('local.workflow.start',{projectId:'p',text:'x',followupContext:{id:'fake'}}));assert.equal(assetPath('supervisor://app/local-pr-followups.js','C:/bundle'),path.join('C:/bundle','renderer','local-pr-followups.js'));
+ assert.throws(()=>validateAction('local.followup.prepare',{projectId:'p',workflowId:'w',url:'https://evil.test/a/b/pull/1'}));assert.throws(()=>validateAction('local.workflow.start',{projectId:'p',text:'x',followupContext:{id:'fake'}}));assert.throws(()=>assetPath('supervisor://app/local-pr-followups.js','C:/bundle'));
 });
 test('PR follow-up panel is folded; preview never executes and consent is required for start',async()=>{
  const root={SupervisorModel:{escape:v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}},s={localProjectId:'p',local:{projects:[{id:'p',name:'Project'}],reusableRequests:[{id:'w',projectId:'p',name:'Check <test>',memoryReference:{commands:[['node','--test']]}}],followups:[]}},calls=[];

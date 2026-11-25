@@ -9,8 +9,8 @@ function paths(values){
  for(const v of values)if(typeof v!=='string'||v.length>240||!v.endsWith('.csv')||v.split('/').some(n=>!n||n.startsWith('.')||/[\\:*?<>|\x00-\x1f]/.test(n))||path.isAbsolute(v))throw fail();
  return values.slice().sort();
 }
-async function observe(r,projectId,cwd,values,allowedChanges){
- const names=paths(values),project=r.project(projectId),g=project.workflow;
+async function observe(r,projectId,cwd,values,allowedChanges,grant){
+ const names=paths(values),project=r.project(projectId),g=grant||project.workflow;
  // Data input scheduling never runs against the original project directory.
  const view=await r.gitView(projectId,cwd);
  if(!view.git)throw fail('CSV 반복 처리는 Git 프로젝트에서만 사용할 수 있어요. 기본 예약은 계속 사용할 수 있어요.');
@@ -28,7 +28,7 @@ async function unchanged(cwd,files){for(const v of files){const now=await readFi
 async function seed(r,p,cwd){
  const binding=p.workflow?.schedule;if(!binding?.inputFiles)return;
  const root=r.project(p.projectId).path;
- if(!p.git||path.resolve(cwd)===path.resolve(root)||!r.data.worktrees.some(t=>t.projectId===p.projectId&&t.status==='READY'&&path.resolve(t.path)===path.resolve(cwd))||!(await r.worktreeList(p.projectId)).some(t=>t.managed&&path.resolve(t.path)===path.resolve(cwd)))throw fail();
+ if(!p.git||path.resolve(cwd)===path.resolve(root)||!r.data.worktrees.some(t=>t.projectId===p.projectId&&t.status==='READY'&&path.resolve(t.path)===path.resolve(cwd))||!(await r.worktreeList(p.projectId)).some(t=>t.managed&&t.status==='READY'&&path.resolve(t.path)===path.resolve(cwd)))throw fail();
  await unchanged(root,binding.inputFiles);
  for(const v of binding.inputFiles){
   const source=await readFile(await io.safePath(root,v.path),2*1024*1024);if(source.hash!==v.sha256)throw fail();

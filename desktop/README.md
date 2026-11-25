@@ -9,8 +9,14 @@ No provider subscription or API credit is included.
 The installer alone plus browser sign-in is not sufficient. Official provider CLIs
 must be installed/authenticated, a workspace selected and its scope confirmed.
 Python is bundled; Git and project-specific check/build tools are separate.
-The Claude SDK route must use supported API/cloud authentication or explicit
-provider approval; personal-subscription login is not a supported blanket promise.
+Ordinary conversations host the user's unmodified installed CLI: Codex app-server
+or Claude Code print/JSON, including its own supported subscription sign-in.
+Voruvi never collects, copies or brokers provider credentials. AI usage stays
+under the user's own provider agreement and limits. The separate experimental
+SDK proposal path remains API/cloud-only, zero-grant and disabled by default.
+Claude Code 2.1.207 or newer is required for the direct approval host; older
+versions get an update guide before dispatch. CLI-only interaction dialogs are
+not silently approved: unsupported interactive questions must use the conversation.
 See [current readiness](../docs/development/CURRENT_READINESS.md).
 
 1. Choose the project folder you intend to work in.
@@ -36,6 +42,10 @@ program changes it, compare **your draft** with **the current file** before
 saving. You can copy your draft before reopening. Saving does not automatically
 run AI or checks. A confirmed save remains confirmed if a later status refresh
 fails; refreshing does not submit the save again.
+
+Open **Git history** from Files, or open the workspace information tab, to see
+up to 12 recent commits that touch the selected working folder. The view keeps
+the current conversation open and does not stage, commit or push changes.
 
 The check terminal runs the task's approved command contract, not arbitrary
 commands. It distinguishes current running/stopping/failed/passed/outdated states
@@ -134,8 +144,8 @@ Set-Location C:/path/to/new-build
 npm ci --no-audit --no-fund
 npm test
 npm run pack
-# Optional installer candidate; this does not install it
-npm run dist
+# Optional unsigned QA installer; build and verify it in isolation
+npm run dist:qa
 ```
 
 If local npm policy prevents Electron's install script, review that policy before
@@ -151,6 +161,18 @@ CLI/authentication and the task's project tools; Git/worktree operations need Gi
 Ordinary desktop use does not require Docker, WSL, or a development HTTP server.
 Build success does not demonstrate installation, upgrade safety, actual AI quality,
 or signed release acceptance.
+
+For a public Windows installer, set `VORUVI_WINDOWS_SIGNING_THUMBPRINT` to the
+approved publisher certificate in the Windows certificate store. Take the
+`VORUVI_QA_ASAR_SHA256` and `VORUVI_QA_ENGINE_SHA256` values from the
+approved QA candidate and run `npm run dist` from a fresh staging directory.
+The engine hash covers every embedded file, including Python executables and
+libraries. The build compares both hashes and verifies the installer and app signatures,
+publisher and timestamps before writing `release-signed-candidate`. Test that
+exact installer, its installed files and its uninstaller in a separate Windows
+environment before approving it for public release.
+The local Claude Code and Codex integrations use installed CLIs. The experimental
+Claude SDK is a development dependency and is omitted from Windows packages.
 
 ## Data and execution boundaries
 

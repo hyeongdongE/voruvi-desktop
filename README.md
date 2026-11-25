@@ -1,7 +1,9 @@
 # Voruvi
 
-A free desktop workspace for working with Codex and Claude Code, checking what
-changed, and keeping useful project knowledge between conversations.
+A free desktop workspace for running and managing your installed official Codex
+and Claude Code, checking changes, and keeping useful project knowledge between
+conversations. Sign in through each tool's own official flow; Voruvi does not
+collect or broker your AI credentials.
 
 Describe a task, follow its progress, review the result, and continue in the same
 conversation. Voruvi separates an AI's response from the checks that actually ran.
@@ -30,6 +32,7 @@ terms, and separate charges still apply.
 
 ## Start here
 
+- [Windows QA baseline and release checks](docs/development/PUBLIC_RELEASE_VALIDATION.md)
 - [Current readiness and what sign-in does and does not provide](docs/development/CURRENT_READINESS.md)
 - [Desktop first use, tests, and build guide](desktop/README.md)
 - [Documentation index](docs/README.md)

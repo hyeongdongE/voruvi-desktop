@@ -1,9 +1,0 @@
-For Claude/website owner — specification only; C:/Dev/Voruvi-Website unchanged.
-
-Headline: One request. Agents handle the rest.
-Supporting copy: 필요한 AI를 구성하고 작업 진행과 변경 내용을 보여주며, 설정된 검사와 변경 범위의 근거를 함께 확인하는 로컬 Windows 작업 공간.
-Free: 자동 Agent 구성/협업, 업무 Mode, 독립 검사, 기본 재작업, 프로젝트 Second Brain, 결과/Evidence/내보내기. AI Provider 비용은 별도.
-Plus: 월 9,900원 제안 · 출시 준비 중 · 혜택 검증 중 · 현재 구매 불가. Workflow Memory 등 후보를 사용 가능한 확정 혜택처럼 표시하지 않는다.
-Use only screenshots tagged SYNTHETIC as synthetic demonstration; this run has zero new real Provider work. Earlier limited pilots must state date/build/task/sample size, not generic superiority or time savings. No customer counts, testimonials, paid revenue or productivity claim without primary evidence.
-Downloads: no active public link until owner release approval, clean-VM install validation, signature warning, Provider commercial terms and taskbar issue reviewed. Attach exact version/SHA256/known limits and beta guide. Website source/DNS/Caddy/deploy are outside this run.
-Payment: no purchase/checkout button until merchant contract, account trust, live hosted checkout, cancellation/refund/tax notice, Provider terms and entitlement verification are accepted. No inactive button implying payment works.

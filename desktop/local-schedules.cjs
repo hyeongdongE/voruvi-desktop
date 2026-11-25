@@ -53,11 +53,12 @@ class LocalSchedules{
   this.assertDispatch(session);await require('./local-repeat.cjs').assertInputSource(this.r,p);await require('./local-schedule-inputs.cjs').unchanged(this.r.project(p.projectId).path,p.workflow.schedule.inputFiles);await require('./local-schedule-inputs.cjs').unchanged(session.cwd,p.workflow.schedule.inputFiles);this.assertDispatch(session);
  }
  async check(s){
-  if(s.timeZone!==this.zone())throw fail('예약 기간이나 시간대가 달라졌어요. 새 예약을 준비해 주세요.','TIME_ZONE_CHANGED');if(Date.parse(s.expiresAt)<=this.clock())throw fail('예약 기간이나 시간대가 달라졌어요. 새 예약을 준비해 주세요.','EXPIRED');if(this.r.project(s.projectId).workflow?.id!==s.grantId)throw fail('파일, 검사 방법 또는 권한이 달라졌어요. 새 예약을 준비해 주세요.','PERMISSION_CHANGED');
+  if(s.timeZone!==this.zone())throw fail('예약 기간이나 시간대가 달라졌어요. 새 예약을 준비해 주세요.','TIME_ZONE_CHANGED');if(Date.parse(s.expiresAt)<=this.clock())throw fail('예약 기간이나 시간대가 달라졌어요. 새 예약을 준비해 주세요.','EXPIRED');if(!this.hasCurrentGrant(s))throw fail('파일, 검사 방법 또는 권한이 달라졌어요. 새 예약을 준비해 주세요.','PERMISSION_CHANGED');
   const c=await this.current(s.projectId,s.workflowId,s.inputPolicy?.files.map(f=>f.path));
   if((s.inputPolicy?(c.prepared.ruleStamp!==s.ruleStamp||JSON.stringify(c.prepared.inputPolicy)!==JSON.stringify(s.inputPolicy)):c.prepared.stamp!==s.stamp)||c.grant.id!==s.grantId||c.source.id!==s.sourcePlanId||c.source.permission!==s.permission||JSON.stringify(c.prepared.suggestedLimits)!==JSON.stringify(s.executionLimits))throw fail('파일, 검사 방법 또는 권한이 달라졌어요. 새 예약을 준비해 주세요.','FILES_OR_RULES_CHANGED');
   return c.prepared;
  }
+ hasCurrentGrant(s){const project=this.r.project(s.projectId);return ['codex','claude'].some(provider=>{try{return this.r.composition.workflowGrant(project.id,provider,s.grantId).id===s.grantId;}catch{return false;}});}
  async prepare(payload){
   await this.r.init();this.ready();validateRule(payload);
   if(!Number.isSafeInteger(payload.maxRuns)||payload.maxRuns<1||payload.maxRuns>30)throw fail('실행 횟수는 1~30회로 정해 주세요.');

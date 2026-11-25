@@ -14,11 +14,19 @@ test('late completion cannot overwrite an interrupted run and approval is single
  await f.r.approve({sessionId:s.id,runId:s.runId,requestId:'a',allow:false});await assert.rejects(()=>f.r.approve({sessionId:s.id,runId:s.runId,requestId:'a',allow:true}));
  await f.r.stop(s.id);w.emit('message',{kind:'terminal',status:'COMPLETED'});w.emit('exit',0);await f.r.idle();assert.equal(s.state,'INTERRUPTED');assert.equal(s.messages[0].text,'한글');
 });
-for(const method of ['SUBSCRIPTION','UNKNOWN',undefined])test(`unsupported Claude auth ${method} is rejected before worker dispatch and leaves the draft session intact`,async t=>{
+for(const method of ['SUBSCRIPTION','API_KEY','CLOUD_PROVIDER','UNKNOWN',undefined])test(`authenticated Claude CLI method ${method} keeps its own official authentication and reaches the scoped worker`,async t=>{
  const f=await fixture(t);f.r.providerReader=async()=>[{provider:'claude',available:true,authenticated:true,authMethod:method,path:'NO-REAL-CLI',version:'2.1.302'}];
  const s=await f.r.createSession({projectId:f.p.id,provider:'claude'});
- await assert.rejects(()=>f.r.send({sessionId:s.id,text:'Keep this request',consent:true}),/API 키/);
- assert.equal(f.workers.length,0);assert.equal(s.state,'CREATED');assert.equal(s.messages.length,0);assert.equal(f.r.active.size,0);
+ await f.r.send({sessionId:s.id,text:'Keep this request',consent:true});
+ assert.equal(f.workers.length,1);assert.equal(s.state,'RUNNING');assert.equal(f.workers[0].sent[0].permission.requested,'MANUAL');assert.equal(f.workers[0].sent[0].binary,'NO-REAL-CLI');await f.r.stop(s.id);
+});
+
+test('CLI workspace still rejects logged-out providers before dispatch and preserves the draft',async t=>{
+ const f=await fixture(t);f.r.providerReader=async()=>[{provider:'claude',available:true,authenticated:false,authMethod:'SUBSCRIPTION',path:'NO-REAL-CLI',version:'2.1.302'}];const s=await f.r.createSession({projectId:f.p.id,provider:'claude'});
+ await assert.rejects(()=>f.r.send({sessionId:s.id,text:'Keep draft',consent:true}),/로그인/);assert.equal(f.workers.length,0);assert.equal(s.state,'CREATED');assert.equal(s.messages.length,0);
+});
+test('unsupported official CLI version is explained before worker dispatch and preserves the draft',async t=>{
+ const f=await fixture(t);f.r.providerReader=async()=>[{provider:'claude',available:true,authenticated:true,authMethod:'SUBSCRIPTION',hostSupported:false,path:'NO-REAL-CLI',version:'2.1.200'}];const s=await f.r.createSession({projectId:f.p.id,provider:'claude'});await assert.rejects(()=>f.r.send({sessionId:s.id,text:'Keep draft',consent:true}),/2.1.207/);assert.equal(f.workers.length,0);assert.equal(s.messages.length,0);assert.equal(s.state,'CREATED');
 });
 test('distinct working directories run independently; same directory is blocked',async t=>{
  const f=await fixture(t),other=path.join(f.folder,'second');await fs.mkdir(other);const p2=await f.r.addProject(other);
@@ -77,7 +85,24 @@ test('Windows worktree ACL preparation failure never exposes a READY tree or sta
 test('created worktree is recovered from durable intent after final metadata write fails',async t=>{
  const f=await fixture(t);await gitProject(f);let writes=0;f.r.store=async(method,p)=>{if(method==='local.state.write'&&++writes===2)throw Error('TEST disk failure');return f.store(method,p);};await assert.rejects(()=>f.r.createWorktree(f.p.id));
  const saved=await f.store('local.state.read');assert.equal(saved.value.worktrees[0].status,'CREATING');const folder=saved.value.worktrees[0].path;await fs.access(folder);
- const {LocalRuntime}=require('../local-runtime.cjs'),reopened=new LocalRuntime({store:f.store,stateDir:f.folder,providers:async()=>[]});await reopened.init();assert.equal(reopened.data.worktrees[0].status,'READY');assert.ok((await reopened.worktreeList(f.p.id)).find(t=>t.path===folder)?.managed);
+ const {LocalRuntime}=require('../local-runtime.cjs'),reopened=new LocalRuntime({store:f.store,stateDir:f.folder,providers:async()=>[]});await reopened.init();assert.equal(reopened.data.worktrees[0].status,'READY');
+ const listed=await reopened.worktreeList(f.p.id);assert.ok(listed.find(t=>t.path===folder)?.managed);assert.equal(listed.find(t=>t.path===folder)?.status,'READY');
+ assert.equal(listed.find(t=>!t.managed)?.status,undefined);
+ reopened.data.worktrees[0].status='REMOVING';assert.equal((await reopened.worktreeList(f.p.id)).find(t=>t.path===folder)?.status,'REMOVING');
+});
+test('a managed path on a different branch or marked prunable cannot be reused or automatically recovered',async t=>{
+ const f=await fixture(t);await gitProject(f);const tree=await f.r.createWorktree(f.p.id);
+ await exec('git',['-C',tree.path,'switch','-qc','unrelated-fixture-branch']);
+ assert.equal((await f.r.worktreeList(f.p.id)).find(v=>v.path===tree.path)?.status,'NEEDS_REVIEW');
+ const {seed}=require('../local-schedule-inputs.cjs');
+ await assert.rejects(seed(f.r,{projectId:f.p.id,git:true,workflow:{schedule:{inputFiles:[]}}},tree.path),{scheduleReason:'INPUT_CHANGED'});
+ await assert.rejects(f.r.removeWorktree({projectId:f.p.id,path:tree.path,confirm:true}),/브랜치/);
+ assert.equal((await exec('git',['-C',tree.path,'branch','--show-current'])).stdout.trim(),'unrelated-fixture-branch');
+ tree.status='CREATING';await f.r.reconcileWorktrees();assert.equal(tree.status,'NEEDS_REVIEW');
+ await exec('git',['-C',tree.path,'switch','-q',tree.branch]);
+ const git=f.r.git.bind(f.r);f.r.git=async(cwd,args)=>args[0]==='worktree'&&args[1]==='list'?'worktree '+tree.path+'\0branch refs/heads/'+tree.branch+'\0prunable fixture\0\0':git(cwd,args);
+ tree.status='CREATING';await f.r.reconcileWorktrees();assert.equal(tree.status,'NEEDS_REVIEW');
+ assert.equal((await f.r.worktreeList(f.p.id))[0].status,'NEEDS_REVIEW');
 });
 test('removed worktree is reconciled after final metadata deletion fails',async t=>{
  const f=await fixture(t);await gitProject(f);const tree=await f.r.createWorktree(f.p.id);let writes=0;f.r.store=async(method,p)=>{if(method==='local.state.write'&&++writes===2)throw Error('TEST disk failure');return f.store(method,p);};await assert.rejects(()=>f.r.removeWorktree({projectId:f.p.id,path:tree.path,confirm:true}));

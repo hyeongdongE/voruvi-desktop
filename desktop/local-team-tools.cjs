@@ -9,4 +9,4 @@ class TeamBridge{
  close(){this.closed=true;for(const pending of [...this.pending.values()])pending.finish({error:'현재 실행이 종료돼 팀 요청을 중단했어요.'});}
 }
 async function claudeTeam(call){const {tool,createSdkMcpServer}=await import('@anthropic-ai/claude-agent-sdk'),{z}=await import('zod');const coordinate=tool('coordinate',description,{op:z.enum(['context','ask','inbox','reply']),to:z.string().max(100).optional(),message:z.string().max(4000).optional(),questionId:z.string().max(100).optional()},async input=>{const value=await call(input);return {content:[{type:'text',text:JSON.stringify(value)}],...(value.error?{isError:true}:{})};});return {mcpServers:{voruvi_team:createSdkMcpServer({name:'voruvi_team',version:'1.0.0',tools:[coordinate]})},allowedTools:['mcp__voruvi_team__coordinate']};}
-module.exports={TeamBridge,codexTool,claudeTeam};
+module.exports={TeamBridge,codexTool,claudeTeam,description};

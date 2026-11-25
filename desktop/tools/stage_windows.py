@@ -72,7 +72,7 @@ def stage(repository,output,archive):
     for name in ('package.json','package-lock.json'):
         shutil.copyfile(repository/'desktop'/name,output/name)
     (output/'tools').mkdir()
-    for name in ('verify-engine-bundle.cjs','backend-files.json'):
+    for name in ('verify-engine-bundle.cjs','windows-release.cjs','backend-files.json'):
         shutil.copyfile(repository/'desktop/tools'/name,output/'tools'/name)
     for source in (repository/'desktop').glob('*.cjs'):shutil.copyfile(source,output/source.name)
     stage_playground(repository,output)

@@ -1,5 +1,54 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),{fixture}=require('./workflow-fixture.cjs');
 async function completed(f,i=0){await f.wait(()=>f.workers.length>i);await f.finish(i);await f.wait(()=>f.r.composition.list().at(-1).checks.tasks.one?.current);await f.r.composition.idle();}
+test('direct handoff creates a new unapproved session in the same working folder and rejects duplicate or late links',async t=>{
+ const f=await fixture(t),{groups,handoffSource}=require('../renderer/local-conversations.js');
+ const first=await f.r.createSession({projectId:f.project.id,provider:'codex'});first.state='COMPLETED';first.runId='old-run';first.providerSessionId='old-provider-id';await f.r.persist();
+ const source=handoffSource(f.r.data,f.project.id,{sessionId:first.id});
+ const payload={projectId:f.project.id,provider:'claude',handoff:{sessionId:first.id,stamp:source.stamp}};
+ await assert.rejects(()=>f.r.createSession({...payload,handoff:{...payload.handoff,stamp:'old'}}),/바뀌었어요/);
+ await assert.rejects(()=>f.r.createSession({...payload,provider:'codex'}),/바뀌었어요/);
+ const [accepted,duplicate]=await Promise.allSettled([f.r.createSession(payload),f.r.createSession(payload)]);
+ assert.equal(accepted.status,'fulfilled');assert.equal(duplicate.status,'rejected');
+ const child=accepted.value;assert.equal(child.cwd,first.cwd);assert.equal(child.providerSessionId,null);assert.equal(child.approval,null);assert.equal(f.workers.length,0);
+ assert.equal(groups(f.r.data,f.project.id).length,1);assert.equal(first.providerSessionId,'old-provider-id');
+ await assert.rejects(()=>f.r.createSession(payload));assert.equal(f.r.data.sessions.length,2);
+ await assert.rejects(()=>f.r.send({sessionId:child.id,text:'handed off request',consent:false}),/먼저 확인/);
+ await assert.rejects(()=>f.r.send({sessionId:first.id,text:'old branch',consent:true}),/인계가 끝났어요/);
+ assert.equal(f.workers.length,0);
+ const {LocalRuntime}=require('../local-runtime.cjs');await f.r.shutdown();
+ const next=new LocalRuntime({store:f.r.store,stateDir:f.dir,providers:f.r.providerReader,createWorker:f.r.createWorker});t.after(()=>next.shutdown());
+ await next.init();assert.equal(groups(next.data,f.project.id)[0].session.id,child.id);assert.equal(next.session(first.id).providerSessionId,'old-provider-id');
+});
+test('team handoff retains original plan evidence and prior project permission',async t=>{
+ const f=await fixture(t),{groups,handoffSource}=require('../renderer/local-conversations.js');
+ await f.configure();const started=await f.start();await completed(f);
+ const source=handoffSource(f.r.data,f.project.id,{planId:started.id}),before=structuredClone(f.r.composition.plan(started.id)),grant=structuredClone(f.project.workflow);
+ const next=await f.r.createSession({projectId:f.project.id,provider:'claude',handoff:{planId:started.id,stamp:source.stamp}});
+ assert.equal(groups(f.r.data,f.project.id)[0].handoffSessions[0].id,next.id);
+ assert.equal(next.cwd,f.dir);assert.deepEqual(f.r.composition.plan(started.id),before);assert.deepEqual(f.project.workflow,grant);assert.equal(f.workers.length,1);
+ await assert.rejects(()=>f.start({continuePlanId:started.id}),/최신 대화/);
+});
+test('switching providers keeps separate explicit project grants and scoped revocation preserves the other AI',async t=>{
+ const f=await fixture(t);await f.configure();const codex=f.r.composition.workflowGrant(f.project.id,'codex');
+ assert.throws(()=>f.r.composition.workflowGrant(f.project.id,'claude',codex.id));
+ await f.r.configureWorkflow({projectId:f.project.id,provider:'claude',permission:'MANUAL',consent:true});
+ const claude=f.r.composition.workflowGrant(f.project.id,'claude');assert.equal(claude.permission,'MANUAL');assert.notEqual(claude.id,codex.id);
+ assert.equal(f.r.composition.workflowGrant(f.project.id,'codex',codex.id).permission,codex.permission);
+ assert.throws(()=>f.r.composition.workflowGrant(f.project.id,'claude',codex.id));
+ await f.r.configureWorkflow({projectId:f.project.id,provider:'claude',revoke:true});
+ assert.throws(()=>f.r.composition.workflowGrant(f.project.id,'claude',claude.id));
+ assert.equal(f.r.composition.workflowGrant(f.project.id,'codex',codex.id).id,codex.id);
+ await f.r.configureWorkflow({projectId:f.project.id,revoke:true});
+ for(const provider of ['codex','claude'])assert.throws(()=>f.r.composition.workflowGrant(f.project.id,provider));
+ await f.r.configureWorkflow({projectId:f.project.id,provider:'codex',permission:'MANUAL',consent:true});
+ assert.throws(()=>f.r.composition.workflowGrant(f.project.id,'claude'));
+});
+test('handoff IPC accepts one source reference and rejects client-controlled authority or paths',()=>{
+ const {validateAction}=require('../security.cjs'),request={projectId:'p',provider:'claude'},valid={sessionId:'s',stamp:'current'};
+ assert.doesNotThrow(()=>validateAction('local.session.create',{...request,handoff:valid}));
+ for(const handoff of [{...valid,planId:'p'},{...valid,cwd:'C:/OTHER'},{...valid,permission:'FULL_ACCESS'},{stamp:'current'},{...valid,stamp:123}])assert.throws(()=>validateAction('local.session.create',{...request,handoff}));
+ assert.throws(()=>validateAction('local.session.create',{...request,handoff:valid,worktreePath:'C:/OTHER'}));
+});
 test('follow-up requests bind one conversation, retain bounded context and preserve prior records and current grant',async t=>{
  const f=await fixture(t);await f.configure();const first=await f.start({permission:'FULL_ACCESS',permissionConfirmed:true,consent:true});await completed(f);const before=structuredClone(f.r.composition.plan(first.id));const next=await f.start({continuePlanId:first.id,text:'이어서 API 오류를 고쳐줘'});await f.wait(()=>f.workers.length===2);
  assert.deepEqual(next.conversation,{rootPlanId:first.id,previousPlanId:first.id});const prior=f.r.composition.plan(first.id);assert.equal(prior.goal,before.goal);assert.deepEqual(prior.approval,before.approval);assert.equal(prior.tasks[0].result.summary,before.tasks[0].result.summary);assert.deepEqual(prior.checks.tasks.one.history,before.checks.tasks.one.history);assert.equal(prior.checks.status,'STALE');assert.match(f.workers[1].sent[0].text,/Fix API input validation/);assert.match(f.workers[1].sent[0].text,/TEST result/);assert.equal(f.workers[1].sent[0].permission.requested,'PROJECT_AUTO');assert.equal(f.workers.length,2);
