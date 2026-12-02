@@ -1,6 +1,6 @@
 # Voruvi 개발 인수인계
 
-2026년 12월 2일 기준. 새 PC에서는 데스크톱 소스 저장소의 기본 브랜치
+2026년 12월 3일 기준. 새 PC에서는 데스크톱 소스 저장소의 기본 브랜치
 `main`을 받아 시작합니다.
 
 ## 1. 새 PC에서 이어가기
@@ -13,16 +13,16 @@ git clone https://github.com/hyeongdongE/voruvi-desktop.git
 Set-Location voruvi-desktop
 git status --short --branch
 git log -1 --oneline
-git show-ref --tags windows-qa-0.4.1-beta.47.6
+git show-ref --tags windows-qa-0.4.1-beta.47.7
 ```
 
-설치본과 같은 소스 기준을 찾을 때는 `git rev-list -n 1 windows-qa-0.4.1-beta.47.6`을
-실행합니다. 태그가 가리키는 커밋은 `94b929a7bc036557a590a4d8bd3f6a513511c47f`입니다.
+설치본과 같은 소스 기준을 찾을 때는 `git rev-list -n 1 windows-qa-0.4.1-beta.47.7`을
+실행합니다. 태그가 가리키는 커밋은 `6de5113654667556dbadef6a016cb77d1e446168`입니다.
 최신 `main`에는 이 이후의 문서·개발 변경이 들어갈 수 있습니다.
 
 | 필요 | 시작 위치 |
 | --- | --- |
-| 앱만 설치해 사용 | [공개 Windows 프리뷰](https://github.com/hyeongdongE/voruvi-downloads/releases/tag/v0.4.1-beta.47.6)의 `Voruvi-Setup.exe`, [첫 사용 안내](../../desktop/README.md#first-use) |
+| 앱만 설치해 사용 | [공개 Windows 프리뷰](https://github.com/hyeongdongE/voruvi-downloads/releases/tag/v0.4.1-beta.47.7)의 `Voruvi-Setup.exe`, [첫 사용 안내](../../desktop/README.md#first-use) |
 | 기능 추가·오류 수정 | [구현 가이드](VORUVI_IMPLEMENTATION_GUIDE.md), [저장소 개발 지침](../../AGENTS.md), [Desktop 테스트](../../desktop/README.md#tests) |
 | 새 Windows 빌드 | [별도 스테이지 및 패키징](../../desktop/README.md#windows-staging-and-packaging), [QA·서명 기록](PUBLIC_RELEASE_VALIDATION.md) |
 | 웹사이트 수정 | [별도 비공개 웹사이트 저장소](https://github.com/hyeongdongE/voruvi-website), [서비스 사이트](https://www.voruvi.com/) |
@@ -60,12 +60,12 @@ CSV 도구함과 GitHub PR 후속 화면은 현재 제품에서 숨겼으며 기
 
 | 확인한 범위 | 결과 및 한계 |
 | --- | --- |
-| 설치본과 소스 기준 | 로컬 `app.asar` SHA-256이 47.6 QA 기록과 일치. 공개 릴리스 API의 `Voruvi-Setup.exe` SHA-256도 QA 설치 파일과 일치 |
-| Windows 설치·업데이트 | 별도 Windows Sandbox의 로컬 QA 파일로 새 설치·47.5에서 업데이트·재설치 통과. 인터넷 영역 표시가 있는 공개 다운로드 설치 마법사 시험은 시간 초과 기록 |
-| 소스 회귀 | 2026-11-25 QA에서 Desktop 1,234 및 Windows Desktop Python 130 통과. POSIX 전용 한 건은 별도 WSL 결과. 2026-12-01 학습 가이드 작업에서 최종 답변·재작업·편집·IPC 보안 Node 59 및 Python 번들 3 통과. 실행 범위가 겹치는 집계는 합산하지 않음 |
+| 설치본과 소스 기준 | 설치된 `app.asar`와 47.7 패키지의 SHA-256이 일치하고, 운영 사이트에서 로그인 없이 받은 `Voruvi-Setup.exe`도 QA 설치 파일과 일치 |
+| Windows 설치·업데이트 | 별도 Windows Sandbox의 로컬 QA 파일로 새 설치·47.6에서 업데이트·재설치 통과. 업데이트 후 대화·프로젝트 지식·수동 승인 범위 보존을 확인. 인터넷 영역 표시가 있는 47.7의 설치는 미검증 |
+| 소스 회귀 | 47.7 준비 중 Desktop 1,236건에서 1,235건 통과 및 로고 크기 1건 실패. 로고 크기를 수정한 뒤 해당 실패를 포함한 관련 16건 통과. 최종 소스 전체 재검사는 미수행. 이전 버전의 Python 검증은 [배포 기록](PUBLIC_RELEASE_VALIDATION.md) 참조 |
 | 실제 AI | 이전 승인 범위에서 합성 한 파일 편집·검사·재시작 뒤 동일 세션 이어가기를 Codex와 Claude Code 각각 확인. 실제 AI 자동 재작업·다양한 프로젝트·비용 비교는 열린 검증 |
 
-이어갈 우선순위는 공개 파일에서의 새 Windows 설치와 게시자 서명 검증,
+이어갈 우선순위는 인터넷 영역 표시가 있는 다운로드의 Windows 설치와 게시자 서명 검증,
 새 사용자 첫 작업의 실제 관찰, 실제 CLI·작업 유형별 수용 검사, 완료 판정과
 재작업에서 사람이 개입하는 정도의 비교입니다. 테스트 결과가 나오면 소스
 커밋·운영체제·패키지 해시·명령·통과/실패/미실행 범위를 함께 기록합니다.

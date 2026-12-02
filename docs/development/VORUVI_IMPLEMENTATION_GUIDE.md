@@ -1,9 +1,9 @@
 # Voruvi 현재 구현과 개발 실습
 
-기준은 Windows 프리뷰 **0.4.1-beta.47.6**, 소스 **94b929a**입니다. Git과
+현재 Windows 프리뷰는 **0.4.1-beta.47.7**, 소스는 **6de5113**입니다. Git과
 새 PC 설정은 [인수인계 문서](VORUVI_HANDOFF.md), 실행한 시험의 범위는
 [준비 상태](CURRENT_READINESS.md)와 [배포 기록](PUBLIC_RELEASE_VALIDATION.md)을
-참고합니다. 코드 링크의 줄 번호는 이 기준 커밋을 기준으로 합니다.
+참고합니다. 본문의 기존 코드 줄 번호는 이 가이드를 작성한 `94b929a`를 기준으로 합니다.
 
 처음에는 **프로세스와 데이터 흐름 → 한 요청의 전체 실행 경로 → 완료 기준·검사
 근거·자동 재작업**을 읽으세요. 이어서 실습 A~D에서 버튼, 상태, 호스트 실행, 근거
@@ -11,7 +11,7 @@
 
 ## 1. 버전과 제품 범위
 
-**제품 기준** Windows QA 태그 `windows-qa-0.4.1-beta.47.6`는 소스 `94b929a`를 가리킵니다. 설치한 프리뷰와 개발 브랜치의 시간 차이가 생길 수 있으므로 버전·태그·현재 커밋을 따로 확인합니다.
+**제품 기준** Windows QA 태그 `windows-qa-0.4.1-beta.47.7`은 소스 `6de5113`을 가리킵니다. 설치한 프리뷰와 개발 브랜치의 시간 차이가 생길 수 있으므로 버전·태그·현재 커밋을 따로 확인합니다.
 
 **작업본 기준** 모든 코드는 데스크톱 저장소 루트 기준입니다. 새 PC의 복제 경로와 현재 작업 범위는 [인수인계 문서](VORUVI_HANDOFF.md)를 확인합니다.
 
@@ -21,7 +21,7 @@
 
 **코드에서 찾기** [`README.md`](../../README.md) · [`desktop/README.md`](../../desktop/README.md) · [`docs/development/CURRENT_READINESS.md`](../../docs/development/CURRENT_READINESS.md) · [`docs/development/PUBLIC_RELEASE_VALIDATION.md`](../../docs/development/PUBLIC_RELEASE_VALIDATION.md)
 
-[공개 Windows 프리뷰](https://github.com/hyeongdongE/voruvi-downloads/releases/tag/v0.4.1-beta.47.6)
+[공개 Windows 프리뷰](https://github.com/hyeongdongE/voruvi-downloads/releases/tag/v0.4.1-beta.47.7)
 
 ## 2. 프로세스와 데이터 흐름
 

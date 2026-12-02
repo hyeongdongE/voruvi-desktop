@@ -1,6 +1,6 @@
 # Current Voruvi readiness
 
-Updated 2026-12-02. The Windows QA baseline is **0.4.1-beta.47.6**. The unsigned Windows preview is publicly downloadable. Publisher-signed production acceptance remains open. The [release validation record](PUBLIC_RELEASE_VALIDATION.md) identifies the exact tested installer, its build inputs, and the remaining distribution checks. Company/Harness acceptance and earlier personal-tool experiments have separate evidence. For a new checkout, see the [development handoff](VORUVI_HANDOFF.md).
+Updated 2026-12-03. The Windows QA baseline is **0.4.1-beta.47.7**, the publicly downloadable unsigned preview with the updated desktop branding. Publisher-signed production acceptance remains open. The [release validation record](PUBLIC_RELEASE_VALIDATION.md) identifies the exact tested installer, its build inputs, and the remaining distribution checks. Company/Harness acceptance and earlier personal-tool experiments have separate evidence. For a new checkout, see the [development handoff](VORUVI_HANDOFF.md).
 
 ## Can a new user install and just sign in?
 
@@ -55,7 +55,7 @@ was preserved.
 | Developer protection | 19-path/38-rule additions-only patch applied under owner's subsequent all-improvements instruction | Review actual current tests; the earlier proposal-only checkpoint is historical |
 | Operational diagnostics | Missing session/schema is reported as UNINITIALIZED with nonzero exit; no canonical initialization | A real authorized operational goal/session/adoption is a separate act, not a desktop bug fix |
 | Knowledge | Project-scoped retrieval and evidence-linked graph | Reduction in user effort/AI cost is not established by stored knowledge alone |
-| Installation | QA candidate beta.47.6 passed interactive fresh installation, upgrade from beta.47.5, and uninstall/reinstall in Windows Sandbox. The synthetic project files, session and exact manual grant survived. The public unsigned asset matches the QA installer digest | The internet-marked download's interactive installation timed out in the recorded Sandbox attempts. Publisher signing, acceptance of the signed installer, and broader Windows coverage remain pending |
+| Installation | Preview beta.47.7 passed interactive fresh installation, upgrade from beta.47.6, and uninstall/reinstall in Windows Sandbox. The synthetic project files, session and exact manual grant survived. The public download linked by the English and Korean site matches the QA installer digest | This Sandbox run used a local copy. Publisher signing, installation with Windows internet-zone marking, and broader Windows coverage remain pending |
 
 ## Acceptance still requiring evidence
 

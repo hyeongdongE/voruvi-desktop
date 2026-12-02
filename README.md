@@ -43,7 +43,7 @@ terms, and separate charges still apply.
 - [Repository instructions for development](AGENTS.md)
 - [Source-history and operational boundaries](SNAPSHOT_NOTICE.md)
 
-The source repository is private. The [unsigned Windows preview](https://github.com/hyeongdongE/voruvi-downloads/releases/tag/v0.4.1-beta.47.6)
+The source repository is private. The [unsigned Windows preview](https://github.com/hyeongdongE/voruvi-downloads/releases/tag/v0.4.1-beta.47.7)
 is available from the separate public downloads repository. Use a separate
 development folder/profile for QA and preserve the installed app.
 
