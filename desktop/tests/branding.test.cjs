@@ -32,6 +32,26 @@ test('1024px regular shell uses the small official mark in both OS themes',{skip
   for(const theme of ['light','dark']){await page.emulateMedia({colorScheme:theme});assert.equal(await page.locator('.brand-wordmark:visible').count(),0);assert.equal(await page.locator('.brand-small:visible').count(),1);const box=await page.locator('.brand-small:visible').boundingBox();assert(box.width<=32);}
  }finally{await browser.close();}
 });
+test('workspace uses neutral brand surfaces and keeps text and result states readable in both themes',{skip:!chromium},async()=>{
+ const browser=await chromium.launch({headless:true});try{
+  const page=await browser.newPage({viewport:{width:1024,height:768}});
+  const css=['styles.css','brand.css'].map(f=>fs.readFileSync(path.join(desktop,'renderer',f),'utf8')).join('\n');
+  await page.setContent('<style>'+css+'</style>');
+  const rgb=hex=>hex.match(/\w{2}/g).map(v=>parseInt(v,16));
+  const luminance=hex=>rgb(hex).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+  const contrast=(a,b)=>{const [hi,lo]=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (hi+.05)/(lo+.05);};
+  const neutral=['canvas','sidebar','surface','accent','accent-soft','primary-bg'];
+  const readable=[['text','surface'],['text-3','sidebar'],['accent','accent-soft'],['primary-text','primary-bg'],['pass','pass-soft'],['danger','blocked-soft'],['review','review-soft']];
+  for(const theme of ['light','dark']){
+   await page.emulateMedia({colorScheme:theme});
+   const colors=await page.evaluate(names=>Object.fromEntries(names.map(n=>[n,getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim()])),[...new Set([...neutral,...readable.flat()])]);
+   for(const n of neutral){const channels=rgb(colors[n]);assert.ok(Math.max(...channels)-Math.min(...channels)<=3,theme+': '+n+' '+colors[n]);}
+   for(const [fg,bg] of readable)assert.ok(contrast(colors[fg],colors[bg])>=4.5,theme+': '+fg+' on '+bg);
+   assert.notEqual(colors.pass,colors.danger);
+   assert.notEqual(colors.review,colors.danger);
+  }
+ }finally{await browser.close();}
+});
 test('official asset and licensed font bytes match approved package fingerprints',()=>{
  const {createHash}=require('node:crypto'),expected=require('./fixtures/brand-assets.sha256.json');
  for(const [file,hash]of Object.entries(expected))assert.equal(createHash('sha256').update(fs.readFileSync(path.join(desktop,'renderer/assets',file))).digest('hex'),hash,file);
@@ -42,5 +62,11 @@ test('Windows icon includes small and large DPI frames from the official small-s
  assert.equal(data.readUInt16LE(2),1);const count=data.readUInt16LE(4),sizes=[];
  for(let i=0;i<count;i++){const o=6+i*16,n=data[o]||256;sizes.push(n);assert.equal(data[o+1]||256,n);const len=data.readUInt32LE(o+8),start=data.readUInt32LE(o+12);assert.ok(start+len<=data.length);assert.equal(data.subarray(start,start+8).toString('hex'),'89504e470d0a1a0a');}
  assert.deepEqual(sizes,[16,20,24,32,40,48,64,128,256]);
- const small=fs.readFileSync(path.join(desktop,'renderer/assets/brand/app-icon-small.svg'),'utf8');assert.match(small,/scale\(0\.86\)/);assert.match(small,/#1E3A2F/);assert.match(small,/#C4A979/);
+ const asset=name=>fs.readFileSync(path.join(desktop,'renderer/assets/brand',name+'.svg'),'utf8');
+ assert.match(asset('logo-horizontal'),/fill="#000000"/i);
+ assert.match(asset('logo-horizontal-reverse'),/fill="#9FA0A0"/i);
+ assert.match(asset('app-icon-small'),/fill="#9FA0A0"/i);
+ const paths=svg=>Array.from(svg.matchAll(/<path d="([^"]+)"/g),match=>match[1]);
+ assert.equal(paths(asset('symbol-small')).length,2);
+ assert.deepEqual(paths(asset('symbol-small')),paths(asset('app-icon-small')));
 });

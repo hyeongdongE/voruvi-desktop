@@ -1,4 +1,4 @@
-const {app,BrowserWindow,protocol,ipcMain,dialog,net,session,clipboard,shell,Tray,Menu}=require('electron');
+const {app,BrowserWindow,protocol,ipcMain,dialog,net,session,clipboard,shell,Tray,Menu,nativeTheme}=require('electron');
 const path=require('node:path');const fs=require('node:fs/promises');const {pathToFileURL}=require('node:url');const {randomUUID,createHash}=require('node:crypto');
 const {validateAction,trustedSender,assetPath,BoundaryError}=require('./security.cjs');
 const {OperationJournal}=require('./operation-journal.cjs');
@@ -153,7 +153,7 @@ app.whenReady().then(async()=>{
    return new Response(response.body,{status:response.status,headers});
   }catch{return new Response('Not found',{status:404});}
  });
- window=new BrowserWindow({width:1440,height:1000,minWidth:1024,minHeight:680,backgroundColor:'#F6F2EA',icon:path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'),title:windowTitle(),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
+ window=new BrowserWindow({width:1440,height:1000,minWidth:1024,minHeight:680,backgroundColor:nativeTheme.shouldUseDarkColors?'#141414':'#F8F8F8',icon:path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'),title:windowTitle(),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
  require('./windows-branding.cjs').apply(window,{platform:process.platform,isPackaged:app.isPackaged,iconPath:path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'),argv:[process.execPath,...process.argv.slice(1)]});
  presence=new(require('./background-window.cjs').BackgroundWindow)({window,isQuitting:()=>quitting,quit:()=>app.quit(),createTray:actions=>{
   const tray=new Tray(path.join(__dirname,'renderer','assets','brand','app-icon-windows.ico'));try{nativeTray=tray;nativeTrayActions=actions;updateNativeTray();tray.on('double-click',actions.show);return tray;}catch(error){tray.destroy();throw error;}
