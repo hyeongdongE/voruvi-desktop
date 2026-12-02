@@ -1,5 +1,9 @@
 # Voruvi
 
+**새 PC에서 개발을 이어갈 때**는 [인수인계 및 현재 상태](docs/development/VORUVI_HANDOFF.md)부터
+읽으세요. 실제 코드의 실행 경로와 실습은 [개발 학습 가이드](docs/development/VORUVI_IMPLEMENTATION_GUIDE.md)에
+있습니다.
+
 A free desktop workspace for running and managing your installed official Codex
 and Claude Code, checking changes, and keeping useful project knowledge between
 conversations. Sign in through each tool's own official flow; Voruvi does not
@@ -39,8 +43,9 @@ terms, and separate charges still apply.
 - [Repository instructions for development](AGENTS.md)
 - [Source-history and operational boundaries](SNAPSHOT_NOTICE.md)
 
-This private source repository is not an installer download or a public release.
-Use a separate development folder/profile for QA and preserve the installed app.
+The source repository is private. The [unsigned Windows preview](https://github.com/hyeongdongE/voruvi-downloads/releases/tag/v0.4.1-beta.47.6)
+is available from the separate public downloads repository. Use a separate
+development folder/profile for QA and preserve the installed app.
 
 ## Repository layout
 

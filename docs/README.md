@@ -5,6 +5,8 @@ Start with the [project README](../README.md) and
 
 ## Current desktop work
 
+- [Voruvi development handoff and new-PC setup](development/VORUVI_HANDOFF.md)
+- [Implementation walkthrough and local practice](development/VORUVI_IMPLEMENTATION_GUIDE.md)
 - [Windows QA baseline, build hashes and release checks](development/PUBLIC_RELEASE_VALIDATION.md)
 - [Current readiness, first-use prerequisites and remaining acceptance](development/CURRENT_READINESS.md)
 - [Local official CLI workspace implementation and validation](superpowers/plans/2026-11-24-local-cli-workspace.md)

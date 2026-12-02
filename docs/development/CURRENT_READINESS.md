@@ -1,6 +1,6 @@
 # Current Voruvi readiness
 
-Updated 2026-11-25. The Windows QA baseline is **0.4.1-beta.47.6**. The [release validation record](PUBLIC_RELEASE_VALIDATION.md) identifies the exact tested installer, its build inputs, and the remaining public release checks. Company/Harness acceptance and earlier personal-tool experiments have separate evidence.
+Updated 2026-12-02. The Windows QA baseline is **0.4.1-beta.47.6**. The unsigned Windows preview is publicly downloadable. Publisher-signed production acceptance remains open. The [release validation record](PUBLIC_RELEASE_VALIDATION.md) identifies the exact tested installer, its build inputs, and the remaining distribution checks. Company/Harness acceptance and earlier personal-tool experiments have separate evidence. For a new checkout, see the [development handoff](VORUVI_HANDOFF.md).
 
 ## Can a new user install and just sign in?
 
@@ -55,7 +55,7 @@ was preserved.
 | Developer protection | 19-path/38-rule additions-only patch applied under owner's subsequent all-improvements instruction | Review actual current tests; the earlier proposal-only checkpoint is historical |
 | Operational diagnostics | Missing session/schema is reported as UNINITIALIZED with nonzero exit; no canonical initialization | A real authorized operational goal/session/adoption is a separate act, not a desktop bug fix |
 | Knowledge | Project-scoped retrieval and evidence-linked graph | Reduction in user effort/AI cost is not established by stored knowledge alone |
-| Installation | QA candidate beta.47.6 passed interactive fresh installation, upgrade from beta.47.5, and uninstall/reinstall in Windows Sandbox. The synthetic project files, session and exact manual grant survived | Publisher signing, acceptance of the signed installer, broader Windows coverage and production release remain pending |
+| Installation | QA candidate beta.47.6 passed interactive fresh installation, upgrade from beta.47.5, and uninstall/reinstall in Windows Sandbox. The synthetic project files, session and exact manual grant survived. The public unsigned asset matches the QA installer digest | The internet-marked download's interactive installation timed out in the recorded Sandbox attempts. Publisher signing, acceptance of the signed installer, and broader Windows coverage remain pending |
 
 ## Acceptance still requiring evidence
 
@@ -72,7 +72,7 @@ was preserved.
 - If an older independent host prevents handover because it still owns a PR watch, the app asks the user to check any running work and quit the previous version, with a Windows restart as a fallback if that version cannot be opened. The update client leaves the old host and its records intact.
 - Mobile/remote remains a local read-only projection until an actual target/private transport is selected. No listener, pairing credential or remote execution is enabled. Device selection, expiry/revocation/reconnect and data-preview tests precede activation.
 - Enterprise access control, shared organizational knowledge, central policy/audit and managed deployment need a separate architecture/acceptance slice. Existing Company control-plane code is not evidence that the desktop already offers these features.
-- Public distribution, managed billing, a marketplace, unrestricted extensions and other desktop OSes are not silently activated by this hardening pass. Personal features remain free.
+- Public distribution is currently an unsigned Windows preview. Managed billing, a marketplace, unrestricted extensions and other desktop OSes remain outside the current product scope. Personal features remain free.
 
 ## Evidence location
 
