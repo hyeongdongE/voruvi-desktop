@@ -6,7 +6,7 @@ const {EngineClient}=require('./engine-client.cjs');const {RuntimeHost}=require(
 const {LocalRuntime}=require('./local-runtime.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'supervisor',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 if(!app.requestSingleInstanceLock()){app.quit();return;}
-let window,host,company,localHost,presence,localResetNeeded=false;let diagnosticWrite=Promise.resolve();const selections=new Map();
+let window,host,company,localHost,presence,localResetNeeded=false;let diagnosticWrite=Promise.resolve();const selections=new Map();let lastArtifactReport=null;
 let nativeTray,nativeTrayActions;const windowTitle=()=>app.isPackaged&&!fixtureMode?'Voruvi':nativeLanguage.text('Voruvi — 로컬 개발');const nativeLanguage=new(require('./native-language.cjs').NativeLanguage)(()=>{if(window&&!window.isDestroyed())window.setTitle(windowTitle());if(nativeTray&&!nativeTray.isDestroyed())updateNativeTray();});
 function updateNativeTray(){nativeTray.setToolTip(nativeLanguage.text('Voruvi — 백그라운드 실행'));nativeTray.setContextMenu(Menu.buildFromTemplate([{label:nativeLanguage.text('Voruvi 열기'),click:nativeTrayActions.show},{type:'separator'},{label:nativeLanguage.text('작업을 중단하고 종료'),click:nativeTrayActions.quit}]));}
 const fixtureMode=process.argv.includes('--development-fixture');
@@ -30,6 +30,40 @@ async function call(action,payload){require('./execution-dispatch.cjs').guardUIS
 function localSnapshot(value){return {...value,executionHost:independentExecution?{mode:'INDEPENDENT',pid:localHost?.client?.hostPid||null,instance:localHost?.client?.instance||null}:{mode:'EMBEDDED',pid:process.pid}};}
 async function invoke(action,payload){
  validateAction(action,payload);
+ if(action.startsWith('personal.')){
+  if(company||host?.state!=='RUNNING')throw new BoundaryError('로컬 엔진 준비 상태를 확인하세요.',503);
+  const workspace=(op,body)=>call('personal.workspace',{op,body});
+  if(action==='personal.list')return workspace('list',{});
+  if(action==='personal.change')return workspace(payload.op,payload.body);
+  if(action==='personal.brief')return workspace('brief',payload);
+  if(action==='personal.attach'){
+   const chosen=await dialog.showOpenDialog(window,{properties:['openFile'],filters:[{name:nativeLanguage.text('문서 및 데이터'),extensions:['docx','xlsx','pptx','pdf','png','csv','tsv','json','txt','md']}]});
+   if(chosen.canceled||chosen.filePaths.length!==1)return {canceled:true};
+   return workspace('attach',{...payload,path:chosen.filePaths[0]});
+  }
+  if(action==='personal.export'){
+   const data=await workspace('list',{}), work=data.works.find(w=>w.id===payload.workId);
+   if(!work)throw new BoundaryError('업무 기록을 확인하세요.',409);
+   const chosen=await dialog.showSaveDialog(window,{defaultPath:'voruvi-work-record.json',filters:[{name:'JSON',extensions:['json']}]});
+   if(chosen.canceled||!chosen.filePath)return {saved:false};
+   await fs.writeFile(chosen.filePath,JSON.stringify({schema:'voruvi-personal-work-v1',scope:'HISTORICAL_SNAPSHOTS_NOT_CURRENT_FILE_VERIFICATION',work},null,2),{encoding:'utf8',flag:'wx'});return {saved:true};
+  }
+ }
+ if(action==='artifact.pick'){
+  if(company||host?.state!=='RUNNING')throw new BoundaryError('로컬 엔진 준비 상태를 확인하세요.',503);
+  const chosen=await dialog.showOpenDialog(window,{properties:['openFile'],filters:[{name:nativeLanguage.text('문서 및 데이터'),extensions:['docx','xlsx','pptx','pdf','png','csv','tsv','json','txt','md']}]});
+  if(chosen.canceled||chosen.filePaths.length!==1)return {canceled:true};
+  lastArtifactReport=null;
+  const report=await call('artifact.inspect',{path:chosen.filePaths[0]});lastArtifactReport=report;return report;
+ }
+ if(action==='artifact.export'){
+  const report=lastArtifactReport;
+  if(!report||payload.sha256!==report.sha256||payload.inspectedAt!==report.inspectedAt)throw new BoundaryError('현재 검사 결과를 다시 확인하세요.',409);
+  const chosen=await dialog.showSaveDialog(window,{title:nativeLanguage.text('새 결과 파일 저장 · 기존 파일 보존'),defaultPath:'voruvi-file-check.json',filters:[{name:'JSON',extensions:['json']}]});
+  if(chosen.canceled||!chosen.filePath)return {saved:false};
+  if(lastArtifactReport!==report)throw new BoundaryError('현재 검사 결과를 다시 확인하세요.',409);
+  await fs.writeFile(chosen.filePath,JSON.stringify({schema:'voruvi-file-check-v1',scope:'SELECTED_FILE_SNAPSHOT_ONLY',report},null,2),{encoding:'utf8',flag:'wx'});return {saved:true};
+ }
  if(action==='app.language')return nativeLanguage.set(payload.language);
  if(action==='app.preferences.save'&&presence)return presence.save(payload,value=>call(action,value));
  if(action.startsWith('playground.')){

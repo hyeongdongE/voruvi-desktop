@@ -125,6 +125,7 @@
     const action=node.dataset.action;if(['company-draft','company-approve','company-request','company-cancel','files-pick','local-approval-expand'].includes(action))returnFocus={action,value:node.dataset.value};if(handlers[action]&&node.tagName!=='SELECT')guarded(action,()=>handlers[action](node),node);
   });
   function onInput(event){
+    if(event.target.dataset.personalInput||event.target.dataset.personalNote){local?.input(event.target);return;}
     if(event.target.dataset.scheduleInput){local?.input(event.target);return;}
     if(event.target.dataset.playgroundInput){local?.input(event.target);return;}
     const node=event.target,action=node.dataset.action;
@@ -140,6 +141,7 @@
   }
   document.addEventListener('input',onInput);
   document.addEventListener('change',event=>{
+    if(event.target.dataset.personalInput||event.target.dataset.personalNote){local?.input(event.target);return;}
     if(event.target.dataset.scheduleInput){local?.input(event.target);return;}
     if(event.target.dataset.workflowChange||event.target.dataset.taskField||event.target.dataset.localChange||event.target.dataset.verificationField||event.target.dataset.verificationSetting||event.target.dataset.verificationBudget||event.target.dataset.verificationConsent){const node=event.target;guarded('local-change-'+(++localChangeNumber),()=>local.change(node));return;}
     if(event.target.dataset.workflowInput||event.target.dataset.localInput){local.input(event.target);return;}

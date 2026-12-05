@@ -1,0 +1,53 @@
+name: Private Windows installer acceptance
+on:
+  push:
+    branches:
+      - qa/personal-workspace-install-20261205
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed-qa:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch pinned Python runtime
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'python-3.13.16-embed-amd64.zip'
+          Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip' -OutFile $zip
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne '97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297') { throw 'Unexpected Python archive SHA256' }
+      - name: Build install verify uninstall
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'python-3.13.16-embed-amd64.zip'
+          $out = Join-Path $env:RUNNER_TEMP 'voruvi-install-qa'
+          & ./desktop/tools/windows-install-qa.ps1 -Repository $env:GITHUB_WORKSPACE -PythonArchive $zip -Output $out -IsolatedWindowsRunner
+      - name: Print QA receipt
+        if: always()
+        shell: pwsh
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP 'voruvi-install-qa/evidence'
+          foreach ($name in @('install-receipt.json','installed-ui-results.json')) {
+            $file = Join-Path $evidence $name
+            if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw }
+          }
+      - name: Save QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-windows-qa
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/voruvi-install-qa/evidence/*.json
+            ${{ runner.temp }}/voruvi-install-qa/evidence/*.png
+            ${{ runner.temp }}/voruvi-install-qa/evidence/installed-engine-inventory.txt

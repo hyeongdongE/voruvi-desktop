@@ -313,10 +313,40 @@ class DesktopEngine:
         if manifest.get('id')!=self.workspace_id or manifest.get('format')!=1:
             raise EngineError('STALE','로컬 작업 공간 식별자가 변경되었습니다.',409)
 
+    def inspect_artifact(self, params, phrases=()):
+        from .artifacts import inspect_bytes, SUPPORTED, LIMIT
+        _object(params, {'path'}, {'path'})
+        filename = Path(_text(params['path'], 32768))
+        if not filename.is_absolute() or filename.suffix.lower() not in SUPPORTED:
+            raise EngineError('INVALID_INPUT', '지원하는 파일 형식을 선택해 주세요.')
+        data = _read_bytes(filename, LIMIT)
+        return {'name': filename.name, **inspect_bytes(data, filename.suffix.lower(), phrases),
+                'inspectedAt': datetime.now(timezone.utc).isoformat()}
+
+    def personal_workspace(self, params):
+        from .personal_workspace import PersonalWorkspace, project_checks
+        _object(params, {'op','body'}, {'op','body'})
+        op, body = params['op'], params['body']
+        if op == 'attach':
+            _object(body, {'revision','workId','artifactId','path'}, {'revision','workId','artifactId','path'})
+            current=PersonalWorkspace(_safe_path(self.root/'personal-workspace.sqlite3')).action('list',{})
+            if current['revision']!=body['revision']:raise EngineError('WORKSPACE_INVALID','업무를 다시 불러오세요.',409)
+            work=next((w for w in current['works'] if w['id']==body['workId']),None)
+            if not work:raise EngineError('WORKSPACE_INVALID','업무를 확인하세요.',409)
+            phrases=[(r['id'],r['value']) for r in work['criteria'] if r['kind']=='literal']
+            body = {**body, 'report': self.inspect_artifact({'path':body['path']},phrases)}
+            del body['path']
+        try:
+            result = PersonalWorkspace(_safe_path(self.root/'personal-workspace.sqlite3')).action(op, body)
+            return project_checks(result) if 'works' in result else result
+        except ValueError:
+            raise EngineError('WORKSPACE_INVALID','업무 기록 또는 요구사항을 확인하고 다시 시도해 주세요.',409) from None
+
     def dispatch(self, method, params):
         handlers={
             **{'factory.'+name:(lambda params,name=name:self.factory_action(name,params)) for name in ('analyze','clarify','capabilities','provider-ledger','inspect','preview','confirm','receipt','cancel','status','output','restore','delete','recover','purge')},
             **{'brain.'+name:(lambda params,name=name:self.brain_action(name,params)) for name in ('capture','list','retrieve','detail','configure','include','outcome','manage','attest','remember','graph')},
+            'artifact.inspect':self.inspect_artifact,'personal.workspace':self.personal_workspace,
             'verification.contract':self.verification_contract,'verification.assess':self.verification_assess,'verification.review':self.verification_review,
             'composition.preview':self.composition_preview,'composition.catalog':self.composition_catalog,'composition.validate':self.composition_validate,
             'local.state.read':self.local_state_read,'local.state.write':self.local_state_write,'local.csv.inspect':self.local_csv_inspect,

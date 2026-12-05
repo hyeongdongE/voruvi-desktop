@@ -4,6 +4,8 @@
 읽으세요. 실제 코드의 실행 경로와 실습은 [개발 학습 가이드](docs/development/VORUVI_IMPLEMENTATION_GUIDE.md)에
 있습니다.
 
+Voruvi is evolving toward a **personal AI workspace** for tasks, files, check results and reusable knowledge. See the [product direction and development scope](docs/development/PERSONAL_AI_WORKSPACE.md). The public preview remains the Windows developer-oriented baseline below.
+
 A free desktop workspace for running and managing your installed official Codex
 and Claude Code, checking changes, and keeping useful project knowledge between
 conversations. Sign in through each tool's own official flow; Voruvi does not

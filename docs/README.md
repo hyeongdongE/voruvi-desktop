@@ -5,6 +5,8 @@ Start with the [project README](../README.md) and
 
 ## Current desktop work
 
+- [Personal AI Workspace direction and scope](development/PERSONAL_AI_WORKSPACE.md)
+
 - [Voruvi development handoff and new-PC setup](development/VORUVI_HANDOFF.md)
 - [Implementation walkthrough and local practice](development/VORUVI_IMPLEMENTATION_GUIDE.md)
 - [Windows QA baseline, build hashes and release checks](development/PUBLIC_RELEASE_VALIDATION.md)

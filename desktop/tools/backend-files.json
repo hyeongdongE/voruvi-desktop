@@ -16,6 +16,8 @@
     "desktop_engine/__init__.py",
     "desktop_engine/__main__.py",
     "desktop_engine/service.py",
+    "desktop_engine/artifacts.py",
+    "desktop_engine/personal_workspace.py",
     "desktop_engine/windows_sandbox.py",
     "web_control_plane/__init__.py",
     "web_control_plane/work_request.py",

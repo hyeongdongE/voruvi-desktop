@@ -1,5 +1,7 @@
 const path=require('node:path');
 const schemas={
+ 'personal.list':[],'personal.change':['op','body'],'personal.attach':['revision','workId','artifactId'],'personal.brief':['workId','knowledgeIds'],'personal.export':['workId'],
+ 'artifact.pick':[],'artifact.export':['sha256','inspectedAt'],
  'playground.status':[],'playground.pick':[],'playground.run':['requestId','text','selectionIds'],'playground.save':['id'],
  'local.schedule.pickInputs':['projectId','workflowId'],'local.schedule.prepare':['projectId','workflowId','rule','time','weekday','maxRuns','inputSelectionId'],'local.schedule.create':['quoteId','confirmed'],'local.schedule.pause':['scheduleId','revision'],'local.schedule.resume':['scheduleId','revision','confirmed'],'local.schedule.archive':['scheduleId','revision'],'local.schedule.unarchive':['scheduleId','revision'],
  'local.batch.prepare':['items'],'local.batch.start':['quoteId','maxProviderRequests','confirmed'],'local.batch.stop':['batchId'],'local.batch.resume':['batchId'],
@@ -46,6 +48,22 @@ function list(value,max=50){if(!Array.isArray(value)||value.length>max)throw new
 function validateAction(action,payload={}){
  if(!Object.hasOwn(schemas,action))throw new BoundaryError('지원하지 않는 작업입니다.',403);
  object(payload,schemas[action]);
+ if(action.startsWith('personal.')){
+  const id=v=>{if(typeof v!=='string'||! /^[a-f0-9]{32}$/.test(v))throw new BoundaryError();};
+  if(action==='personal.attach'){id(payload.workId);if(payload.artifactId!==null)id(payload.artifactId);if(!Number.isSafeInteger(payload.revision)||payload.revision<0)throw new BoundaryError();}
+  if(action==='personal.brief'){id(payload.workId);list(payload.knowledgeIds,10);payload.knowledgeIds.forEach(id);}
+  if(action==='personal.export')id(payload.workId);
+  if(action==='personal.change'){
+   const operations={create:['revision','title','goal'],goal:['revision','workId','title','goal'],status:['revision','workId','status'],learn:['revision','workId','content'],requirement:['revision','workId','criterion'],knowledge:['revision','title','content'],review:['revision','workId','criterionId','artifactId','status','note'],opinion:['revision','workId','artifactId','provider','note'],template:['revision','workId','name'],repeat:['revision','templateId']};
+   if(!Object.hasOwn(operations,payload.op))throw new BoundaryError();object(payload.body,operations[payload.op]);if(JSON.stringify(payload.body).length>16000||!Number.isSafeInteger(payload.body.revision)||payload.body.revision<0)throw new BoundaryError();
+   for(const key of ['workId','criterionId','artifactId','templateId'])if(key in payload.body)id(payload.body[key]);
+   for(const key of ['title','goal','content','status','note','name','provider'])if(key in payload.body)string(payload.body[key],4000);
+   if(payload.op==='requirement'){const c=payload.body.criterion;object(c,['label','kind','fact','operator','value']);string(c.label,300);if(!['human','machine','literal'].includes(c.kind))throw new BoundaryError();if(c.kind==='machine'){string(c.fact,80);string(c.operator,10);if(!Number.isSafeInteger(c.value)||c.value<0)throw new BoundaryError();}else if(c.kind==='literal'){string(c.value,300);if(c.fact!==null||c.operator!==null)throw new BoundaryError();}else if(c.fact!==null||c.operator!==null||c.value!==null)throw new BoundaryError();}
+  }
+  return payload;
+ }
+
+ if(action==='artifact.export'){string(payload.sha256,64);string(payload.inspectedAt,64);if(!/^[a-f0-9]{64}$/.test(payload.sha256)||!Number.isFinite(Date.parse(payload.inspectedAt)))throw new BoundaryError();return payload;}
  if(action.startsWith('playground.')){if(action==='playground.run'){string(payload.requestId,100);if(!/^[\w-]{1,100}$/.test(payload.requestId))throw new BoundaryError();string(payload.text,2000);list(payload.selectionIds,20);if(!payload.selectionIds.length||new Set(payload.selectionIds).size!==payload.selectionIds.length||payload.selectionIds.some(id=>!/^[-a-f0-9]{36}$/.test(id)))throw new BoundaryError();}if(action==='playground.save'&&(typeof payload.id!=='string'||!/^[-a-f0-9]{36}$/.test(payload.id)))throw new BoundaryError();return payload;}
  if(action==='local.editor.open'){string(payload.projectId,200);if(payload.cwd!==undefined)string(payload.cwd,32768);require('./local-editor.cjs').validFile(payload.file);}
  if(action==='local.editor.save'){string(payload.ticketId,200);string(payload.text,1024*1024);if(Buffer.byteLength(payload.text)>1024*1024)throw new BoundaryError();}
@@ -146,7 +164,7 @@ function assetPath(raw,root){
  if(/(?:^|\/)\.{1,2}(?:\/|$)|%2e|%2f|%5c|\\/i.test(raw))throw new BoundaryError();
  const url=new URL(raw);if(url.protocol!=='supervisor:'||url.hostname!=='app'||url.port||url.username||url.password||url.search||url.hash)throw new BoundaryError();
  const name=decodeURIComponent(url.pathname);
- if(/^\/(?:index\.html|i18n\.js|i18n-en\.js|i18n-en-details\.js|i18n-en-tools\.js|i18n-en-workspace\.js|app\.js|model\.js|experience\.js|components\.js|runtime\.js|local\.js|local-workspace\.js|local-layout\.js|local-approval\.js|local-view\.js|local-task\.js|local-team\.js|local-conversations\.js|local-final-report\.js|local-product\.js|local-schedule-reasons\.js|local-schedules\.js|local-batches\.js|local-playground\.js|file-tools-contract\.js|local-workflow\.js|local-markdown\.js|local-composition\.js|local-verification\.js|local-brain\.js|local-wiki\.js|local-readable\.js|styles\.css|brand\.css)$/.test(name))return path.join(root,'renderer',name.slice(1));
+ if(/^\/(?:index\.html|i18n\.js|i18n-en\.js|i18n-en-details\.js|i18n-en-tools\.js|i18n-en-workspace\.js|app\.js|model\.js|experience\.js|components\.js|runtime\.js|local\.js|local-workspace\.js|local-layout\.js|local-approval\.js|local-view\.js|local-artifact-check\.js|local-personal-workspace\.js|local-task\.js|local-team\.js|local-conversations\.js|local-final-report\.js|local-product\.js|local-schedule-reasons\.js|local-schedules\.js|local-batches\.js|local-playground\.js|file-tools-contract\.js|local-workflow\.js|local-markdown\.js|local-composition\.js|local-verification\.js|local-brain\.js|local-wiki\.js|local-readable\.js|styles\.css|brand\.css)$/.test(name))return path.join(root,'renderer',name.slice(1));
  if(/^\/assets\/brand\/(?:symbol(?:-small|-reverse)?\.svg|logo-horizontal(?:-reverse)?\.svg|app-icon(?:-small)?\.svg|app-icon-256\.png|app-icon-windows\.ico)$/.test(name))return path.join(root,'renderer',name.slice(1));
  if(/^\/assets\/fonts\/(?:albert-sans-latin-(?:400|500|600)|jetbrains-mono-latin-(?:400|500))-normal\.woff2$/.test(name))return path.join(root,'renderer',name.slice(1));
  if(name==='/vendor/cytoscape-3.34.4.min.js')return path.join(root,'renderer',name.slice(1));

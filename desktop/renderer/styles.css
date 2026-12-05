@@ -217,3 +217,21 @@
 .completion-check-preview strong{font-size:.9em}
 .completion-check-preview small{grid-column:1/-1}
 @media(max-width:680px){.completion-check-preview li{grid-template-columns:minmax(0,1fr)}}
+
+/* Read-only work product checks: independent of provider or project selection. */
+.artifact-page{max-width:860px;margin:0 auto;display:grid;gap:18px;padding-bottom:30px}
+.artifact-page header{display:grid;gap:6px}.artifact-page h1,.artifact-page h2,.artifact-page p{margin:0}
+.artifact-page h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.03em}.artifact-page h2{font-size:17px;overflow-wrap:anywhere}
+.artifact-picker,.artifact-report,.artifact-next{display:grid;gap:14px;padding:20px;min-width:0}.artifact-picker .btn,.artifact-next .btn{justify-self:start}
+.artifact-report-head{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.artifact-check-list{list-style:none;margin:0;padding:0;display:grid;gap:0}.artifact-check-list li{display:flex;gap:12px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:12px 0}
+.artifact-status{flex:none;font-size:12px;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.artifact-status.pass{color:var(--success,var(--text))}.artifact-status.fail{color:var(--danger,var(--text))}
+.artifact-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0}.artifact-facts div{padding:10px;border:1px solid var(--border);border-radius:8px}.artifact-facts dt{font-size:12px}.artifact-facts dd{margin:4px 0 0;font-size:18px;font-weight:600}
+.artifact-digest{display:block;overflow-wrap:anywhere;margin:8px 0;font-size:12px}.artifact-limit{border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13px;line-height:1.6}.artifact-kicker{letter-spacing:.06em}
+
+.artifact-export{display:grid;gap:8px}.artifact-export .btn{justify-self:start}
+
+/* Personal work records */
+.personal-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}.personal-section{padding:20px;display:grid;gap:12px;min-width:0}.personal-section h2,.personal-section h3{margin:0}.personal-section label{display:grid;gap:5px;font-weight:500}.personal-section input:not([type=checkbox]),.personal-section textarea,.personal-section select{width:100%;min-width:0;padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit}.personal-section .btn{justify-self:start;max-width:100%;white-space:normal}.personal-section .btn[aria-pressed=true]{border-color:var(--accent);font-weight:700}.personal-work-heading{display:flex;justify-content:space-between;align-items:center}.personal-criterion-fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}.personal-artifact{padding:14px;display:grid;gap:10px}.personal-check{display:grid;grid-template-columns:1fr auto;gap:7px;border-bottom:1px solid var(--border);padding:8px 0}.personal-review{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.personal-review input{flex:1;min-width:120px!important}.personal-note{display:flex!important;align-items:flex-start;gap:8px!important;padding:8px;border-bottom:1px solid var(--border)}.personal-note p{white-space:pre-wrap;overflow-wrap:anywhere}.personal-page .card p{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:720px){.personal-grid{grid-template-columns:1fr}.personal-criterion-fields{grid-template-columns:1fr}}
+.personal-nav{display:grid;gap:8px;padding:12px 10px}.personal-nav .local-new-task{width:100%}
+.personal-presets{display:flex;gap:6px;flex-wrap:wrap}

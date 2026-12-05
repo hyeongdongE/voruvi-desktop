@@ -25,7 +25,9 @@ class DesktopBundleTests(unittest.TestCase):
 
     def test_native_allowlist_excludes_execution_cli_and_provider_launchers(self):
         files=json.loads((ROOT/'desktop/tools/backend-files.json').read_text())['files']
-        self.assertEqual(len(files),56)
+        self.assertEqual(len(files),58)
+        self.assertIn('desktop_engine/personal_workspace.py', files)
+        self.assertIn('desktop_engine/artifacts.py', files)
         self.assertEqual({name for name in files if name.startswith('personal_tools/')},
             {'personal_tools/__init__.py','personal_tools/model.py','personal_tools/importing.py',
              'personal_tools/factory.py','personal_tools/factory_verify.py','personal_tools/problem.py',
