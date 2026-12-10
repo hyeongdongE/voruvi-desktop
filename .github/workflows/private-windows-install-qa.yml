@@ -57,3 +57,43 @@ jobs:
             ${{ runner.temp }}/voruvi-install-qa/evidence/*.json
             ${{ runner.temp }}/voruvi-install-qa/evidence/*.png
             ${{ runner.temp }}/voruvi-install-qa/evidence/installed-engine-inventory.txt
+  regression:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Locked desktop and browser dependencies
+        shell: pwsh
+        run: |
+          npm.cmd ci --prefix desktop --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop npm ci failed' }
+          npm.cmd ci --prefix tests/browser --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Browser npm ci failed' }
+          & ./tests/browser/node_modules/.bin/playwright.cmd install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'Chromium install failed' }
+      - name: Desktop Python regression
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p 'test_desktop*.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'Python desktop regression failed' }
+      - name: Desktop JavaScript regression
+        if: always()
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_MODULE = Join-Path $env:GITHUB_WORKSPACE 'tests/browser/node_modules/playwright'
+          $env:TEST_PYTHON = (Get-Command python).Source
+          Set-Location desktop
+          npm.cmd test
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop JS regression failed' }
+      - name: Production dependency advisory check
+        if: always()
+        shell: pwsh
+        run: |
+          npm.cmd audit --prefix desktop --omit=dev --audit-level=high
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency audit needs review' }
