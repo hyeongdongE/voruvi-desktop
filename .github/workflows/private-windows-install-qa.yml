@@ -82,7 +82,8 @@ jobs:
       - name: Prepare long-path fixtures and pinned runtime
         shell: pwsh
         run: |
-          $canonicalTemp = node -p "require('node:fs').realpathSync(require('node:os').tmpdir())"
+          $canonicalTemp = node -p "require('node:fs').realpathSync.native(require('node:os').tmpdir())"
+          if ($canonicalTemp -match '~[0-9]') { throw 'Fixture temp path must be canonical, not a Windows short-name alias' }
           $fixture = Join-Path $canonicalTemp 'voruvi-regression-fixtures'
           New-Item -ItemType Directory -Path $fixture | Out-Null
           "TEMP=$fixture" >> $env:GITHUB_ENV
@@ -123,3 +124,4 @@ jobs:
         run: |
           npm.cmd audit --prefix desktop --omit=dev --audit-level=high
           if ($LASTEXITCODE -ne 0) { throw 'Dependency audit needs review' }
+
