@@ -2,6 +2,7 @@
 import json
 import sqlite3
 import uuid
+from contextlib import closing
 from datetime import datetime, timezone
 
 MAX_STATE = 4 * 1024 * 1024
@@ -70,7 +71,7 @@ class PersonalWorkspace:
     def __init__(self, path): self.path = path
 
     def action(self, op, body):
-        with sqlite3.connect(self.path, timeout=5) as db:
+        with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS personal_workspace (id INTEGER PRIMARY KEY CHECK (id=1), revision INTEGER NOT NULL, data TEXT NOT NULL)')
             db.execute('INSERT OR IGNORE INTO personal_workspace VALUES (1,0,?)', (json.dumps({'works':[], 'knowledge':[], 'templates':[]}),))
             db.commit()

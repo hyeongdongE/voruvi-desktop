@@ -57,6 +57,17 @@ jobs:
             ${{ runner.temp }}/voruvi-install-qa/evidence/*.json
             ${{ runner.temp }}/voruvi-install-qa/evidence/*.png
             ${{ runner.temp }}/voruvi-install-qa/evidence/installed-engine-inventory.txt
+      - name: Save unsigned QA candidate for owner PC acceptance
+        if: success() && matrix.os == 'windows-2025'
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNSIGNED-QA-ONLY-47.8
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/voruvi-install-qa/build/release/*.exe
+            ${{ runner.temp }}/voruvi-install-qa/evidence/install-receipt.json
+
   regression:
     runs-on: windows-2025
     timeout-minutes: 35
@@ -68,6 +79,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prepare long-path fixtures and pinned runtime
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'voruvi-regression-fixtures'
+          New-Item -ItemType Directory -Path $fixture | Out-Null
+          "TEMP=$fixture" >> $env:GITHUB_ENV
+          "TMP=$fixture" >> $env:GITHUB_ENV
+          $zip = Join-Path $env:RUNNER_TEMP 'python-3.13.16-embed-amd64.zip'
+          Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip' -OutFile $zip
+          $stage = Join-Path $env:RUNNER_TEMP 'voruvi-regression-stage'
+          python desktop/tools/stage_windows.py --repository $env:GITHUB_WORKSPACE --output $stage --python-archive $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned engine staging failed' }
+          New-Item -ItemType Directory -Path desktop/resources -Force | Out-Null
+          Copy-Item -LiteralPath (Join-Path $stage 'resources/engine') -Destination desktop/resources -Recurse
       - name: Locked desktop and browser dependencies
         shell: pwsh
         run: |
