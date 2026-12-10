@@ -37,8 +37,14 @@ try {
  $stage='REPLACING'; $detail='REPLACE_FILE'
  [IO.File]::Replace($q.temporary,$q.source,$q.backup,$false)
  $stage='REPLACED'; $detail='RESTORE_ACL'
- $restored=[Security.AccessControl.FileSecurity]::new();$restored.SetSecurityDescriptorSddlForm($acl,$access)
- [IO.File]::SetAccessControl($q.source,$restored)
+ # ReplaceFile preserves the original DACL. Reapplying an already identical
+ # descriptor can re-evaluate inherited rules and change ACL control flags.
+ # Only restore if the actual descriptor differs; the exact check below
+ # stays mandatory, including when restoration is attempted.
+ if([IO.File]::GetAccessControl($q.source,$access).GetSecurityDescriptorSddlForm($access)-ne $acl){
+  $restored=[Security.AccessControl.FileSecurity]::new();$restored.SetSecurityDescriptorSddlForm($acl,$access)
+  [IO.File]::SetAccessControl($q.source,$restored)
+ }
  $detail='VERIFY_BACKUP'
  if((Digest $q.backup)-ne $q.sha256){throw 'CONFLICT_AFTER_REPLACE'}
  $detail='VERIFY_ACL'
