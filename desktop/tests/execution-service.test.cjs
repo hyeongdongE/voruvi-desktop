@@ -49,7 +49,10 @@ test('pre-existing broad Windows directory is refused without changing its permi
  const {privatePath}=require('../execution-service.cjs'),root=await fs.mkdtemp(path.join(os.tmpdir(),'voruvi-unsafe-acl-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
  if(process.platform==='win32'){
   const {promisify}=require('node:util'),{execFile}=require('node:child_process'),exec=promisify(execFile);const sddl=async()=>{const r=await exec('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-Command','$d=Get-Item -LiteralPath $env:ACL_TEST_PATH; $d.GetAccessControl().Sddl'],{env:{...process.env,ACL_TEST_PATH:root},windowsHide:true});return r.stdout;};
-  const before=await sddl();await assert.rejects(()=>privatePath(root),e=>e.code==='EXECUTION_UNSAFE_PROFILE');assert.equal(await sddl(),before);
+  // The fixture is empty and disposable. Set an explicit broad read ACE so the
+  // assertion does not depend on the runner's inherited TEMP ACL.
+  await exec('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; $d=Get-Item -LiteralPath $env:ACL_TEST_PATH; if(@($d.EnumerateFileSystemInfos()).Count -ne 0){throw 'Fixture must be empty'}; $a=$d.GetAccessControl(); $r=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),[Security.AccessControl.FileSystemRights]::ReadAndExecute,[Security.AccessControl.AccessControlType]::Allow); $a.AddAccessRule($r); $d.SetAccessControl($a)"],{env:{...process.env,ACL_TEST_PATH:root},windowsHide:true});
+  const before=await sddl();assert.match(before,/\(A;[^;]*;[^;]*;;;WD\)/,'fixture must contain the broad read ACE');await assert.rejects(()=>privatePath(root),e=>e.code==='EXECUTION_UNSAFE_PROFILE');assert.equal(await sddl(),before);
  }else{await fs.chmod(root,0o755);await assert.rejects(()=>privatePath(root));}
 });
 test('hard-linked endpoint is rejected and the original remains intact',async t=>{

@@ -1,0 +1,30 @@
+name: Windows native save diagnostic
+on:
+  push:
+    branches:
+      - qa/native-save-20261210
+permissions:
+  contents: read
+jobs:
+  native-save:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare canonical synthetic fixtures
+        shell: pwsh
+        run: |
+          $canonicalTemp = node -p "require('node:fs').realpathSync.native(require('node:os').tmpdir())"
+          if ($canonicalTemp -match '~[0-9]') { throw 'Fixture path is an 8.3 alias' }
+          $fixture = Join-Path $canonicalTemp 'voruvi-native-save-qa'
+          New-Item -ItemType Directory -Path $fixture | Out-Null
+          "TEMP=$fixture" >> $env:GITHUB_ENV
+          "TMP=$fixture" >> $env:GITHUB_ENV
+      - name: Focused native tests
+        shell: pwsh
+        run: |
+          node --test --test-concurrency=1 --test-name-pattern='editor explicit save|pre-existing broad Windows directory|UTF8 BOM and exact backup|save lock lasts|native save supports Unicode|browser-normalized CRLF' desktop/tests/local-editor.test.cjs desktop/tests/execution-service.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Native regression needs review' }

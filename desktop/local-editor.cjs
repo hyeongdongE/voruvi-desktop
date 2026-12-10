@@ -10,7 +10,7 @@ async function read(root,file){validFile(file);const target=path.resolve(root,fi
 const script=String.raw`
 $ErrorActionPreference='Stop'
 try {
- $stage='PREPARING'
+ $stage='PREPARING'; $detail='INPUT'
  $q=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd()))|ConvertFrom-Json
  $sha=[Security.Cryptography.SHA256]::Create()
  function Digest($p){([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($p)))).Replace('-','').ToLowerInvariant()}
@@ -18,29 +18,35 @@ try {
  NoLinks $q.source
  if((Digest $q.source)-ne $q.sha256){throw 'CONFLICT'}
  $access=[Security.AccessControl.AccessControlSections]::Access
+ $detail='READ_ACL'
  $security=[IO.File]::GetAccessControl($q.source,$access)
  $acl=$security.GetSecurityDescriptorSddlForm($access)
+ $detail='CREATE_TEMP'
  $empty=[IO.File]::Open($q.temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);$empty.Dispose()
  $allowed=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
+ $detail='CHECK_TEMP_ACL'
  $tempAcl=[IO.File]::GetAccessControl($q.temporary)
  foreach($rule in $tempAcl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){if($rule.AccessControlType-eq 'Allow' -and $allowed-notcontains $rule.IdentityReference.Value){throw 'PRIVATE_TEMP'}}
  $bytes=[Convert]::FromBase64String($q.content)
+ $detail='WRITE_TEMP'
  $stream=[IO.File]::Open($q.temporary,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
  try{$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
  NoLinks $q.source
  if((Digest $q.source)-ne $q.sha256){throw 'CONFLICT'}
  if([IO.File]::GetAccessControl($q.source,$access).GetSecurityDescriptorSddlForm($access)-ne $acl){throw 'ACL'}
- $stage='REPLACING'
+ $stage='REPLACING'; $detail='REPLACE_FILE'
  [IO.File]::Replace($q.temporary,$q.source,$q.backup,$false)
- $stage='REPLACED'
+ $stage='REPLACED'; $detail='RESTORE_ACL'
  $restored=[Security.AccessControl.FileSecurity]::new();$restored.SetSecurityDescriptorSddlForm($acl,$access)
  [IO.File]::SetAccessControl($q.source,$restored)
+ $detail='VERIFY_BACKUP'
  if((Digest $q.backup)-ne $q.sha256){throw 'CONFLICT_AFTER_REPLACE'}
+ $detail='VERIFY_ACL'
  if([IO.File]::GetAccessControl($q.source,$access).GetSecurityDescriptorSddlForm($access)-ne $acl){throw 'ACL_AFTER_REPLACE'}
  [Console]::Out.Write('SAVED')
-}catch{if($_.Exception.Message-eq 'CONFLICT_AFTER_REPLACE'){[Console]::Out.Write('CONFLICT_SAVED')}elseif($stage-eq 'PREPARING' -and [IO.File]::Exists($q.temporary)){[Console]::Out.Write('DRAFT_RETAINED')}elseif($stage-eq 'PREPARING'){[Console]::Out.Write('NOT_SAVED')}else{[Console]::Out.Write('UNCONFIRMED')};exit 1}
+}catch{[Console]::Error.Write(('VORUVI_EDITOR_DIAG {0} {1} {2}' -f $stage,$detail,$_.Exception.HResult));if($_.Exception.Message-eq 'CONFLICT_AFTER_REPLACE'){[Console]::Out.Write('CONFLICT_SAVED')}elseif($stage-eq 'PREPARING' -and [IO.File]::Exists($q.temporary)){[Console]::Out.Write('DRAFT_RETAINED')}elseif($stage-eq 'PREPARING'){[Console]::Out.Write('NOT_SAVED')}else{[Console]::Out.Write('UNCONFIRMED')};exit 1}
 `;
-function replace(q,onStopping){if(process.platform!=='win32')throw fail('EDITOR_PLATFORM','이 운영체제에서는 파일 저장을 검증하지 않았어요.');return new Promise((resolve,reject)=>{const executable=path.join(process.env.SystemRoot||'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe'),c=spawn(executable,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{windowsHide:true,stdio:['pipe','pipe','ignore']});let output='',settled=false;const timer=setTimeout(()=>{onStopping?.();try{c.kill();}catch{}},15000),finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);if(ok)return resolve();const code=output==='CONFLICT_SAVED'?'EDITOR_CONFLICT_SAVED':output==='DRAFT_RETAINED'?'EDITOR_DRAFT_RETAINED':output==='NOT_SAVED'?'EDITOR_NOT_SAVED':'EDITOR_SAVE_UNCONFIRMED';const message=code==='EDITOR_CONFLICT_SAVED'?'저장 도중 외부에서 파일이 바뀌었어요. 현재 파일에는 작성한 내용이 있을 수 있고 외부 변경본은 이곳에 보관했어요: '+q.backup:code==='EDITOR_DRAFT_RETAINED'?'저장하지 못했어요. 작성한 내용은 유지했어요. 임시 사본은 일부만 기록됐을 수 있어요: '+q.temporary:code==='EDITOR_NOT_SAVED'?'파일을 저장하지 못했어요. 작성한 내용은 유지했어요. 현재 파일과 접근 권한을 확인해 주세요.':'저장 결과를 확인하지 못했어요. 재시도 전에 현재 파일과 임시·복구 사본을 확인해 주세요: '+q.temporary+' | '+q.backup;reject(fail(code,message));};c.on('error',()=>{if(!c.pid)finish(false);});c.stdout.on('data',b=>{output+=b.toString();if(output.length>100)c.kill();});c.stdin.on('error',()=>{});c.on('close',code=>finish(code===0&&output==='SAVED'));c.stdin.end(Buffer.from(JSON.stringify(q),'utf8').toString('base64'));});}
+function replace(q,onStopping){if(process.platform!=='win32')throw fail('EDITOR_PLATFORM','이 운영체제에서는 파일 저장을 검증하지 않았어요.');return new Promise((resolve,reject)=>{const executable=path.join(process.env.SystemRoot||'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe'),c=spawn(executable,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{windowsHide:true,stdio:['pipe','pipe','pipe']});let output='',diagnostic='',settled=false;const timer=setTimeout(()=>{onStopping?.();try{c.kill();}catch{}},15000),finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);if(ok)return resolve();const code=output==='CONFLICT_SAVED'?'EDITOR_CONFLICT_SAVED':output==='DRAFT_RETAINED'?'EDITOR_DRAFT_RETAINED':output==='NOT_SAVED'?'EDITOR_NOT_SAVED':'EDITOR_SAVE_UNCONFIRMED';const message=code==='EDITOR_CONFLICT_SAVED'?'저장 도중 외부에서 파일이 바뀌었어요. 현재 파일에는 작성한 내용이 있을 수 있고 외부 변경본은 이곳에 보관했어요: '+q.backup:code==='EDITOR_DRAFT_RETAINED'?'저장하지 못했어요. 작성한 내용은 유지했어요. 임시 사본은 일부만 기록됐을 수 있어요: '+q.temporary:code==='EDITOR_NOT_SAVED'?'파일을 저장하지 못했어요. 작성한 내용은 유지했어요. 현재 파일과 접근 권한을 확인해 주세요.':'저장 결과를 확인하지 못했어요. 재시도 전에 현재 파일과 임시·복구 사본을 확인해 주세요: '+q.temporary+' | '+q.backup;const detail=diagnostic.trim().match(/^VORUVI_EDITOR_DIAG (PREPARING|REPLACING|REPLACED) ([A-Z_]+) (-?\d+)$/);reject(fail(code,message+(detail?' ['+detail.slice(1).join(' ')+']':'')));};c.on('error',()=>{if(!c.pid)finish(false);});c.stdout.on('data',b=>{output+=b.toString();if(output.length>100)c.kill();});c.stderr.on('data',b=>{if(diagnostic.length<200)diagnostic+=b.toString().slice(0,200-diagnostic.length);});c.stdin.on('error',()=>{});c.on('close',code=>finish(code===0&&output==='SAVED'));c.stdin.end(Buffer.from(JSON.stringify(q),'utf8').toString('base64'));});}
 class LocalEditor{
  constructor(runtime){this.r=runtime;this.tickets=new Map();}
  async open(p){await this.r.gitView(p.projectId,p.cwd,p.file);const project=this.r.project(p.projectId),cwd=p.cwd||project.path,record=await read(cwd,p.file);for(const [id,t] of this.tickets)if(t.used||t.expires<Date.now()||t.projectId===p.projectId&&t.cwd===cwd&&t.file===p.file)this.tickets.delete(id);while(this.tickets.size>=20)this.tickets.delete(this.tickets.keys().next().value);const ticketId=randomUUID();this.tickets.set(ticketId,{...p,cwd,...record,expires:Date.now()+30*60000});return {ticketId,projectId:p.projectId,cwd,file:p.file,text:record.text,sha256:record.sha256};}
