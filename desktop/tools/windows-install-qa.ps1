@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$Repository,
     [Parameter(Mandatory)][string]$PythonArchive,
     [Parameter(Mandatory)][string]$Output,
-    [Parameter(Mandatory)][switch]$IsolatedWindowsRunner
+    [Parameter(Mandatory)][switch]$IsolatedWindowsRunner,
+    [string]$PreviousInstaller
 )
 $ErrorActionPreference = 'Stop'
 if (!$IsolatedWindowsRunner) { throw 'Use a disposable Windows runner, not a daily-use computer.' }
@@ -55,6 +56,29 @@ try {
     $receipt.installerSha256 = Hash $installer
     $receipt.installerAuthenticode = (Get-AuthenticodeSignature -LiteralPath $installer).Status.ToString()
     $unpacked = Join-Path $build 'release/win-unpacked'
+    $receipt.phase='native-test-dependencies'
+    $deps = Join-Path $Output 'qa-dependencies'
+    New-Item -ItemType Directory -Path $deps | Out-Null
+    Copy-Item -LiteralPath (Join-Path $Repository 'tests/browser/package.json'),(Join-Path $Repository 'tests/browser/package-lock.json') -Destination $deps
+    $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'
+    npm.cmd ci --prefix $deps --no-audit --no-fund
+    Check-Exit 'Native test dependencies'
+    $env:PLAYWRIGHT_MODULE = Join-Path $deps 'node_modules/playwright'
+    $env:VORUVI_INSTALLED_EXE = Join-Path $install 'Voruvi.exe'
+    $env:VORUVI_INSTALL_QA_DIR = $evidence
+    $receipt.osVersion = [Environment]::OSVersion.VersionString
+    $receipt.architecture = $env:PROCESSOR_ARCHITECTURE
+    if ($PreviousInstaller) {
+        $receipt.phase='seed-previous-install'
+        $PreviousInstaller=(Resolve-Path -LiteralPath $PreviousInstaller).Path
+        $receipt.previousInstallerSha256=Hash $PreviousInstaller
+        if ($receipt.previousInstallerSha256 -ne '7097fa9d4d2542e510b52ef71bd118485d3d2d56b9463ccb376e74eff8038c5c') { throw 'Unexpected previous installer hash' }
+        $prior=Start-Process -FilePath $PreviousInstaller -ArgumentList "/S /D=$install" -Wait -PassThru -WindowStyle Hidden
+        if ($prior.ExitCode -ne 0) { throw 'Previous install failed' }
+        if ((Hash (Join-Path $install 'resources/app.asar')) -ne 'fad80627639a106d789e48132ac5acb8b4d5d0fbcdd7c24dd2e2c374aa80be5a') { throw 'Previous installed ASAR mismatch' }
+        node (Join-Path $Repository 'desktop/tests/native_installed_upgrade.cjs') seed
+        Check-Exit 'Seed previous installed profile'
+    }
     $receipt.phase='install'
     $proc = Start-Process -FilePath $installer -ArgumentList "/S /D=$install" -Wait -PassThru -WindowStyle Hidden
     $receipt.installerExitCode = $proc.ExitCode
@@ -71,16 +95,14 @@ try {
     if (!$engine.Count -or (Compare-Object $expected $engine)) { throw 'Installed engine inventory differs.' }
     $receipt.engineFiles = $engine.Count
     $engine | Set-Content -LiteralPath (Join-Path $evidence 'installed-engine-inventory.txt') -Encoding UTF8
-    $receipt.phase='native-test-dependencies'
-    $deps = Join-Path $Output 'qa-dependencies'
-    New-Item -ItemType Directory -Path $deps | Out-Null
-    Copy-Item -LiteralPath (Join-Path $Repository 'tests/browser/package.json'),(Join-Path $Repository 'tests/browser/package-lock.json') -Destination $deps
-    $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'
-    npm.cmd ci --prefix $deps --no-audit --no-fund
-    Check-Exit 'Native test dependencies'
-    $env:PLAYWRIGHT_MODULE = Join-Path $deps 'node_modules/playwright'
-    $env:VORUVI_INSTALLED_EXE = $exe
-    $env:VORUVI_INSTALL_QA_DIR = $evidence
+    if ($PreviousInstaller) {
+        $receipt.phase='verify-upgraded-profile'
+        node (Join-Path $Repository 'desktop/tests/native_installed_upgrade.cjs') check
+        Check-Exit 'Upgrade acceptance'
+        $upgrade=Get-Content -LiteralPath (Join-Path $evidence 'installed-upgrade-results.json') -Raw | ConvertFrom-Json
+        if ($upgrade.status -ne 'PASS') { throw 'Missing upgrade evidence' }
+        $receipt.upgrade='PASS'
+    }
     $receipt.phase='native-ui'
     node (Join-Path $Repository 'desktop/tests/native_installed_personal_workspace.cjs')
     Check-Exit 'Installed Electron acceptance'

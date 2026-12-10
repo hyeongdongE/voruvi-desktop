@@ -1,4 +1,4 @@
-name: Private Windows installer acceptance
+name: Windows commercial QA
 on:
   push:
     branches:
@@ -8,7 +8,11 @@ permissions:
   contents: read
 jobs:
   installed-qa:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -30,13 +34,15 @@ jobs:
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'python-3.13.16-embed-amd64.zip'
           $out = Join-Path $env:RUNNER_TEMP 'voruvi-install-qa'
-          & ./desktop/tools/windows-install-qa.ps1 -Repository $env:GITHUB_WORKSPACE -PythonArchive $zip -Output $out -IsolatedWindowsRunner
+          $previous = Join-Path $env:RUNNER_TEMP 'Voruvi-47.7.exe'
+          Invoke-WebRequest -Uri 'https://github.com/hyeongdongE/voruvi-downloads/releases/download/v0.4.1-beta.47.7/Voruvi-Setup.exe' -OutFile $previous
+          & ./desktop/tools/windows-install-qa.ps1 -Repository $env:GITHUB_WORKSPACE -PythonArchive $zip -Output $out -IsolatedWindowsRunner -PreviousInstaller $previous
       - name: Print QA receipt
         if: always()
         shell: pwsh
         run: |
           $evidence = Join-Path $env:RUNNER_TEMP 'voruvi-install-qa/evidence'
-          foreach ($name in @('install-receipt.json','installed-ui-results.json')) {
+          foreach ($name in @('install-receipt.json','installed-ui-results.json','installed-upgrade-results.json')) {
             $file = Join-Path $evidence $name
             if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw }
           }
@@ -44,7 +50,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: installed-windows-qa
+          name: installed-windows-qa-${{ matrix.os }}
           retention-days: 7
           if-no-files-found: warn
           path: |
