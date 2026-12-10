@@ -14,6 +14,16 @@ try {
  $q=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd()))|ConvertFrom-Json
  $sha=[Security.Cryptography.SHA256]::Create()
  function Digest($p){([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($p)))).Replace('-','').ToLowerInvariant()}
+ # Only the OS-added SE_DACL_AUTO_INHERITED marker is tolerated on a regular
+ # file after replacement. Preserve ACE order, masks, SIDs, ACE flags, and
+ # DACL protection/auto-inherit-request flags exactly. No other transition.
+ function SameFileDacl($original,$actual){
+  if($original -ceq $actual){return $true}
+  if($original -cmatch '^D:((?:P|AR)*)(\(.+)$'){
+   return $actual -ceq ('D:'+$Matches[1]+'AI'+$Matches[2])
+  }
+  return $false
+ }
  function NoLinks($p){$at=[IO.Path]::GetFullPath($p);while($at){if(([IO.File]::GetAttributes($at)-band [IO.FileAttributes]::ReparsePoint)-ne 0){throw 'LINK'};$next=[IO.Path]::GetDirectoryName($at);if($next-eq $at){break};$at=$next}}
  NoLinks $q.source
  if((Digest $q.source)-ne $q.sha256){throw 'CONFLICT'}
@@ -39,16 +49,16 @@ try {
  $stage='REPLACED'; $detail='RESTORE_ACL'
  # ReplaceFile preserves the original DACL. Reapplying an already identical
  # descriptor can re-evaluate inherited rules and change ACL control flags.
- # Only restore if the actual descriptor differs; the exact check below
- # stays mandatory, including when restoration is attempted.
- if([IO.File]::GetAccessControl($q.source,$access).GetSecurityDescriptorSddlForm($access)-ne $acl){
+ # Restore only if the DACL differs beyond the narrowly defined OS marker.
+ # The same strict permission check is mandatory after any restoration.
+ if(-not (SameFileDacl $acl ([IO.File]::GetAccessControl($q.source,$access).GetSecurityDescriptorSddlForm($access)))){
   $restored=[Security.AccessControl.FileSecurity]::new();$restored.SetSecurityDescriptorSddlForm($acl,$access)
   [IO.File]::SetAccessControl($q.source,$restored)
  }
  $detail='VERIFY_BACKUP'
  if((Digest $q.backup)-ne $q.sha256){throw 'CONFLICT_AFTER_REPLACE'}
  $detail='VERIFY_ACL'
- if([IO.File]::GetAccessControl($q.source,$access).GetSecurityDescriptorSddlForm($access)-ne $acl){throw 'ACL_AFTER_REPLACE'}
+ if(-not (SameFileDacl $acl ([IO.File]::GetAccessControl($q.source,$access).GetSecurityDescriptorSddlForm($access)))){throw 'ACL_AFTER_REPLACE'}
  [Console]::Out.Write('SAVED')
 }catch{[Console]::Error.Write(('VORUVI_EDITOR_DIAG {0} {1} {2}' -f $stage,$detail,$_.Exception.HResult));if($_.Exception.Message-eq 'CONFLICT_AFTER_REPLACE'){[Console]::Out.Write('CONFLICT_SAVED')}elseif($stage-eq 'PREPARING' -and [IO.File]::Exists($q.temporary)){[Console]::Out.Write('DRAFT_RETAINED')}elseif($stage-eq 'PREPARING'){[Console]::Out.Write('NOT_SAVED')}else{[Console]::Out.Write('UNCONFIRMED')};exit 1}
 `;
