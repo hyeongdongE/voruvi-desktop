@@ -78,9 +78,13 @@ test('all-project attention opens the current failed check without running it',a
   assert.equal(await page.locator('#local-project').inputValue(),'p');
   assert.match(await page.getByTestId('local-details').innerText(),/fixture check failed/);
   await page.waitForFunction(()=>document.activeElement?.matches('[data-testid=workspace-check-status][data-check-state=FAIL]'));
-  assert.equal(await failed.evaluate(el=>el===document.activeElement),true);
+  const focusMatches=()=>{const node=document.activeElement;return !!node?.isConnected&&node.matches('[data-testid=workspace-check-status][data-check-state=FAIL]')&&node.textContent.includes('검사 실패');};
+  assert.equal(await page.evaluate(focusMatches),true);
   await page.waitForFunction(()=>__calls.some(c=>c.action==='local.snapshot'&&c.payload.freshnessOnly));
-  assert.equal(await failed.evaluate(el=>el===document.activeElement),true);
+  // A refresh replaces the element, not the semantic target. Check the
+  // currently connected node rather than a locator's pre-refresh handle.
+  await page.waitForFunction(focusMatches);
+  assert.equal(await page.evaluate(focusMatches),true);
   await page.getByTestId('workflow-message').fill('기존 요청 초안');
   await page.getByTestId('workflow-fix-draft').click();
   assert.match(await page.getByTestId('workflow-message').inputValue(),/^기존 요청 초안\n\n[\s\S]+Windows fixture check \(종료 코드 1\)/);

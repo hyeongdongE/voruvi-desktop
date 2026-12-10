@@ -49,7 +49,10 @@ test('follow-up focuses the same conversation and retains its draft without over
   const before=await page.locator('[data-action=local-conversation-select]').count();
   await page.locator('[data-action=workflow-follow-up]').click();
   assert.equal(await page.getByTestId('workflow-message').inputValue(),'My next question.');
-  assert.equal(await page.getByTestId('workflow-message').evaluate(n=>document.activeElement===n),true);
+  // The renderer replaces DOM nodes on refresh. Read the live focused node
+  // and the live composer atomically, not a locator-resolved detached node.
+  await page.waitForFunction(()=>document.activeElement===document.getElementById('workflow-message'));
+  assert.equal(await page.evaluate(()=>document.activeElement===document.getElementById('workflow-message')&&document.activeElement.isConnected),true);
   assert.equal(await page.locator('[data-action=local-conversation-select]').count(),before);
   assert.equal(await page.locator(`.workflow-process[data-disclosure="process-${p.id}"]`).evaluate(n=>n.open),false);
   assert.ok(await page.locator('[data-check-code=NOT_RUN], [data-process-check=NOT_RUN]').count());
