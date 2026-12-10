@@ -82,7 +82,8 @@ jobs:
       - name: Prepare long-path fixtures and pinned runtime
         shell: pwsh
         run: |
-          $fixture = Join-Path $env:RUNNER_TEMP 'voruvi-regression-fixtures'
+          $canonicalTemp = node -p "require('node:fs').realpathSync(require('node:os').tmpdir())"
+          $fixture = Join-Path $canonicalTemp 'voruvi-regression-fixtures'
           New-Item -ItemType Directory -Path $fixture | Out-Null
           "TEMP=$fixture" >> $env:GITHUB_ENV
           "TMP=$fixture" >> $env:GITHUB_ENV
