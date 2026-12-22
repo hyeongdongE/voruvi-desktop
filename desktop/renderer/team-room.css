@@ -47,3 +47,8 @@
 .vr-room header>div:first-child{flex:1}
 .vr-room header h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:640px){.vr-room .vr-member{grid-template-columns:36px 1fr}.vr-room .vr-member .vr-row{grid-column:2}}
+.vr-room nav button{padding-inline:10px}
+.vr-room [data-spec] .vr-grid{grid-template-columns:minmax(108px,34%) 1fr}
+.vr-room [data-spec] textarea{min-height:72px}
+.vr-room [data-list]{align-items:stretch}
+.vr-room .vr-stack>.vr-row:has([data-do=save]),.vr-room .vr-stack>.vr-row:has([data-do=propose]){position:sticky;bottom:-22px;background:var(--surface,#fff);border-top:1px solid var(--border,#ddd);padding:12px 0}

@@ -17,28 +17,56 @@ const sample=()=>({goal:'센서 연결이 끊겼을 때 오래된 수온을 현�
  contract:'status = FRESH | STALE | NO_DATA. 측정 후 600초부터 STALE, 이력이 없으면 NO_DATA.',why:'재전송된 과거 자료가 최신 수온을 덮어쓸 수 있다.',
  tasks:[{id:'API',who:'백엔드',scope:'서버에서 측정 시각으로 상태 판정',files:['src/status.ts'],done:'역순 수신 시 최신 측정값 유지',checks:'src/status.ts | + | measuredAt'},
  {id:'WEB',who:'프론트엔드',scope:'서버가 준 상태를 화면에 표시',files:['src/tank.tsx'],done:'측정 이력이 없을 때 0°C로 표시하지 않음',checks:'src/tank.tsx | + | NO_DATA'}]});
-function taskForm(t={}){
+const select=(name,label,items,current)=>'<label>'+esc(label)+'<select name="'+name+'">'+items.map(v=>'<option value="'+esc(v)+'" '+(current===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+function specRow(kind,r={}){
+ const api=kind==='apis';
+ return '<div class="vr-box" data-spec="'+kind+'"><div class="vr-row vr-between"><b>'+(api?tr('API 명세','API specification'):tr('요구사항','Requirement'))+'</b>'+button('removeSpec',tr('삭제','Remove'))+'</div>'+
+  input('id',tr('식별자','ID'),r.id,false,api?'API-1':'REQ-1',32)+
+  (api?'<div class="vr-grid">'+select('method',tr('메서드','Method'),['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'],r.method)+input('path',tr('경로','Path'),r.path,false,'/v1/sensors/{id}',220)+'</div>'+
+   input('request',tr('요청 값 · 인증 조건','Request and authentication'),r.request,true,tr('키와 토큰은 예시 값만 사용하세요.','Use placeholder credentials only.'),900)+
+   input('response',tr('응답 형식 · 오류 코드','Response and errors'),r.response,true,'200 OK / 404',900):
+   input('description',tr('필요한 기능과 사용자 행동','User story'),r.description,true,'',900)+input('acceptance',tr('인수 조건 · 성공과 실패 기준','Acceptance criteria'),r.acceptance,true,'',700))+'</div>';
+}
+function specifications(b){
+ return '<div class="vr-hero"><h3>'+tr('개발 전에 팀의 기준을 정하세요','Define your brief before development')+'</h3>'+
+  muted(tr('요구사항과 API를 각각 하나 이상 등록하세요. 먼저 명세만 승인한 뒤 작업을 추가해도 됩니다. 승인된 변경 사항은 AI 연결을 다시 확인한 뒤 적용됩니다.','Register at least one requirement and API. Assign tasks now or later. Review AI links after changes.'))+'</div>'+
+  ['requirements','apis'].map((kind,i)=>'<div class="vr-row vr-between"><h3>'+(i?tr('02　API 명세','02　API specifications'):tr('01　요구사항','01　Requirements'))+'</h3>'+
+   button('addSpec',i?tr('+ API 추가','+ Add API'):tr('+ 요구사항 추가','+ Add requirement'),false,kind)+'</div><div class="vr-grid" data-list="'+kind+'">'+
+   (b[kind]?.length?b[kind]:[{id:i?'API-1':'REQ-1'}]).map(r=>specRow(kind,r)).join('')+'</div>').join('')+
+   '<h3>'+tr('03　개발 방향과 규약','03　Direction and conventions')+'</h3>';
+}
+function specView(b){
+ if(!b.requirements)return '';
+ return '<div class="vr-grid"><div class="vr-box"><h3>'+tr('요구사항','Requirements')+'</h3>'+b.requirements.map(r=>'<div>'+tag(r.id)+' <b>'+esc(r.description)+'</b>'+muted(r.acceptance)+'</div>').join('')+'</div>'+
+  '<div class="vr-box"><h3>'+tr('API 명세','API specifications')+'</h3>'+b.apis.map(r=>detail(r.id+' · '+r.method+' '+r.path,muted(tr('요청','Request'))+pre(r.request)+muted(tr('응답','Response'))+pre(r.response))).join('')+'</div></div>';
+}
+function taskForm(t={},w,b){
+ const refs=w?'<div class="vr-grid">'+select('requirement',tr('요구사항','Requirement'),b.requirements.map(r=>r.id),t.requirement)+select('api',tr('API 명세','API specification'),b.apis.map(r=>r.id),t.api)+'</div>':'';
  return '<div class="vr-box" data-task><div class="vr-row vr-between"><h3>'+tr('담당 작업','Assignment')+'</h3>'+button('remove',tr('삭제','Remove'))+'</div><div class="vr-grid">'+
- input('id',tr('작업 ID','Task ID'),t.id,false,'API',32)+input('who',tr('담당자 · 역할','Owner · role'),t.who,false,'',80)+'</div>'+
+ input('id',tr('작업 ID','Task ID'),t.id,false,'API',32)+(w?select('who',tr('담당 팀원','Assignee'),w.people.map(p=>p.name),t.who):input('who',tr('담당자 · 역할','Owner · role'),t.who,false,'',80))+'</div>'+refs+
  input('scope',tr('개발 범위','Scope'),t.scope,true,'',500)+input('done',tr('완료 조건','Acceptance criteria'),t.done,true,'',800)+
  input('files',tr('담당 파일 · 한 줄에 한 경로','Files · one path per line'),t.files?.join('\n'),true,'src/status.ts',6000)+
  input('checks',tr('선택 검사 · 경로 | + 포함 또는 - 제외 | 문자열','Optional checks · file | + include or - exclude | literal'),t.checks,true,'src/status.ts | + | measuredAt',1500)+'</div>';
 }
-function editor(b,empty,owner){
+function editor(b,empty,owner,w){
  return '<div class="vr-stack"><div class="vr-row vr-between"><h3>'+tr('프로젝트 기준','Project brief')+'</h3>'+
- ((empty||!b.tasks?.length)?button('sample',tr('해수어항 예시 불러오기','Load aquarium example')):'')+'</div><div class="vr-grid">'+
+ ((empty||!b.requirements&&!b.tasks?.length)?button('sample',tr('해수어항 예시 불러오기','Load aquarium example')):'')+'</div>'+(w?specifications(b):'')+'<div class="vr-grid">'+
  input('goal',tr('목표와 개발 방향','Goal and direction'),b.goal,true,'',1200)+input('rules',tr('공통 개발 규약','Shared conventions'),b.rules,true,'',1800)+
- input('contract',tr('요구사항 · API 명세','Requirements · API contract'),b.contract,true,'',1800)+input('why',tr('결정 이유와 제약','Rationale and limits'),b.why,true,'',1000)+'</div>'+
- '<div class="vr-grid" data-tasks>'+(b.tasks?.length?b.tasks:[{}]).map(taskForm).join('')+'</div><div class="vr-row">'+button('add',tr('+ 작업 추가','+ Add task'))+'</div>'+
- (!empty?input('author',tr('제안자 이름 · 변경 제안 시에만 사용','Name for proposals only'),'',false,'',60):'')+
+ input('contract',w?tr('추가 합의 사항 · 선택','Additional agreements · optional'):tr('요구사항 · API 명세','Requirements · API contract'),b.contract,true,'',1800)+input('why',tr('결정 이유와 제약','Rationale and limits'),b.why,true,'',1000)+'</div>'+
+ (w?'<h3>'+tr('04　작업 배정','04　Assignments')+'</h3>':'')+'<div class="vr-grid" data-tasks>'+(b.tasks?.length?b.tasks:w?[]:[{}]).map(t=>taskForm(t,w,b)).join('')+'</div><div class="vr-row">'+button('add',tr('+ 작업 추가','+ Add task'))+'</div>'+
+ (!empty&&!w?input('author',tr('제안자 이름 · 변경 제안 시에만 사용','Name for proposals only'),'',false,'',60):'')+
  '<div class="vr-row">'+(empty?button('create',tr('이 PC에 팀 만들기','Create on this PC'),true):
  (owner?button('save',tr('기준 변경 승인','Approve revision'),true):'')+button('propose',tr('변경 제안','Propose changes'),!owner))+'</div></div>';
 }
 function field(container,name){return container.querySelector('[name="'+name+'"]').value.trim();}
 function takeBoard(section){
  const value={};for(const k of ['goal','rules','contract','why'])value[k]=field(section,k);
+ if(section.querySelector('[data-list]'))for(const kind of ['requirements','apis']){
+  value[kind]=[...section.querySelectorAll('[data-spec="'+kind+'"]')].map(n=>Object.fromEntries((kind==='apis'?['id','method','path','request','response']:['id','description','acceptance']).map(k=>[k,field(n,k)])));
+ }
  value.tasks=[...section.querySelectorAll('[data-task]')].map(node=>{
   const t={};for(const k of ['id','who','scope','done','checks'])t[k]=field(node,k);
+  if(value.requirements){t.requirement=field(node,'requirement');t.api=field(node,'api');}
   t.files=lines(field(node,'files'));return t;
  });return value;
 }
@@ -96,17 +124,23 @@ async function open(s,runtime,create){
   });
   return '<div class="vr-row vr-between"><h3>'+tr('이 PC의 AI 계정','Your AI accounts on this PC')+'</h3>'+button('providers',tr('연결 상태 확인','Check sign-in'))+'</div><div class="vr-grid">'+row.join('')+'</div>';
  }
+ function me(){return data.workspace?.people.find(p=>p.id===data.workspace.me)?.name;}
+ function activity(){
+  return '<h3>'+tr('팀원별 작업 기록','Contributions')+'</h3>'+muted(tr('본인이 공유한 최근 60건입니다. 커밋은 검사한 시점을 가리키며 작성자를 증명하지 않습니다.','Last 60 self-reports. A commit identifies the checked snapshot, not authorship.'))+
+   (data.reports.map(r=>'<div class="vr-box"><div class="vr-row">'+tag(r.who||'—')+tag(r.task)+tag(r.requirement)+tag(r.api)+muted(date(r.at))+'</div><h3>'+esc(r.work)+'</h3>'+muted(r.scope)+
+    muted('v'+r.version+' · '+r.head.slice(0,10)+' · '+(r.provider==='UNCONFIRMED'?tr('AI 요청 기록 없음','No linked request'):aiName(r.provider))+' · '+tr(({TEXT_PASS:'문자열 검사 통과',TEXT_FAIL:'문자열 검사 실패',NO_CHECKS:'검사 없음',MISSING_FILES:'파일 누락'})[r.result]||'미확인',r.result))+'</div>').join('')||muted(tr('공유한 내역이 없습니다. 코드 검사 후 기여 내용을 남겨 보세요.','Inspect code to share a contribution.')));
+ }
  function overview(){
   const b=data.board;
-  return '<div class="vr-box vr-tint"><div class="vr-row">'+tag('v'+data.version)+esc(data.owner?tr('승인자','Reviewer'):tr('팀원','Member'))+'</div><h3>'+esc(b.goal)+'</h3>'+muted(b.why)+'</div>'+
-   '<div class="vr-grid"><div class="vr-box"><h3>'+tr('공통 개발 규약','Conventions')+'</h3>'+pre(b.rules)+'</div><div class="vr-box"><h3>'+tr('요구사항 · API','Requirements · API')+'</h3>'+pre(b.contract)+'</div></div>'+
+  return '<div class="vr-box vr-tint"><div class="vr-row">'+tag('v'+data.version)+esc(data.owner?tr('승인자','Reviewer'):tr('팀원','Member'))+'</div><h3>'+esc(b.goal)+'</h3>'+muted(b.why)+'</div>'+specView(b)+
+   '<div class="vr-grid"><div class="vr-box"><h3>'+tr('공통 개발 규약','Conventions')+'</h3>'+pre(b.rules)+'</div><div class="vr-box"><h3>'+data.workspace?tr('추가 합의 사항','Additional agreements'):tr('요구사항 · API','Requirements · API')+'</h3>'+pre(b.contract)+'</div></div>'+
    '<div class="vr-row vr-between"><h3>'+tr('담당 작업','Assignments')+'</h3>'+muted(tr('최근 공유된 자체 보고 기준','Latest self-reported status'))+'</div><div class="vr-grid">'+data.tasks.map(t=>{
     const r=data.reports.find(r=>r.task===t.id),bindings=data.bindings.filter(a=>a.task===t.id);
-    return '<div class="vr-box"><div class="vr-row">'+tag(t.id)+'<b>'+esc(t.who)+'</b></div><h3>'+esc(t.scope)+'</h3>'+muted(t.done)+
+    return '<div class="vr-box"><div class="vr-row">'+tag(t.id)+'<b>'+esc(t.who)+'</b>'+(t.requirement?tag(t.requirement)+tag(t.api):'')+'</div><h3>'+esc(t.scope)+'</h3>'+muted(t.done)+
      (t.overlaps.length?warn(tr('담당 파일 중복 · ','Overlapping files · ')+t.overlaps.join(', ')):'')+
      (bindings.some(a=>a.stamp!==t.stamp)?warn(tr('연결된 세션의 기준 확인 필요','Linked session needs review')):muted(tr('연결 수 ','Linked here · ')+bindings.length))+
      (r?muted((['codex','claude'].includes(r.provider)?aiName(r.provider):tr('AI 미확인','Unconfirmed'))+' · '+tr(({TEXT_PASS:'문자열 검사 통과',TEXT_FAIL:'문자열 검사 실패',MISSING_FILES:'파일 누락',NO_CHECKS:'검사 없음'})[r.result]||'미확인',r.result)+' · '+r.head.slice(0,8)+' · '+date(r.at))+(r.stamp!==t.stamp?warn(tr('이전 기준으로 검사함','Based on older rules')):''):muted(tr('아직 공유된 검사 없음','No shared checks yet')))+
-     '<div class="vr-row">'+button('link',tr('AI 연결','Link AI'),true,t.id)+button('check',tr('검사','Inspect'),false,t.id)+'</div></div>';
+     '<div class="vr-row">'+(!data.workspace||t.who===me()?button('link',tr('AI 연결','Link AI'),true,t.id):'')+button('check',tr('검사','Inspect'),false,t.id)+'</div></div>';
    }).join('')+'</div>'+data.proposals.map(p=>'<div class="vr-box"><h3>'+tr('변경 제안 · ','Proposal · ')+esc(p.author)+' · v'+p.base+'</h3>'+diff(JSON.stringify(b,null,2),JSON.stringify(p.board,null,2))+detail(tr('제안 전문','Full proposal'),pre(JSON.stringify(p.board,null,2)))+
     (data.owner?'<div class="vr-row">'+(p.base===data.version?button('accept',tr('승인','Approve'),true,p.id):warn(tr('이전 버전','Outdated')))+button('reject',tr('반려','Reject'),false,p.id)+'</div>':'')+'</div>').join('')+
    '<div class="vr-box"><h3>'+tr('팀 동기화','Team sync')+'</h3>'+muted(tr('승인자 지문 · 참여 전에 팀원과 대조하세요.','Verify this reviewer fingerprint with the team before joining.'))+pre(data.pin)+
@@ -119,6 +153,7 @@ async function open(s,runtime,create){
    return '<div class="vr-box"><div class="vr-row vr-between"><b>'+esc(a.task+' · '+targetName(a.target))+'</b>'+button('unbind',tr('연결 해제','Unlink'),false,a.target)+'</div>'+
     (now?.stamp!==a.stamp?warn(tr('기준 변경 · 재연결 필요','Review changes and relink'))+diff(a.text,now?.text||''):muted(a.last?tr('최근 요청 접수 · ','Last request · ')+date(a.last):tr('연결됨 · 첫 요청 대기','Linked · waiting for a request')))+'</div>';
   }).join('');
+  if(data.workspace&&t.who!==me())return rows+muted(tr('자신에게 배정된 작업을 선택하세요.','Select a task assigned to you.'));
   return providers()+rows+'<div class="vr-box"><h3>'+tr('다음 요청에 포함할 내용','Context for subsequent requests')+'</h3>'+pre(t.text)+
    '<label>'+tr('연결할 대상','Link to')+'<select name="target">'+targets().map(v=>'<option value="'+esc(v.id)+'" '+(v.id===s.localSessionId?'selected':'')+'>'+esc(name(v))+'</option>').join('')+(data.workspace?'':'<option value="workflow">'+targetName('workflow')+'</option>')+'</select></label>'+
    muted(tr('선택한 대상의 이후 요청마다 위 내용을 함께 보냅니다. 공유 중이면 먼저 origin에 연결합니다. 예약과 자동 재시도에는 적용되지 않습니다.','Each new request to this target includes the preview. Shared rooms check origin first. Schedules and automatic retries are excluded.'))+
@@ -136,7 +171,7 @@ async function open(s,runtime,create){
     (e.missing?.length?warn(tr('읽을 수 없는 파일 · ','Unreadable files · ')+e.missing.join(', ')):'')+
     (e.workflow?detail(tr('연결된 작업의 검사 기록 · 당시 상태','Linked workflow · historical result'),pre(JSON.stringify(e.workflow,null,2))):'')+
     (e.symbols?.length?detail(tr('코드 위치','Declarations'),pre(e.symbols.map(x=>x.file+' · '+x.line+' · '+x.name).join('\n'))):'')+
-    pre(e.history||tr('담당 파일의 커밋 기록 없음','No commits for these paths'))+(e.current?'<div class="vr-row">'+button('report',tr('검사 요약 공유','Share summary'))+button('study',tr('면접 연습','Practice'),true,t.id)+'</div>':'')+'</div>':'');
+    pre(e.history||tr('담당 파일의 커밋 기록 없음','No commits for these paths'))+(e.current?(data.workspace&&t.who===me()?input('work',tr('내가 한 일과 확인한 결과','My contribution and result'),'',true,'',600):'')+'<div class="vr-row">'+(!data.workspace||t.who===me()?button('report',tr('검사 요약 공유','Share summary')):'')+button('study',tr('면접 연습','Practice'),true,t.id)+'</div>':'')+'</div>':'');
  }
  function study(t){
   const all=data.practice.filter(a=>a.task===t.id);
@@ -158,18 +193,18 @@ async function open(s,runtime,create){
   pending=null;notice.textContent=message;notice.className='';
   const ready=data&&!data.empty;
   $('[data-tools]').innerHTML=(ready?button('refresh',tr('새로고침','Refresh')):'')+button('close',tr('닫기','Close'));
-  const w=data?.workspace,hasTasks=!!data?.tasks?.length;
-  if(w&&!hasTasks&&!['people','edit'].includes(tab))tab='people';
+  const w=data?.workspace,hasTasks=!!data?.tasks?.length,hasBrief=!!data?.board?.requirements||hasTasks;
+  if(w&&!hasTasks&&!(hasBrief&&['overview','activity'].includes(tab))&&!['people','edit'].includes(tab))tab='people';
   $('h2').textContent=w?.name||tr('팀 워크스페이스','Team workspace');
-  const tabs=[...(w?[['people',tr('팀원 초대','Members')]]:[]),...(hasTasks?[['overview',tr('팀 현황','Overview')]]:[]),
-   ...((hasTasks||data?.owner)?[['edit',tr('공통 기준','Brief')]]:[]),
+  const tabs=[...(w?[['people',tr('팀원 초대','Members')]]:[]),...(hasBrief?[['overview',tr('팀 현황','Overview')]]:[]),
+   ...((hasBrief||data?.owner)?[['edit',tr('요구사항 · API','Requirements & APIs')]]:[]),...(w&&hasBrief?[['activity',tr('기여 기록','Contributions')]]:[]),
    ...(hasTasks?[['link',tr('내 AI 연결','My AI')],['check',tr('코드 검사','Checks')],['study',tr('면접 연습','Practice')]]:[])];
   $('nav').innerHTML=ready?tabs.map(([id,label])=>'<button data-do="tab" data-key="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join(''):'';
   $('footer').textContent=ready&&data.online?'origin / voruvi/team-v1　·　'+tr('최근 확인 ','Last sync ')+date(data.synced):tr('이 PC에만 저장','Local to this PC');
   if(!ready){area.innerHTML=welcome();return;}
   const t=task();selected=t?.id||'';
   const picker=['link','check','study'].includes(tab)?'<label>'+tr('담당 작업','Task')+'<select name="task">'+data.tasks.map(k=>'<option value="'+esc(k.id)+'" '+(k.id===t.id?'selected':'')+'>'+esc(k.id+' · '+k.who+' · '+k.scope)+'</option>').join('')+'</select></label>':'';
-  area.innerHTML='<div class="vr-stack">'+picker+({people,overview,edit:()=>editor(editDraft||data.board,false,data.owner),link:()=>links(t),check:()=>checks(t),study:()=>study(t)})[tab]()+'</div>';
+  area.innerHTML='<div class="vr-stack">'+picker+({people,overview,activity,edit:()=>editor(editDraft||data.board,false,data.owner,w),link:()=>links(t),check:()=>checks(t),study:()=>study(t)})[tab]()+'</div>';
   area.scrollTop=0;
  }
  function confirmStep(title,body,run){
@@ -189,7 +224,7 @@ async function open(s,runtime,create){
   if(op==='tab'||['link','check','study'].includes(op)){
    if(pending)cancel();
    if(tab==='edit')editDraft=takeBoard(area);
-   if(op!=='tab'){selected=key;tab=op;}else tab=key;
+   if(op!=='tab'){selected=key;tab=op;}else {tab=key;if(tab==='link'&&data.workspace)selected=data.tasks.find(t=>t.who===me())?.id;}
    attemptId='';data=await call('read');paint();return;
   }
   if(op==='providers'){
@@ -201,8 +236,22 @@ async function open(s,runtime,create){
    await runtime.call('local.clipboard.write',{text:code},()=>false);
    notice.textContent=tr('초대 코드를 복사했습니다. 해당 팀원에게만 전달하세요.','Copied. Send this invitation only to its recipient.');return;
   }
-  if(op==='sample'){editDraft=sample();paint();return;}
-  if(op==='add'){if(area.querySelectorAll('[data-task]').length<20)$('[data-tasks]').insertAdjacentHTML('beforeend',taskForm());return;}
+  if(op==='sample'){
+   editDraft=sample();
+   if(data.workspace){
+    editDraft.requirements=[{id:'REQ-1',description:editDraft.goal,acceptance:'측정 후 600초가 되면 오래된 값으로 표시한다.'}];
+    editDraft.apis=[{id:'API-1',method:'GET',path:'/v1/sensors/{id}',request:'id · 센서 식별자',response:'200 · '+editDraft.contract+' 404 · 센서 없음'}];
+    editDraft.tasks.forEach((t,i)=>Object.assign(t,{requirement:'REQ-1',api:'API-1',who:(data.workspace.people[i]||data.workspace.people[0]).name}));
+   }
+   paint();return;
+  }
+  if(op==='addSpec'){
+   const list=$('[data-list="'+key+'"]'),used=Array.from(list.querySelectorAll('[name=id]'),n=>n.value);
+   let i=1,prefix=key==='apis'?'API-':'REQ-';while(used.includes(prefix+i))i++;
+   if(used.length<50){list.insertAdjacentHTML('beforeend',specRow(key,{id:prefix+i}));list.lastElementChild.querySelector('input').focus();refreshRefs();}return;
+  }
+  if(op==='removeSpec'){node.closest('[data-spec]').remove();refreshRefs();return;}
+  if(op==='add'){if(area.querySelectorAll('[data-task]').length<20)$('[data-tasks]').insertAdjacentHTML('beforeend',taskForm({},data.workspace,takeBoard(area)));return;}
   if(op==='remove'){node.closest('[data-task]').remove();return;}
   if(op==='attempt'){attemptId=key;paint();return;}
   if(op==='codex'||op==='claude'){
@@ -214,7 +263,7 @@ async function open(s,runtime,create){
    data=await call(which,args);
    if(['create','connect','save','propose','accept','reject'].includes(which)){tab='overview';editDraft=null;}
    if(['workspace','redeem','publish','invite','cancelInvite'].includes(which)&&data.workspace)tab='people';
-   if(which==='bind'&&data.workspace)tab='people';
+   if(which==='bind'&&data.workspace)tab='people';if(which==='contribute')tab='activity';
    if(which==='learn')attemptId=data.practice[0].id;
    paint(tr('반영했습니다.','Updated.'));
   }
@@ -234,7 +283,7 @@ async function open(s,runtime,create){
      confirmStep(tr('이 워크스페이스에 참여할까요?','Join this workspace?'),pre(v.name+' · '+tr('팀장 ','Lead ')+v.lead+'\n'+tr('내 이름 ','Your name ')+v.display)+muted(tr('참여 여부와 연결한 AI 종류, 작업 이름이 저장소에 공유됩니다.','Your membership, linked providers and task names are shared in the repository.')),()=>run('redeem',{remote,code}));
     });
    }
-   if(op==='publish'&&data.workspace)return confirmStep(tr('팀 기록을 이 저장소에 공유할까요?','Publish team records here?'),info+pre(data.workspace.name+' · '+data.workspace.people[0].name)+muted(tr('저장소에 접근할 수 있는 모든 사람이 팀 기록과 변경 이력을 읽을 수 있습니다.','Everyone with repository access can read the team records and their history.'))+(data.tasks.length?pre(JSON.stringify(data.board,null,2)):''),()=>run('publish',{remote}));
+   if(op==='publish'&&data.workspace)return confirmStep(tr('팀 기록을 이 저장소에 공유할까요?','Publish team records here?'),info+pre(data.workspace.name+' · '+data.workspace.people[0].name)+muted(tr('저장소에 접근할 수 있는 모든 사람이 팀 기록과 변경 이력을 읽을 수 있습니다.','Everyone with repository access can read the team records and their history.'))+(data.board.requirements?pre(JSON.stringify({board:data.board,reports:data.reports,proposals:data.proposals},null,2)):''),()=>run('publish',{remote}));
    if(op==='publish')return confirmStep(tr('팀 기준과 제안, 검사 요약을 이 저장소에 공유합니다.','Share the brief, proposals and check summaries here.'),info+pre(JSON.stringify({board:data.board,proposals:data.proposals,reports:data.reports},null,2)),()=>run('publish',{remote}));
    return confirmStep(tr('팀 기록 가져오기','Fetch team record'),info,async()=>{
     const {pin,goal}=await call('join',{remote});
@@ -242,11 +291,15 @@ async function open(s,runtime,create){
    });
   }
   if(['create','save','propose'].includes(op)){
-   body.board=takeBoard(area);if(op==='propose')body.author=field(area,'author');
+   body.board=takeBoard(area);if(op==='propose')body.author=me()||field(area,'author');
   }
   if(['accept','reject'].includes(op))body.id=key;
   if(['bind','inspect','report','learn','answer'].includes(op))body.task=t.id;
   if(op==='bind'){body.target=field(area,'target');body.stamp=t.stamp;}
+  if(op==='report'&&data.workspace){
+   const work=field(area,'work');
+   return confirmStep(tr('기여 내용과 검사 결과를 공유할까요?','Share your contribution and check result?'),pre([me(),t.id,t.requirement,t.api,t.evidence.head,work].join('\n'))+muted(tr('연결한 AI 종류와 검사 시각이 포함됩니다.','Includes provider and inspection time.')),()=>run('contribute',{task:t.id,work}));
+  }
   if(op==='unbind')body.target=key;
   if(op==='learn'){body.head=t.evidence.head;for(const k of ['role','decision','alternative','proof'])body[k]=field(area,k);}
   if(op==='answer'){body.attempt=key;body.text=field(area,'answer');}
@@ -269,7 +322,19 @@ async function open(s,runtime,create){
  d.addEventListener('click',e=>{e.stopPropagation();const node=e.target.closest('[data-do]');if(node)guard(()=>action(node.dataset.do,node.dataset.key,node));});
  d.addEventListener('keydown',e=>e.stopPropagation());
  d.addEventListener('input',e=>e.stopPropagation());
- d.addEventListener('change',e=>{e.stopPropagation();if(e.target.name==='task'){selected=e.target.value;attemptId='';paint();}});
+ function refreshRefs(){
+  if(!data.workspace)return;
+  const b=takeBoard(area);
+  for(const k of ['requirement','api']){
+   const ids=b[k==='api'?'apis':'requirements'].map(r=>r.id);
+   for(const el of area.querySelectorAll('select[name="'+k+'"]')){
+    const value=el.value;
+    el.replaceChildren(...ids.map(id=>new Option(id,id)));
+    if(value)el.value=value;
+   }
+  }
+ }
+ d.addEventListener('change',e=>{e.stopPropagation();if(e.target.closest('[data-spec]')&&e.target.name==='id')refreshRefs();if(e.target.name==='task'){selected=e.target.value;attemptId='';paint();}});
  $('[data-tools]').innerHTML=button('close',tr('닫기','Close'));
  await guard(async()=>{data=await call('read');if(data.workspace)tab='people';paint();});
 }

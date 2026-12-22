@@ -135,13 +135,29 @@ test('workspace before tasks, per-person invitations, isolated identities, real 
  assert.ok(!b.state.workspace.people.some(p=>p.code));
  await c.call('redeem',{remote:c.remote,code:cSlot.code});
  await a.call('refresh');assert.equal(a.state.workspace.people.filter(p=>p.joined).length,3);
- await a.call('save',{board});
+ await assert.rejects(a.call('save',{board}),/요구사항/);
+ await assert.rejects(a.send(()=>assert.fail()),/요구사항/);
+ const specs={...board,requirements:[{id:'R1',description:'정확한 수온',acceptance:'오래된 값 구분'}],
+  apis:[{id:'A1',method:'GET',path:'/status',request:'id',response:'200 FRESH or STALE'}],
+  tasks:board.tasks.map((t,i)=>({...t,who:i?'민지':'형동',requirement:'R1',api:'A1'}))};
+ await assert.rejects(a.call('save',{board:{...specs,apis:[]}}),/API/);
+ await a.call('save',{board:{...specs,tasks:[]}});
+ await assert.rejects(a.send(()=>assert.fail()),/연결/);
+ await a.call('save',{board:specs});
+ await assert.rejects(a.bind(1),/배정/);
+ await assert.rejects(a.call('save',{board:{...specs,apis:[{...specs.apis[0],id:'new'}]}}),/연결한/);
  await assert.rejects(a.bind(0,'workflow'));
  await a.bind(0);await b.call('refresh');await b.bind(1);await a.call('refresh');
  const links=a.state.workspace.people.map(p=>p.links.map(l=>l.provider));
  assert.deepEqual(links,[['codex'],['claude'],[]]);
  await b.send(p=>{assert.match(p.text,/UTC only/);assert.doesNotMatch(p.text,/민지|준호|VOR1-/);});
- await a.call('save',{board:{...board,goal:'수정'}});await assert.rejects(b.send(()=>assert.fail()),/변경/);
+ await b.call('inspect',{task:'web'});
+ await assert.rejects(b.call('report',{task:'web'}));
+ await b.call('contribute',{task:'web',work:'수온 상태 표시 및 경계값 검사'});
+ await a.call('refresh');assert.equal(a.state.reports[0].who,'민지');assert.equal(a.state.reports[0].api,'A1');
+ const more={...specs,requirements:[...specs.requirements,{...specs.requirements[0],id:'R2'}],apis:[...specs.apis,{...specs.apis[0],id:'A2',path:'/v2'}]};
+ await b.call('propose',{author:'fake',board:more});await a.call('refresh');
+ assert.equal(a.state.proposals[0].author,'민지');await a.call('accept',{id:a.state.proposals[0].id});await assert.rejects(b.send(()=>assert.fail()),/변경/);
  await b.call('refresh');await b.call('unbind',{target:'one'});await a.call('refresh');
  assert.equal(a.state.workspace.people[1].links.length,0);
  const raw=await git(remote,['show','refs/heads/voruvi/team-v1:team.json']);

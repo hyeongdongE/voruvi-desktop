@@ -19,7 +19,11 @@ await page.evaluate(()=>{const old=aiSupervisor.invoke;aiSupervisor.invoke=async
 const click=async(op,key='')=>{await page.locator('[data-do="'+op+'"]'+(key?'[data-key="'+key+'"]':'')).first().click();await page.waitForFunction(()=>!document.querySelector('.vr-room section')?.inert)};
 await page.getByTestId('local-room-open').click();
 await page.fill('[name=lead]','팀장');await click('workspace');
-await click('tab','edit');await click('sample');await click('save');await click('confirm');
+await click('tab','edit');await click('sample');
+await click('addSpec','requirements');await page.locator('[name=description]').last().fill('두 번째 기능');await page.locator('[name=acceptance]').last().fill('인수 조건');
+await click('addSpec','apis');await page.locator('[name=path]').last().fill('/v2');await page.locator('[name=request]').last().fill('id');await page.locator('[name=response]').last().fill('200');
+await page.locator('select[name=api]').first().selectOption('API-2');
+await click('save');await click('confirm');
 await page.getByText('팀 동기화').waitFor();
 await click('link','API');await click('bind');await click('tab','check');await click('inspect');await click('study','API');
 for(const name of ['role','decision','alternative','proof'])await page.fill('[name="'+name+'"]','Test personal record');
@@ -59,6 +63,6 @@ test('two Korean workspace views invite, join, share provider labels and keep cr
  await b.click('refresh');await b.click('tab','link');
  await b.page.locator('[name=target]').selectOption('a');await b.click('bind');
  await a.click('refresh');await a.click('tab','people');
- await a.page.locator('.vr-member').filter({hasText:'개발자'}).getByText('API · Claude Code').waitFor();
+ await a.page.locator('.vr-member').filter({hasText:'개발자'}).getByText('WEB · Claude Code').waitFor();
  assert.equal(await a.page.locator('.vr-room').innerText().then(text=>text.includes(code)),false);
 });

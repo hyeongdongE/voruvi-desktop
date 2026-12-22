@@ -37,6 +37,22 @@ async function getState(projectId){const s=await invoke('local.snapshot'),k=awai
   const after=await getState(projectId);
   assert.equal(after.project.id,before.project.id);assert.equal(after.project.path,before.project.path);
   for(const key of ['sessions','knowledge','draft','preferences','fileSha'])assert.deepEqual(after[key],before[key],key+' not preserved');
+  await page.getByTestId('local-room-open').click();
+  const room=page.locator('.vr-room');
+  const click=async(op,key='')=>{
+   await room.locator('[data-do="'+op+'"]'+(key?'[data-key="'+key+'"]':'')).first().click({timeout:10000});
+   await page.waitForFunction(()=>!document.querySelector('.vr-room section')?.inert);
+  };
+  await room.locator('[name=lead]').fill('검증팀');
+  await click('workspace');await click('tab','edit');await click('sample');
+  await click('save');await click('confirm');
+  await room.locator('[data-do=link]').first().waitFor({timeout:10000});
+  await click('link','API');await click('bind');
+  const checked=await invoke('local.room',{op:'read',body:{},projectId,revision:''});
+  assert.equal(checked.bindings.length,1);
+  assert.equal(checked.board.requirements[0].id,'REQ-1');assert.equal(checked.board.apis[0].method,'GET');
+  await page.screenshot({path:path.join(out,'installed-team.png')});
+  await click('close');console.log('PASS installed team workspace, requirements, API and session binding. No AI calls.');
   await page.locator('[data-action=local-personal-open]').first().click();await page.getByTestId('personal-workspace').waitFor();
   const personal=await invoke('personal.list');assert.deepEqual(personal.works,[]);assert.deepEqual(personal.knowledge,[]);
   const layout=[];
