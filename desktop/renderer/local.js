@@ -127,7 +127,7 @@
   const personal=root.SupervisorPersonalWorkspace?.wire(s,runtime,render,onNavigate);
   const handlers={
    ...personal?.handlers,
-   'local-room-open':()=>root.VoruviRoom.open(s,runtime,create),
+   'local-room-open':()=>root.VoruviRoom.open(s,runtime,create,id=>handlers['local-session-select']({dataset:{value:id}})),
    'local-artifact-open':()=>{onNavigate();s.route='artifact-check';s.localRailOpen=false;render(s);},
    'local-artifact-pick':async()=>{const info=s.artifactCheck||(s.artifactCheck={});if(info.busy)return;info.busy=true;info.error=null;info.exportMessage=null;render(s);try{const value=await runtime.call('artifact.pick',{},()=>false);if(!value?.canceled){info.result=value;}}catch(error){info.result=null;info.error=root.SupervisorI18n?.text('파일을 확인하지 못했어요. 형식과 크기, 파일이 변경되지 않았는지 확인해 주세요.')||'Unable to inspect the file.';}finally{info.busy=false;render(s);}},
    'local-artifact-export':async()=>{const info=s.artifactCheck,report=info?.result;if(!report||info.busy||info.exporting)return;info.exporting=true;info.exportMessage=null;render(s);try{const value=await runtime.call('artifact.export',{sha256:report.sha256,inspectedAt:report.inspectedAt},()=>false);if(info.result===report)info.exportMessage=value.saved?'검사 기록을 저장했어요.':'저장을 취소했어요.';}catch{if(info.result===report)info.exportMessage='저장하지 못했어요. 새로운 파일 이름으로 다시 시도하세요.';}finally{info.exporting=false;render(s);}},

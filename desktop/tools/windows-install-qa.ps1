@@ -112,6 +112,13 @@ try {
     Check-Exit 'Installed Electron acceptance'
     $ui = Get-Content -LiteralPath (Join-Path $evidence 'installed-ui-results.json') -Raw | ConvertFrom-Json
     if ($ui.status -ne 'PASS') { throw 'Missing successful UI evidence.' }
+    $receipt.phase='installed-team'
+    node (Join-Path $Repository 'desktop/tests/native_installed_team.cjs')
+    Check-Exit 'Installed six-profile workflow'
+    $team=Get-Content -LiteralPath (Join-Path $evidence 'installed-team-results.json') -Raw | ConvertFrom-Json
+    if ($team.status -ne 'PASS_WORKSPACE_ONLY' -or $team.profiles -ne 6 -or $team.interviews -ne 6 -or !$team.sharedSummaryChecked) { throw 'Missing six-profile evidence' }
+    $receipt.teamProfiles=$team.profiles
+    $receipt.teamInterviews=$team.interviews
     $receipt.phase='uninstall'
     $uninstaller = Join-Path $install 'Uninstall Voruvi.exe'
     $proc = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden

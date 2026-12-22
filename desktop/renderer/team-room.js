@@ -74,7 +74,7 @@ function diff(old,next){
  const a=old.split('\n'),b=next.split('\n');
  return pre([...a.filter(x=>!b.includes(x)).map(x=>'− '+x),...b.filter(x=>!a.includes(x)).map(x=>'+ '+x)].join('\n'));
 }
-async function open(s,runtime,create){
+async function open(s,runtime,create,selectChat){
  const projectId=s.localProjectId,project=s.local.projects.find(p=>p.id===projectId);
  if(!project||document.querySelector('.vr-room'))return;
  const d=document.createElement('dialog');d.className='vr-room';d.setAttribute('aria-label',tr('팀 워크스페이스','Team workspace'));
@@ -117,8 +117,8 @@ async function open(s,runtime,create){
  function providers(){
   const row=['codex','claude'].map(provider=>{
    const p=s.local.providers?.find(v=>v.provider===provider);
-   const ready=p?.available&&p.authenticated;
-   const status=!p?tr('상태 확인 필요','Check status'):!p.available?tr('설치 필요','Install CLI'):!p.authenticated?tr('로그인 필요','Sign in'):tr('사용 가능','Ready');
+   const ready=p?.available&&p.authenticated&&p.hostSupported!==false;
+   const status=!p?tr('상태 확인 필요','Check status'):!p.available?tr('설치 필요','Install CLI'):!p.authenticated?tr('로그인 필요','Sign in'):!ready?tr('업데이트 필요','Update CLI'):tr('사용 가능','Ready');
    return '<div class="vr-box"><div class="vr-row vr-between"><h3>'+aiName(provider)+'</h3>'+tag(status)+'</div>'+
     (ready?button(provider,tr('새 대화 만들기','New chat')):muted(tr('이 PC에서 설치와 로그인을 확인하세요.','Check installation and sign-in on this PC.'))+pre(provider==='codex'?'codex login':'claude auth login'))+'</div>';
   });
@@ -145,12 +145,12 @@ async function open(s,runtime,create){
     (data.owner?'<div class="vr-row">'+(p.base===data.version?button('accept',tr('승인','Approve'),true,p.id):warn(tr('이전 버전','Outdated')))+button('reject',tr('반려','Reject'),false,p.id)+'</div>':'')+'</div>').join('')+
    '<div class="vr-box"><h3>'+tr('팀 동기화','Team sync')+'</h3>'+muted(tr('승인자 지문 · 참여 전에 팀원과 대조하세요.','Verify this reviewer fingerprint with the team before joining.'))+pre(data.pin)+
    (data.online?muted('origin / voruvi/team-v1 · '+date(data.synced)):button('publish',tr('Git으로 팀 기준 공유','Publish through Git')))+
-   muted(tr('공유 대상은 기준, 제안, 검사 요약입니다. 답변과 개인 대화는 공유하지 않습니다.','Only the brief, proposals and check summaries are shared. Your answers and conversations stay private.'))+'</div>';
+   muted(tr('팀원 목록과 기준, 제안, 검사 요약, 기여 기록은 저장소에서 볼 수 있습니다. 개인 대화와 면접 답변은 공유되지 않습니다.','The roster, brief, proposals, checks and contributions are visible in Git. Conversations and interview answers stay private.'))+'</div>';
  }
  function links(t){
   const rows=data.bindings.map(a=>{
    const now=data.tasks.find(k=>k.id===a.task);
-   return '<div class="vr-box"><div class="vr-row vr-between"><b>'+esc(a.task+' · '+targetName(a.target))+'</b>'+button('unbind',tr('연결 해제','Unlink'),false,a.target)+'</div>'+
+   return '<div class="vr-box"><div class="vr-row vr-between"><b>'+esc(a.task+' · '+targetName(a.target))+'</b>'+'<div class="vr-row">'+(targets().some(v=>v.id===a.target)&&now?.stamp===a.stamp?button('chat',tr('대화 열기','Open chat'),true,a.target):'')+button('unbind',tr('연결 해제','Unlink'),false,a.target)+'</div>'+'</div>'+
     (now?.stamp!==a.stamp?warn(tr('기준 변경 · 재연결 필요','Review changes and relink'))+diff(a.text,now?.text||''):muted(a.last?tr('최근 요청 접수 · ','Last request · ')+date(a.last):tr('연결됨 · 첫 요청 대기','Linked · waiting for a request')))+'</div>';
   }).join('');
   if(data.workspace&&t.who!==me())return rows+muted(tr('자신에게 배정된 작업을 선택하세요.','Select a task assigned to you.'));
@@ -158,7 +158,7 @@ async function open(s,runtime,create){
    '<label>'+tr('연결할 대상','Link to')+'<select name="target">'+targets().map(v=>'<option value="'+esc(v.id)+'" '+(v.id===s.localSessionId?'selected':'')+'>'+esc(name(v))+'</option>').join('')+(data.workspace?'':'<option value="workflow">'+targetName('workflow')+'</option>')+'</select></label>'+
    muted(tr('선택한 대상의 이후 요청마다 위 내용을 함께 보냅니다. 공유 중이면 먼저 origin에 연결합니다. 예약과 자동 재시도에는 적용되지 않습니다.','Each new request to this target includes the preview. Shared rooms check origin first. Schedules and automatic retries are excluded.'))+
    (data.workspace?muted(tr('연결하거나 해제하면 담당 작업과 AI 종류가 팀원 목록에 반영됩니다. 대화 내용은 공유하지 않습니다.','Link changes share the task and provider in the roster. Chat contents stay private.')):'')+
-   (targets().length||!data.workspace?button('bind',tr('확인 후 연결','Confirm link'),true):muted(tr('먼저 위에서 새 대화를 만들어 주세요.','Create a chat above to get started.')))+'</div>';
+   (targets().length||!data.workspace?button('bind',tr('담당 작업에 연결','Link to task'),true):muted(tr('먼저 위에서 새 대화를 만들어 주세요.','Create a chat above to get started.')))+'</div>';
  }
  function checks(t){
   const e=t.evidence;
@@ -227,6 +227,11 @@ async function open(s,runtime,create){
    if(op!=='tab'){selected=key;tab=op;}else {tab=key;if(tab==='link'&&data.workspace)selected=data.tasks.find(t=>t.who===me())?.id;}
    attemptId='';data=await call('read');paint();return;
   }
+  if(op==='chat'){
+   if(!targets().some(v=>v.id===key))throw Error(tr('해당 프로젝트에서 대화를 다시 선택하세요.','Select a conversation in this project.'));
+   await selectChat(key);d.close();return;
+  }
+  if(op==='refresh'&&tab==='edit')editDraft=takeBoard(area);
   if(op==='providers'){
    const fresh=await runtime.call('local.providers',{},()=>false);s.local.providers=fresh.providers;paint();return;
   }
@@ -251,7 +256,15 @@ async function open(s,runtime,create){
    if(used.length<50){list.insertAdjacentHTML('beforeend',specRow(key,{id:prefix+i}));list.lastElementChild.querySelector('input').focus();refreshRefs();}return;
   }
   if(op==='removeSpec'){node.closest('[data-spec]').remove();refreshRefs();return;}
-  if(op==='add'){if(area.querySelectorAll('[data-task]').length<20)$('[data-tasks]').insertAdjacentHTML('beforeend',taskForm({},data.workspace,takeBoard(area)));return;}
+  if(op==='add'){
+   const b=takeBoard(area);
+   if(data.workspace&&(!b.requirements.length||!b.apis.length))throw Error(tr('요구사항과 API 명세를 먼저 추가하세요.','Add a requirement and API first.'));
+   if(area.querySelectorAll('[data-task]').length<20){
+    $('[data-tasks]').insertAdjacentHTML('beforeend',taskForm({},data.workspace,b));
+    $('[data-tasks]').lastElementChild.querySelector('input').focus();
+   }
+   return;
+  }
   if(op==='remove'){node.closest('[data-task]').remove();return;}
   if(op==='attempt'){attemptId=key;paint();return;}
   if(op==='codex'||op==='claude'){
@@ -263,9 +276,9 @@ async function open(s,runtime,create){
    data=await call(which,args);
    if(['create','connect','save','propose','accept','reject'].includes(which)){tab='overview';editDraft=null;}
    if(['workspace','redeem','publish','invite','cancelInvite'].includes(which)&&data.workspace)tab='people';
-   if(which==='bind'&&data.workspace)tab='people';if(which==='contribute')tab='activity';
+   if(which==='bind'&&data.workspace)tab='link';if(which==='contribute')tab='activity';
    if(which==='learn')attemptId=data.practice[0].id;
-   paint(tr('반영했습니다.','Updated.'));
+   paint(which==='bind'?tr('연결했습니다. 대화 열기를 누르면 담당 작업을 시작할 수 있습니다.','Linked. Open the chat to begin.'):tr('반영했습니다.','Updated.'));
   }
   if(op==='workspace')return run(op,{name:field(area,'workspaceName'),lead:field(area,'lead')});
   if(op==='invite'){
@@ -291,7 +304,16 @@ async function open(s,runtime,create){
    });
   }
   if(['create','save','propose'].includes(op)){
-   body.board=takeBoard(area);if(op==='propose')body.author=me()||field(area,'author');
+   body.board=takeBoard(area);
+   if(data.workspace){
+    if(!body.board.requirements.length||!body.board.apis.length)throw Error(tr('요구사항과 API 명세가 각각 하나 이상 필요합니다.','Add at least one requirement and API.'));
+    const missing=[...area.querySelectorAll('input,textarea,select')].find(n=>!['checks','contract'].includes(n.name)&&!n.value.trim());
+    if(missing){
+     const message=tr('필수 항목을 입력하세요 · ','Required field · ')+missing.closest('label').firstChild.textContent;
+     area.inert=false;missing.focus();throw Error(message);
+    }
+   }
+   if(op==='propose')body.author=me()||field(area,'author');
   }
   if(['accept','reject'].includes(op))body.id=key;
   if(['bind','inspect','report','learn','answer'].includes(op))body.task=t.id;
