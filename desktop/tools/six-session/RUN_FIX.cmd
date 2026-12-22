@@ -40,7 +40,7 @@ echo Only synthetic prompts. No automatic upload. Do not start this twice.
  "Set-Location -LiteralPath $work; $env:VORUVI_INSTALLED_EXE=$exe; $env:ELECTRON_RUN_AS_NODE='1'; $startTime=Get-Date;" ^
  "Write-Host 'Confirmed QA installation. Checking the built-in runtime...';" ^
  "& $exe -p 'process.versions.node' | Out-Host; if($LASTEXITCODE -ne 0){throw 'Voruvi runtime check failed.'};" ^
- "Write-Host 'Result directory:' $work; & $exe $runner $exe | Out-Host; $rc=$LASTEXITCODE;" ^
+ "Write-Host 'Result directory:' $work; $env:ELECTRON_NO_ASAR='1'; & $exe -e 'process.noAsar=true;delete process.env.ELECTRON_NO_ASAR;require(''node:module'').runMain()' $runner $exe | Out-Host; $rc=$LASTEXITCODE;" ^
  "$report=Get-ChildItem -LiteralPath $work -Filter 'Voruvi-result-*.json' -File | Where-Object {$_.LastWriteTime -ge $startTime} | Sort-Object LastWriteTime -Descending | Select-Object -First 1;" ^
  "if($report -and !$env:VQ_CI){Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('/select,'+[char]34+$report.FullName+[char]34)}; exit $rc"
 set "VQ_EXIT=%ERRORLEVEL%"
