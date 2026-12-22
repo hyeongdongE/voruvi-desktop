@@ -90,3 +90,30 @@ test('private interview anchored to immutable evidence with feedback, retry and 
  await git(a.cwd,['commit','-am','Regress']);await a.call('inspect',{task:'api'});
  assert.equal(a.state.tasks[0].evidence.rows[0].pass,false);
 });
+test('recorded workflow facts and tracked symbols stay separate from literal results',async t=>{
+ const {a}=await setup(t);
+ await fs.writeFile(path.join(a.cwd,'api.js'),'export function measuredAt() { return 0; }');
+ await git(a.cwd,['commit','-am','Add reading function']);
+ await a.bind(0,'workflow');
+ await a.send(()=>({id:'run1'}),true);
+ a.host.view=()=>({plans:[{projectId:'A',id:'run1',version:1}],outcomes:{
+  run1:{projectId:'A',execution:{completion:'FAILED',verification:'FAIL',changeScope:'UNKNOWN'}}}});
+ await a.call('inspect',{task:'api'});const e=a.state.tasks[0].evidence;
+ assert.equal(e.rows[0].pass,true);assert.equal(e.workflow.completion,'FAILED');
+ assert.deepEqual(e.symbols,[{file:'api.js',name:'measuredAt',line:1}]);
+ await a.call('learn',{task:'api',head:e.head,role:'API',decision:'UTC',alternative:'offsets',proof:'unit tests'});
+ await a.call('answer',{task:'api',attempt:a.state.practice[0].id,text:'trade-off'});
+ assert.match(a.state.practice[0].question,/measuredAt/);
+ assert.equal(a.state.practice[0].workflow.verification,'FAIL');
+});
+test('an unpublished execution cannot bypass changed rules or let a foreign session bind',async t=>{
+ const {a}=await setup(t);await a.bind(1);
+ await assert.rejects(a.bind(1,'foreign-session'));
+ await a.call('save',{board:{...board,rules:'new policy'}});
+ let calls=0;
+ await assert.rejects(a.send(()=>calls++));
+ assert.equal(calls,0);
+ await a.bind(1);
+ await a.send(p=>{assert.match(p.text,/new policy/);calls++;});
+ assert.equal(calls,1);
+});

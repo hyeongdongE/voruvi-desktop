@@ -77,10 +77,12 @@ function current(e,s,t,code){
 }
 function startPractice(s,t,body,e){
  const {role,decision,alternative,proof}=body;
+ check(!e.missing?.length,'담당 파일을 읽을 수 없습니다. 경로와 파일 크기를 확인하세요.');
  const b=active(s).board;
- const source=t.files.find(f=>e.history.split('\n').includes(f))||t.files[0];
+ const symbol=e.symbols?.[0];
+ const source=symbol?.file||t.files.find(f=>e.history.split('\n').includes(f))||t.files[0];
  return {id:crypto.randomUUID(),task:t.id,head:e.head,at:time(),stamp:e.stamp,version:active(s).version,
-  role,decision,alternative,proof,source,history:e.history,checks:e.rows,goal:b.goal,why:b.why,done:t.done,answers:[],
+  role,decision,alternative,proof,source,symbol,workflow:e.workflow,history:e.history,checks:e.rows,goal:b.goal,why:b.why,done:t.done,answers:[],
   question:'팀의 목표 “'+b.goal+'”와 관련해 “'+b.why+'”라는 결정은 어떤 문제를 해결했고 어떤 제약을 남겼나요?'};
 }
 function respond(a,text){
@@ -91,7 +93,7 @@ function respond(a,text){
  const hint=i===0&&!counter?'검토한 대안과 선택의 비용을 덧붙여 보세요.':!cited?'관련 파일이나 커밋을 짚어 보세요.':!tested?'실패 입력과 기대 결과를 덧붙여 보세요.':'구현과 실제 검사 기록을 대조해 설명을 확인하세요.';
  a.answers.push({question:a.question,text,hint,at:time()});
  a.question=[
-  (counter?'대안을 바꾸면 어떤 코드가 달라지나요?':'검토했던 “'+a.alternative+'”를 택하지 않은 이유는 무엇인가요?')+' '+a.source+'에서 직접 맡은 부분과 AI 또는 동료가 도운 부분을 구분해 주세요.',
+  (counter?'대안을 바꾸면 어떤 코드가 달라지나요?':'검토했던 “'+a.alternative+'”를 택하지 않은 이유는 무엇인가요?')+' '+a.source+(a.symbol?' '+a.symbol.line+'행의 '+a.symbol.name:'')+'에서 직접 맡은 부분과 AI 또는 동료가 도운 부분을 구분해 주세요.',
   (tested?'기존 검사에서 놓칠 수 있는 경계값은 무엇인가요?':'“'+a.done+'”을 깨는 입력 하나와 예상 결과를 설명해 주세요.')+' '+(a.checks[0]?'문자열 검사 “'+a.checks[0].line+'”만으로 실제 동작을 보장할 수 있나요?':'어떤 테스트로 재현할 수 있나요?'),
   '실습 후 재답변 · 별도 작업 공간에서 '+a.source+'의 가정 하나를 바꾸고 실패를 확인해 보세요. 처음 답변을 결정 이유, 구현 위치, 실패 조건, 검증 결과 순서로 다시 설명해 주세요.',
   ''
@@ -190,13 +192,23 @@ class TeamRoom {
      s.bindings.push({task:t.id,target:x.target,...context,version:v.version,at:time()});
     }else if(op==='inspect'){
      const record=await git.inspect(cwd,t);
+     const request=s.bindings.find(a=>a.target==='workflow'&&a.task===t.id&&a.stamp===context.stamp&&a.planId);
+     if(request){
+      const snapshot=host.view();
+      const plan=snapshot.plans?.find(p=>p.projectId===id&&p.id===request.planId);
+      const outcome=plan&&snapshot.outcomes?.[plan.id];
+      if(outcome?.projectId===id&&outcome.execution){
+       const {completion,verification,changeScope}=outcome.execution;
+       record.workflow={planId:plan.id,version:plan.version,verification,completion,changeScope,at:record.at};
+      }
+     }
      s.evidence=s.evidence.filter(r=>r.task!==t.id);
      s.evidence.push({...record,task:t.id,stamp:context.stamp});
     }else{
      check(current(e,s,t,await git.snapshot(cwd)),'코드나 기준이 바뀌었습니다. 다시 검사하세요.');
      if(op==='report'){
       const run=s.bindings.filter(a=>a.task===t.id&&a.stamp===context.stamp&&a.last).sort((a,b)=>b.last.localeCompare(a.last))[0];
-      const result=!e.rows.length?'NO_CHECKS':e.rows.every(r=>r.pass)?'TEXT_PASS':'TEXT_FAIL';
+      const result=e.missing?.length?'MISSING_FILES':!e.rows.length?'NO_CHECKS':e.rows.every(r=>r.pass)?'TEXT_PASS':'TEXT_FAIL';
       s.doc.reports=[{task:t.id,stamp:e.stamp,head:e.head,at:time(),provider:run?.provider||'UNCONFIRMED',result},...s.doc.reports].slice(0,60);
      }else if(op==='learn'){
       check(x.head===e.head,'커밋을 다시 확인하세요.');
@@ -223,12 +235,14 @@ class TeamRoom {
    await this.sync(id,host.project(id).path,s);
    const t=task(s,a.task),context=brief(active(s).board,t);
    check(context.stamp===a.stamp,'팀 기준 변경 · 팀 작업에서 변경 내용을 확인하고 세션을 다시 연결하세요.');
-   const text=context.text+'\n'+payload.text;
+   const text=payload.text+'\n\n'+context.text;
    check(text.length<=100000,'팀 기준을 포함한 요청이 너무 깁니다.');
    const result=await send({...payload,text});
    a.last=time();a.provider=v?.provider||payload.preferred||'workflow';
    a.sentVersion=active(s).version;
-   await this.write(id,s);
+   if(workflow)a.planId=result?.id||null;
+   // Submission already succeeded. A metadata failure must never prompt a duplicate send.
+   await this.write(id,s).catch(()=>process.emitWarning('Voruvi team dispatch metadata could not be stored.'));
    return {response:result};
   }).then(box=>box.response);
  }

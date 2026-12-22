@@ -83,9 +83,22 @@ async function inspect(cwd,task){
   }catch{reason='UNREADABLE';}
   rows.push({line,pass,reason});
  }
+ // Read only tracked blobs at the inspected commit. Retain declaration names, never source bodies.
+ const symbols=[],missing=[];
+ for(const file of task.files){
+  try{
+   const content=await git(cwd,['cat-file','blob',head+':'+file],undefined,512*1024);
+   if(content.includes('\0'))continue;
+   const re=/^\s*(?:(?:export|default|public|private|protected|static|async|final|abstract)\s+)*(?:function|class|interface|def|fn|func|const|let|var|type|enum|record|struct|void|boolean|int|String)\s+([\w$]{2,80})\b/;
+   for(const [i,line] of content.split('\n').entries()){
+    const name=line.match(re)?.[1];
+    if(name&&symbols.length<20)symbols.push({file,name,line:i+1});
+   }
+  }catch{missing.push(file);}
+ }
  const history=(await git(cwd,['log','-5','--format=%h %s','--name-only',head,'--',...task.files])).trim().slice(0,2800);
  const end=await snapshot(cwd);
  check(!end.dirty&&end.head===head,'검사 중 코드가 변경되었습니다.');
- return {head,rows,history,at:new Date().toISOString()};
+ return {head,rows,history,symbols,missing,at:new Date().toISOString()};
 }
 module.exports={git,hash,check,fileName,destination,fetchRoom,publish,snapshot,inspect};

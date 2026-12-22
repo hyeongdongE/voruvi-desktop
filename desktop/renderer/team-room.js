@@ -30,7 +30,7 @@ function editor(b,empty,owner){
  input('goal',tr('목표와 개발 방향','Goal and direction'),b.goal,true,'',1200)+input('rules',tr('공통 개발 규약','Shared conventions'),b.rules,true,'',1800)+
  input('contract',tr('요구사항 · API 명세','Requirements · API contract'),b.contract,true,'',1800)+input('why',tr('결정 이유와 제약','Rationale and limits'),b.why,true,'',1000)+'</div>'+
  '<div class="vr-grid" data-tasks>'+(b.tasks||[{}]).map(taskForm).join('')+'</div><div class="vr-row">'+button('add',tr('+ 작업 추가','+ Add task'))+'</div>'+
- (!empty?input('author',tr('제안자 이름 · 변경 제안 시에만 사용','Name for proposals only'),' ',false,'',60):'')+
+ (!empty?input('author',tr('제안자 이름 · 변경 제안 시에만 사용','Name for proposals only'),'',false,'',60):'')+
  '<div class="vr-row">'+(empty?button('create',tr('이 PC에 팀 만들기','Create on this PC'),true):
  (owner?button('save',tr('기준 변경 승인','Approve revision'),true):'')+button('propose',tr('변경 제안','Propose changes'),!owner))+'</div></div>';
 }
@@ -95,6 +95,9 @@ async function open(s,runtime,create){
    '<div class="vr-row">'+button('inspect',tr('HEAD 검사','Inspect HEAD'),true)+'</div></div>'+
    (e?'<div class="vr-box">'+(e.current?tag(e.head.slice(0,10)):warn(tr('재검사 필요','Recheck required')))+muted(date(e.at))+
     (e.rows.map(r=>(r.pass?tag('PASS'):warn(r.reason))+pre(r.line)).join('')||muted(tr('설정된 문자열 검사가 없습니다.','No literal checks configured.')))+
+    (e.missing?.length?warn(tr('읽을 수 없는 파일 · ','Unreadable files · ')+e.missing.join(', ')):'')+
+    (e.workflow?detail(tr('연결된 작업의 검사 기록 · 당시 상태','Linked workflow · historical result'),pre(JSON.stringify(e.workflow,null,2))):'')+
+    (e.symbols?.length?detail(tr('코드 위치','Declarations'),pre(e.symbols.map(x=>x.file+' · '+x.line+' · '+x.name).join('\n'))):'')+
     pre(e.history||tr('담당 파일의 커밋 기록 없음','No commits for these paths'))+(e.current?'<div class="vr-row">'+button('report',tr('검사 요약 공유','Share summary'))+button('study',tr('면접 연습','Practice'),true,t.id)+'</div>':'')+'</div>':'');
  }
  function study(t){
@@ -102,13 +105,13 @@ async function open(s,runtime,create){
   const a=all.find(v=>v.id===attemptId)||all[0];
   return muted(tr('개인 기록 · 이 PC에 최근 100회 보관. 질문과 피드백은 코드 기록과 답변 키워드로 구성하며 정답을 채점하지 않습니다.','Private · last 100 attempts on this PC. Prompts use project evidence and keyword hints, without grading.'))+
    (a?'<div class="vr-box"><div class="vr-row">'+tag('v'+a.version+' · '+a.head.slice(0,8))+muted(date(a.at))+'</div>'+
-    detail(tr('내 기여와 검증 근거','Contribution and evidence'),pre([a.role,a.decision,a.alternative,a.proof,a.history,...a.checks.map(r=>r.reason+' '+r.line)].join('\n')))+
+    detail(tr('내 기여와 검증 근거','Contribution and evidence'),pre([a.role,a.decision,a.alternative,a.proof,a.workflow?JSON.stringify(a.workflow):'',a.history,...a.checks.map(r=>r.reason+' '+r.line)].join('\n')))+
     a.answers.map((r,i)=>detail('Q'+(i+1)+' · '+r.question,pre(r.text)+muted(r.hint))).join('')+
     (a.answers.length?muted(a.answers.at(-1).hint):'')+
     (a.question?'<div class="vr-question">'+esc(a.question)+'</div>'+input('answer',tr('내 답변','Your answer'),'',true,'',2600)+button('answer',tr('답변 저장 · 다음','Save and continue'),true,a.id):
     tag(tr('재답변 완료','Practice complete')))+'</div>'+
     (all.length>1?detail(tr('이전 연습','Practice history'),all.map(x=>button('attempt',date(x.at),false,x.id)).join(' ')):''):'')+
-   (t.evidence?.current?'<div class="vr-box"><h3>'+tr('새 면접 · 기여 확인','New interview · confirm your role')+'</h3>'+pre(t.evidence.history||t.files.join('\n'))+
+   (t.evidence?.current&&!t.evidence.missing?.length?'<div class="vr-box"><h3>'+tr('새 면접 · 기여 확인','New interview · confirm your role')+'</h3>'+pre(t.evidence.history||t.files.join('\n'))+
     input('role',tr('내 역할과 AI · 동료의 기여','Your role and help from AI or teammates'),'',true)+input('decision',tr('직접 판단한 내용과 이유','Your decision and why'),'',true,'',1000)+
     input('alternative',tr('검토한 대안','Alternative considered'))+input('proof',tr('실제로 확인한 테스트와 결과','Actual test and result'),'',true,'',800)+button('learn',tr('질문 시작','Start interview'),true)+'</div>':
     button('check',tr('새 연습을 위해 코드 검사','Inspect code to start practice'),true,t.id));
@@ -183,7 +186,7 @@ async function open(s,runtime,create){
   if(op==='answer'){body.attempt=key;body.text=field(area,'answer');}
   if(['save','accept','propose','reject','report'].includes(op)){
    const proposal=data.proposals.find(p=>p.id===key);
-   const summary=op==='report'?{task:t.id,head:t.evidence.head,stamp:t.stamp,result:t.evidence.rows.length?t.evidence.rows.every(r=>r.pass)?'TEXT_PASS':'TEXT_FAIL':'NO_CHECKS',provider:tr('연결된 AI 이름 및 보고 시각','Provider and time')}:proposal||body;
+   const summary=op==='report'?{task:t.id,head:t.evidence.head,stamp:t.stamp,result:t.evidence.missing?.length?'MISSING_FILES':t.evidence.rows.length?t.evidence.rows.every(r=>r.pass)?'TEXT_PASS':'TEXT_FAIL':'NO_CHECKS',provider:tr('연결된 AI 이름 및 보고 시각','Provider and time')}:proposal||body;
    return confirmStep(data.online?tr('변경을 origin / voruvi/team-v1에 공유합니다.','Publish to origin / voruvi/team-v1'):tr('변경 확인','Review changes'),pre(JSON.stringify(summary,null,2)),()=>run());
   }
   return run();
