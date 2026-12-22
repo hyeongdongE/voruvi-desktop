@@ -11,12 +11,12 @@ test('native picker takes no renderer-controlled path and direct engine method i
  assert.match(assetPath('supervisor://app/local-artifact-check.js','C:/bundle'),/local-artifact-check\.js$/);
 });
 test('standalone check shows scope without a connected AI or project',()=>{
- const root=load(),html=root.SupervisorArtifactCheck.page({});
+ const root=load();root.SupervisorI18n.setLanguage('en');const html=root.SupervisorArtifactCheck.page({});
  assert.match(html,/Check work products/);assert.match(html,/No AI connection needed/);assert.match(html,/only on this screen/);assert.match(html,/data-action="local-artifact-pick"/);
  root.SupervisorI18n.setLanguage('ko');assert.match(root.SupervisorArtifactCheck.page({}),/결과물 확인/);
 });
 test('check-level status and snapshot limitations remain visible; file names are escaped',()=>{
- const root=load(),html=root.SupervisorArtifactCheck.page({artifactCheck:{result:{name:'<img src=x>',format:'CSV',size:30,inspectedAt:'2026-12-04T00:00:00Z',sha256:'a'.repeat(64),checks:[{id:'table_parse',status:'PASS'},{id:'table_columns',status:'FAIL'}],facts:{rows:2},contentAssessment:'NOT_RUN'}}});
+ const root=load();root.SupervisorI18n.setLanguage('en');const html=root.SupervisorArtifactCheck.page({artifactCheck:{result:{name:'<img src=x>',format:'CSV',size:30,inspectedAt:'2026-12-04T00:00:00Z',sha256:'a'.repeat(64),checks:[{id:'table_parse',status:'PASS'},{id:'table_columns',status:'FAIL'}],facts:{rows:2},contentAssessment:'NOT_RUN'}}});
  assert.match(html,/&lt;img src=x&gt;/);assert.doesNotMatch(html,/<img src=x>/);assert.match(html,/Issue found/);assert.match(html,/not guaranteed/);assert.match(html,/Select the file again/);
 });
 

@@ -688,3 +688,10 @@ body[data-density=compact] .workflow-process>summary{min-height:32px;padding-top
  .local-chat-header .local-header-actions{max-width:68%;justify-content:flex-end}
  .workspace-layout-menu>summary,.local-chat-header .local-header-actions>.btn{font-size:11px;padding-inline:5px;white-space:normal}
 }
+
+/* Leave the latest reply visible when a long draft is open on a short screen. */
+@media (max-height:560px) {
+ .workflow-composer .local-composer-box textarea{max-height:76px;overflow-y:auto}
+ .workflow-composer .workflow-next-step{margin:2px 0 4px;padding-block:1px}
+ .workflow-follow-up{padding-block:2px}
+}
