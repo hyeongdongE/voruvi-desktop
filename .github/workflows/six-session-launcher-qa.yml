@@ -1,0 +1,52 @@
+name: Six-session launcher without system Node
+on:
+  push:
+    branches: [qa/team-workspace-20261222]
+    paths: ['desktop/tools/six-session/**', '.github/workflows/six-session-launcher-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  no-node:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: UNSIGNED-QA-ONLY-47.8
+          run-id: 50971829236
+          github-token: ${{ github.token }}
+          path: qa-package
+      - name: Exercise the original Windows QA build up to provider discovery
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$false
+          $exe=Get-ChildItem ./qa-package -Recurse -Filter '*.exe' -File | Select-Object -First 1
+          if ((Get-FileHash $exe.FullName).Hash -ne '548920944527fdacced1180325d1b66bd7b13b52b24df3f65686f5ee53d977a7') {throw 'Unexpected installer'}
+          $folder=Join-Path $env:RUNNER_TEMP 'Voruvi QA'
+          $install=Start-Process $exe.FullName -ArgumentList "/S /D=$folder" -Wait -PassThru
+          if ($install.ExitCode -ne 0) {throw 'Install failed'}
+          Set-Location desktop/tools/six-session
+          $code=[IO.File]::ReadAllText((Resolve-Path verify.cjs)).Replace("`r`n","`n")
+          [IO.File]::WriteAllText((Resolve-Path verify.cjs),$code)
+          npm.cmd ci --ignore-scripts --no-audit --no-fund --prefix ../../../tests/browser
+          if ($LASTEXITCODE -ne 0) { throw 'Browser dependencies missing' }
+          New-Item -Type Junction -Path node_modules -Target (Resolve-Path ../../../tests/browser/node_modules) | Out-Null
+          $env:VQ_CI='1'
+          $env:VORUVI_INSTALLED_EXE=Join-Path $folder 'Voruvi.exe'
+          $git=Split-Path (Get-Command git.exe).Source
+          $env:Path="$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$git"
+          if (Get-Command node.exe,codex.exe,claude.exe -ErrorAction SilentlyContinue) {throw 'Expected clean PATH'}
+          & .\RUN_FIX.cmd
+          $exit=$LASTEXITCODE
+          $report=Get-ChildItem -File -Filter 'Voruvi-result-*.json' | Select-Object -First 1
+          if (!$report) {throw 'Launcher did not produce a receipt'}
+          $result=Get-Content $report.FullName -Raw | ConvertFrom-Json
+          $result | Select-Object status,verifiedBuild,phase,error | Format-List
+          if ($exit -ne 1 -or !$result.verifiedBuild -or $result.phase -ne 'launch_API' -or $result.error -ne 'CODEX_NOT_INSTALLED') {throw 'Expected preflight to stop at missing Codex'}
+          Write-Host 'PASS: no system Node. Real app opened, IPC reached provider discovery. No AI calls.'
+          exit 0
