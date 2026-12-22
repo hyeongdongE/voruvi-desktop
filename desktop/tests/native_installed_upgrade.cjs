@@ -47,6 +47,8 @@ async function getState(projectId){const s=await invoke('local.snapshot'),k=awai
   await click('workspace');await click('tab','edit');await click('sample');
   await click('save');await click('confirm');
   await room.locator('[data-do=link]').first().waitFor({timeout:10000});
+  assert.equal(await room.locator('[data-do=link]').count(),2);
+  await page.screenshot({path:path.join(out,'installed-brief.png')});
   await click('link','API');await click('bind');
   const checked=await invoke('local.room',{op:'read',body:{},projectId,revision:''});
   assert.equal(checked.bindings.length,1);

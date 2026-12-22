@@ -105,7 +105,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Browser npm ci failed' }
           & ./tests/browser/node_modules/.bin/playwright.cmd install chromium
           if ($LASTEXITCODE -ne 0) { throw 'Chromium install failed' }
+      - name: Team workspace and language acceptance
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_MODULE = Join-Path $env:GITHUB_WORKSPACE 'tests/browser/node_modules/playwright'
+          Set-Location desktop
+          node --test --test-concurrency=2 --test-timeout=90000 tests/team-room.test.cjs tests/team-room-browser.test.cjs tests/language.test.cjs tests/language-browser.test.cjs tests/personal-workspace.test.cjs tests/security.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Team workflow acceptance failed' }
       - name: Desktop Python regression
+        if: always()
         shell: pwsh
         run: |
           python -m unittest discover -s tests -p 'test_desktop*.py' -v

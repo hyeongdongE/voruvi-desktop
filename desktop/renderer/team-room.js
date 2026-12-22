@@ -133,7 +133,7 @@ async function open(s,runtime,create,selectChat){
  function overview(){
   const b=data.board;
   return '<div class="vr-box vr-tint"><div class="vr-row">'+tag('v'+data.version)+esc(data.owner?tr('승인자','Reviewer'):tr('팀원','Member'))+'</div><h3>'+esc(b.goal)+'</h3>'+muted(b.why)+'</div>'+specView(b)+
-   '<div class="vr-grid"><div class="vr-box"><h3>'+tr('공통 개발 규약','Conventions')+'</h3>'+pre(b.rules)+'</div><div class="vr-box"><h3>'+data.workspace?tr('추가 합의 사항','Additional agreements'):tr('요구사항 · API','Requirements · API')+'</h3>'+pre(b.contract)+'</div></div>'+
+   '<div class="vr-grid"><div class="vr-box"><h3>'+tr('공통 개발 규약','Conventions')+'</h3>'+pre(b.rules)+'</div><div class="vr-box"><h3>'+(data.workspace?tr('추가 합의 사항','Additional agreements'):tr('요구사항 · API','Requirements · API'))+'</h3>'+pre(b.contract)+'</div></div>'+
    '<div class="vr-row vr-between"><h3>'+tr('담당 작업','Assignments')+'</h3>'+muted(tr('최근 공유된 자체 보고 기준','Latest self-reported status'))+'</div><div class="vr-grid">'+data.tasks.map(t=>{
     const r=data.reports.find(r=>r.task===t.id),bindings=data.bindings.filter(a=>a.task===t.id);
     return '<div class="vr-box"><div class="vr-row">'+tag(t.id)+'<b>'+esc(t.who)+'</b>'+(t.requirement?tag(t.requirement)+tag(t.api):'')+'</div><h3>'+esc(t.scope)+'</h3>'+muted(t.done)+
