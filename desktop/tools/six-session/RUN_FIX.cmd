@@ -4,6 +4,7 @@ set "VQ_DIR=%~dp0"
 set "VQ_DROP=%~1"
 set "NODE_OPTIONS="
 set "NODE_PATH="
+set "PSModulePath="
 set "ELECTRON_RUN_AS_NODE="
 set "ELECTRON_NO_ASAR="
 echo Voruvi 6-session QA - built-in runtime, no system Node.js required.
@@ -11,7 +12,7 @@ echo Uses your subscription for three Codex and three Claude Code requests.
 echo Only synthetic prompts. No automatic upload. Do not start this twice.
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -Command ^
  "$ErrorActionPreference='Stop';" ^
- "function Matches([string]$f,[string]$expected){return ((Test-Path -LiteralPath $f -PathType Leaf) -and ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -eq $expected))};" ^
+ "function Matches([string]$f,[string]$expected){if(![IO.File]::Exists($f)){return $false}; $stream=[IO.File]::OpenRead($f); $sha=[Security.Cryptography.SHA256]::Create(); try{return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -eq $expected} finally{$sha.Dispose();$stream.Dispose()}};" ^
  "function FindQA {foreach($p in $paths){if($p -and (Matches $p $exeHash) -and (Matches (Join-Path (Split-Path -LiteralPath $p) 'resources\app.asar') $asarHash)){return $p}}};" ^
  "$exeHash='0e749c64d8e6dc7f6b5803a867045778a2af4cb21514b273ce67701bb84133fc';" ^
  "$asarHash='c5eb2792a3442c4c61bee1746f1d35f133835de26ebaaa63cb8a08ac6a2c1dc0';" ^
