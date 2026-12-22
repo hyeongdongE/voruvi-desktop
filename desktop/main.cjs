@@ -16,6 +16,7 @@ const stateDir=process.env.AI_SUPERVISOR_TEST_STATE&&fixtureMode?path.resolve(pr
 async function resolveExecutionMode(){if(!executionModeReady)executionModeReady=require('./execution-connection.cjs').executionMode(stateDir,independentExecution).then(mode=>{independentExecution=mode.independent;executionAttachOnly=mode.attachOnly;executionLease=mode.lease;}).catch(error=>{executionModeReady=null;throw error;});await executionModeReady;}
 if(fixtureMode&&process.env.AI_SUPERVISOR_FIXTURE_URL)company=new CompanyClient({baseURL:process.env.AI_SUPERVISOR_FIXTURE_URL,fixtureId:process.env.AI_SUPERVISOR_FIXTURE_ID,fixtureMode});
 const operations=new OperationJournal(stateDir);
+const rooms=new(require('./team-room.cjs').TeamRoom)(stateDir);
 const fileTools=new(require('./local-playground.cjs').PlaygroundHost)({root:path.join(stateDir,'file-work'),enabled:fixtureMode&&!!process.env.AI_SUPERVISOR_TEST_STATE&&process.env.VORUVI_PLAYGROUND_LOCAL==='1'});
 async function ticket(paths){
  for(const [id,s] of selections)if(Date.now()-s.created>10*60*1000)selections.delete(id);
@@ -119,7 +120,8 @@ async function invoke(action,payload){
   if(action==='local.batch.start')return localHost.batches.start(payload);
   if(action==='local.batch.stop')return localHost.batches.stop(payload);
   if(action==='local.batch.resume')return localHost.batches.resume(payload);
-  if(action==='local.workflow.start')return localHost.composition.start(payload);
+  if(action==='local.room')return rooms.action(localHost,payload);
+  if(action==='local.workflow.start')return rooms.dispatch(localHost,payload,true,value=>{validateAction(action,value);return localHost.composition.start(value);});
   if(action==='local.plan.preview')return localHost.composition.preview(payload);
   if(action==='local.plan.save')return localHost.composition.save(payload);
   if(action==='local.plan.approve')return localHost.composition.approve(payload);
@@ -130,7 +132,7 @@ async function invoke(action,payload){
   if(action==='local.project.select')return localHost.selectProject(payload.projectId);
   if(action==='local.project.pick'){const chosen=await dialog.showOpenDialog(window,{title:nativeLanguage.text("프로젝트 폴더 선택"),properties:['openDirectory']});if(chosen.canceled)return {canceled:true};return localHost.addProject(chosen.filePaths[0]);}
   if(action==='local.session.create')return localHost.createSession(payload);
-  if(action==='local.session.send')return localHost.send(payload);
+  if(action==='local.session.send')return rooms.dispatch(localHost,payload,false,value=>{validateAction(action,value);return localHost.send(value);});
   if(action==='local.session.stop')return localHost.stop(payload.sessionId);
   if(action==='local.session.approve')return localHost.approve(payload);
   if(action==='local.verify.commands')return localHost.composition.verifier.runCommands(payload);

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - qa/personal-workspace-install-20261205
+      - qa/team-workspace-20261222
   workflow_dispatch:
 permissions:
   contents: read

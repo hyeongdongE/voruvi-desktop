@@ -1,5 +1,6 @@
 const path=require('node:path');
 const schemas={
+ 'local.room':['projectId','op','revision','body'],
  'personal.list':[],'personal.change':['op','body'],'personal.attach':['revision','workId','artifactId'],'personal.brief':['workId','knowledgeIds'],'personal.export':['workId'],
  'artifact.pick':[],'artifact.export':['sha256','inspectedAt'],
  'playground.status':[],'playground.pick':[],'playground.run':['requestId','text','selectionIds'],'playground.save':['id'],
@@ -48,6 +49,11 @@ function list(value,max=50){if(!Array.isArray(value)||value.length>max)throw new
 function validateAction(action,payload={}){
  if(!Object.hasOwn(schemas,action))throw new BoundaryError('지원하지 않는 작업입니다.',403);
  object(payload,schemas[action]);
+ if(action==='local.room'){
+  string(payload.projectId,180);string(payload.op,20);string(payload.revision,64);
+  try{require('./team-room.cjs').validate(payload);}catch(e){throw new BoundaryError(e.code==='TEAM_ROOM'?e.message:undefined);}
+  return payload;
+ }
  if(action.startsWith('personal.')){
   const id=v=>{if(typeof v!=='string'||! /^[a-f0-9]{32}$/.test(v))throw new BoundaryError();};
   if(action==='personal.attach'){id(payload.workId);if(payload.artifactId!==null)id(payload.artifactId);if(!Number.isSafeInteger(payload.revision)||payload.revision<0)throw new BoundaryError();}
@@ -164,7 +170,7 @@ function assetPath(raw,root){
  if(/(?:^|\/)\.{1,2}(?:\/|$)|%2e|%2f|%5c|\\/i.test(raw))throw new BoundaryError();
  const url=new URL(raw);if(url.protocol!=='supervisor:'||url.hostname!=='app'||url.port||url.username||url.password||url.search||url.hash)throw new BoundaryError();
  const name=decodeURIComponent(url.pathname);
- if(/^\/(?:index\.html|i18n\.js|i18n-en\.js|i18n-en-details\.js|i18n-en-tools\.js|i18n-en-workspace\.js|app\.js|model\.js|experience\.js|components\.js|runtime\.js|local\.js|local-workspace\.js|local-layout\.js|local-approval\.js|local-view\.js|local-artifact-check\.js|local-personal-workspace\.js|local-task\.js|local-team\.js|local-conversations\.js|local-final-report\.js|local-product\.js|local-schedule-reasons\.js|local-schedules\.js|local-batches\.js|local-playground\.js|file-tools-contract\.js|local-workflow\.js|local-markdown\.js|local-composition\.js|local-verification\.js|local-brain\.js|local-wiki\.js|local-readable\.js|styles\.css|brand\.css)$/.test(name))return path.join(root,'renderer',name.slice(1));
+ if(/^\/(?:index\.html|i18n\.js|i18n-en\.js|i18n-en-details\.js|i18n-en-tools\.js|i18n-en-workspace\.js|app\.js|model\.js|experience\.js|components\.js|runtime\.js|local\.js|local-workspace\.js|local-layout\.js|local-approval\.js|local-view\.js|local-artifact-check\.js|local-personal-workspace\.js|team-room\.js|team-room\.css|local-task\.js|local-team\.js|local-conversations\.js|local-final-report\.js|local-product\.js|local-schedule-reasons\.js|local-schedules\.js|local-batches\.js|local-playground\.js|file-tools-contract\.js|local-workflow\.js|local-markdown\.js|local-composition\.js|local-verification\.js|local-brain\.js|local-wiki\.js|local-readable\.js|styles\.css|brand\.css)$/.test(name))return path.join(root,'renderer',name.slice(1));
  if(/^\/assets\/brand\/(?:symbol(?:-small|-reverse)?\.svg|logo-horizontal(?:-reverse)?\.svg|app-icon(?:-small)?\.svg|app-icon-256\.png|app-icon-windows\.ico)$/.test(name))return path.join(root,'renderer',name.slice(1));
  if(/^\/assets\/fonts\/(?:albert-sans-latin-(?:400|500|600)|jetbrains-mono-latin-(?:400|500))-normal\.woff2$/.test(name))return path.join(root,'renderer',name.slice(1));
  if(name==='/vendor/cytoscape-3.34.4.min.js')return path.join(root,'renderer',name.slice(1));

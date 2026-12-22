@@ -1,0 +1,92 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const os=require('node:os');
+const fs=require('node:fs/promises');
+const {TeamRoom,verify}=require('../team-room.cjs');
+const {git}=require('../team-git.cjs');
+const {validateAction,assetPath}=require('../security.cjs');
+const board={goal:'Reliable readings',rules:'UTC only',why:'Reconnect',contract:'age >= 600',
+ tasks:['api','web'].map(id=>({id,who:id,scope:id+' role',files:[id+'.js'],done:'Boundary tests',checks:id+'.js | + | measuredAt'}))};
+async function setup(t){
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'voruvi rooms '));
+ t.after(()=>fs.rm(dir,{force:true,recursive:true,maxRetries:3}));
+ const remote=path.join(dir,'remote.git');await git(dir,['init','--bare',remote]);
+ async function client(id){
+  const cwd=path.join(dir,id);await fs.mkdir(cwd);
+  await git(cwd,['init']);await git(cwd,['remote','add','origin',remote]);
+  for(const f of ['api','web'])await fs.writeFile(path.join(cwd,f+'.js'),'measuredAt');
+  await git(cwd,['add','api.js','web.js']);await git(cwd,['commit','-m','Private commit']);
+  const room=new TeamRoom(path.join(dir,id+'-profile')),host={project:()=>({path:cwd}),view:()=>({sessions:[{id:'one',projectId:id,provider:id==='A'?'codex':'claude'}]})};
+  const c={room,host,cwd,id,async call(op,body={}){
+   const p={projectId:id,op,body,revision:c.state?.revision||''};
+   validateAction('local.room',p);
+   const result=await room.action(host,p);
+   if(!['origin','join'].includes(op))c.state=result;
+   return result;
+  },async send(fn,workflow=false){return room.dispatch(host,{projectId:id,sessionId:'one',text:'Private request'},workflow,fn);},
+  async bind(i,target='one'){const task=c.state.tasks[i];return c.call('bind',{target,stamp:task.stamp,task:task.id});}};
+  c.remote=(await c.call('origin')).id;
+  return c;
+ }
+ const a=await client('A'),b=await client('B');
+ await a.call('create',{board});return {a,b,remote};
+}
+async function connect(a,b){
+ await a.call('publish',{remote:a.remote});
+ const {pin}=await b.call('join',{remote:b.remote});assert.equal(pin,a.state.pin);
+ await b.call('connect',{pin,remote:b.remote});
+}
+test('room IPC rejects arbitrary paths, shell and malformed boards',()=>{
+ const testBody=body=>validateAction('local.room',{op:'create',projectId:'A',revision:'',body});
+ assert.throws(()=>testBody({board,cmd:'x'}));assert.throws(()=>testBody({board:{...board,tasks:[]}}));
+ const copy=structuredClone(board);copy.tasks[0].files=['../.env'];assert.throws(()=>testBody({board:copy}));
+ assert.throws(()=>testBody({board:{...board,tasks:[board.tasks[0],board.tasks[0]]}}));
+ assert.throws(()=>validateAction('local.room',{op:'toString',projectId:'A',revision:'',body:{}}));
+ assert.ok(assetPath('supervisor://app/team-room.js',__dirname));
+});
+test('two isolated clients, signed approval, scoped freshness, remote offline and no private data on branch',async t=>{
+ const {a,b,remote}=await setup(t);await connect(a,b);
+ await a.bind(0);await b.bind(1);
+ await b.send(p=>{assert.match(p.text,/web role/);assert.doesNotMatch(p.text,/api role/);return true;});
+ const newer=structuredClone(board);newer.tasks[1].scope='Use UTC clock';
+ await b.call('propose',{author:'B',board:newer});await a.call('refresh');
+ await assert.rejects(b.call('accept',{id:a.state.proposals[0].id}));
+ await a.call('accept',{id:a.state.proposals[0].id});
+ await a.send(p=>assert.match(p.text,/api role/));
+ let count=0;await assert.rejects(b.send(()=>count++),/변경/);assert.equal(count,0);
+ await b.call('refresh');await b.bind(1);await b.send(p=>assert.match(p.text,/Use UTC clock/));
+ await b.call('inspect',{task:'web'});await b.call('report',{task:'web'});
+ await a.call('refresh');assert.equal(a.state.reports[0].provider,'claude');
+ const raw=await git(remote,['show','refs/heads/voruvi/team-v1:team.json']);
+ assert.doesNotMatch(raw,/Private|PRIVATE KEY|bindings|practice|sessionId|secret/);
+ const altered=JSON.parse(raw);altered.approved.value.board.goal='injected';
+ assert.throws(()=>verify(altered,a.state.pin));
+ assert.equal(await git(a.cwd,['status','--porcelain']),'');
+ await git(b.cwd,['remote','remove','origin']);await assert.rejects(b.send(()=>count++));
+ await b.call('unbind',{target:'one'});await b.send(p=>assert.equal(p.text,'Private request'));
+});
+test('lost update blocked for simultaneous publications and prior evidence expires',async t=>{
+ const {a,b}=await setup(t);await connect(a,b);
+ const v2={...board,why:'latest'};
+ await a.call('save',{board:v2});
+ await assert.rejects(b.call('propose',{author:'B',board:{...board,why:'stale'}}),/새로고침/);
+ await b.call('refresh');assert.equal(b.state.version,2);
+ await b.call('inspect',{task:'web'});assert.equal(b.state.tasks[1].evidence.current,true);
+ await a.call('save',{board:{...v2,contract:'600s'}});await b.call('refresh');assert.equal(b.state.tasks[1].evidence.current,false);
+});
+test('private interview anchored to immutable evidence with feedback, retry and stale code guard',async t=>{
+ const {a}=await setup(t);
+ await a.bind(0,'workflow');await a.send(p=>assert.match(p.text,/UTC only/),true);
+ await a.call('inspect',{task:'api'});const e=a.state.tasks[0].evidence;
+ assert.equal(e.rows[0].pass,true);assert.match(e.history,/api.js/);
+ await a.call('learn',{task:'api',head:e.head,role:'API',decision:'Use UTC',alternative:'local',proof:'test'});
+ for(let i=0;i<4;i++)await a.call('answer',{task:'api',attempt:a.state.practice[0].id,text:'My private answer'});
+ assert.equal(a.state.practice[0].answers.length,4);assert.equal(a.state.practice[0].question,'');
+ assert.match(a.state.practice[0].answers[1].question,/api.js/);
+ await fs.writeFile(path.join(a.cwd,'api.js'),'receivedAt');
+ await a.call('read');assert.equal(a.state.tasks[0].evidence.current,false);
+ await assert.rejects(a.call('report',{task:'api'}));await assert.rejects(a.call('inspect',{task:'api'}));
+ await git(a.cwd,['commit','-am','Regress']);await a.call('inspect',{task:'api'});
+ assert.equal(a.state.tasks[0].evidence.rows[0].pass,false);
+});
