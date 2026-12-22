@@ -18,7 +18,8 @@ await page.exposeFunction('sendRoom',async p=>{validateAction('local.room',p);re
 await page.evaluate(()=>{const old=aiSupervisor.invoke;aiSupervisor.invoke=async(a,p)=>a==='local.room'?{ok:true,data:await sendRoom(p)}:old(a,p)});
 const click=async(op,key='')=>{await page.locator('[data-do="'+op+'"]'+(key?'[data-key="'+key+'"]':'')).first().click();await page.waitForFunction(()=>!document.querySelector('.vr-room section')?.inert)};
 await page.getByTestId('local-room-open').click();
-await click('sample');await click('create');
+await page.fill('[name=lead]','팀장');await click('workspace');
+await click('tab','edit');await click('sample');await click('save');await click('confirm');
 await page.getByText('팀 동기화').waitFor();
 await click('link','API');await click('bind');await click('tab','check');await click('inspect');await click('study','API');
 for(const name of ['role','decision','alternative','proof'])await page.fill('[name="'+name+'"]','Test personal record');
@@ -27,4 +28,37 @@ await page.getByText('재답변 완료').waitFor();await click('tab','edit');awa
 await page.getByText('기준 변경 · 재연결 필요').waitFor();await page.setViewportSize({width:650,height:730});assert.equal(await page.locator('.vr-room section').evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
 await click('close');assert.deepEqual(errors,[]);
 }finally{await browser.close();}
+});
+test('two Korean workspace views invite, join, share provider labels and keep credentials private',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'voruvi-roster-')),remote=path.join(dir,'test.git');
+ t.after(()=>fs.rm(dir,{force:true,recursive:true,maxRetries:3}));
+ await git(dir,['init','--bare',remote]);
+ async function actor(id){
+  const cwd=path.join(dir,id);await fs.mkdir(cwd);await git(cwd,['init']);await git(cwd,['remote','add','origin',remote]);
+  const room=new TeamRoom(path.join(dir,id+'-profile'));
+  const {page,browser,errors}=await setup();t.after(()=>browser.close());
+  const state=await page.evaluate(()=>__local);
+  const host={project:()=>({path:cwd}),view:()=>state};
+  await page.exposeFunction('sendRoom',p=>{validateAction('local.room',p);return room.action(host,p);});
+  await page.evaluate(()=>{const old=aiSupervisor.invoke;aiSupervisor.invoke=async(a,p)=>a==='local.room'?{ok:true,data:await sendRoom(p)}:old(a,p);});
+  const click=async(op,key='')=>{
+   await page.locator('[data-do="'+op+'"]'+(key?'[data-key="'+key+'"]':'')).first().click();
+   await page.waitForFunction(()=>!document.querySelector('.vr-room section')?.inert);
+   assert.deepEqual(errors,[]);
+  };
+  await page.getByTestId('local-room-open').click();
+  return {page,click};
+ }
+ const a=await actor('a'),b=await actor('b');
+ await a.page.fill('[name=lead]','팀장');await a.click('workspace');await a.click('publish');await a.click('confirm');
+ await a.page.fill('[name=names]','개발자');await a.click('invite');await a.click('confirm');await a.click('copy');
+ const code=await a.page.evaluate(()=>__clipboard);assert.match(code,/^VOR1-/);
+ await b.page.fill('[name=code]',code);await b.click('preview');await b.click('confirm');await b.click('confirm');
+ await b.page.locator('.vr-member').filter({hasText:'개발자'}).getByText('나',{exact:true}).waitFor();
+ await a.click('refresh');await a.click('tab','edit');await a.click('sample');await a.click('save');await a.click('confirm');
+ await b.click('refresh');await b.click('tab','link');
+ await b.page.locator('[name=target]').selectOption('a');await b.click('bind');
+ await a.click('refresh');await a.click('tab','people');
+ await a.page.locator('.vr-member').filter({hasText:'개발자'}).getByText('API · Claude Code').waitFor();
+ assert.equal(await a.page.locator('.vr-room').innerText().then(text=>text.includes(code)),false);
 });

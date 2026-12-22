@@ -8,7 +8,7 @@ const {git}=require('../team-git.cjs');
 const {validateAction,assetPath}=require('../security.cjs');
 const board={goal:'Reliable readings',rules:'UTC only',why:'Reconnect',contract:'age >= 600',
  tasks:['api','web'].map(id=>({id,who:id,scope:id+' role',files:[id+'.js'],done:'Boundary tests',checks:id+'.js | + | measuredAt'}))};
-async function setup(t){
+async function setup(t,empty=false){
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'voruvi rooms '));
  t.after(()=>fs.rm(dir,{force:true,recursive:true,maxRetries:3}));
  const remote=path.join(dir,'remote.git');await git(dir,['init','--bare',remote]);
@@ -22,7 +22,7 @@ async function setup(t){
    const p={projectId:id,op,body,revision:c.state?.revision||''};
    validateAction('local.room',p);
    const result=await room.action(host,p);
-   if(!['origin','join'].includes(op))c.state=result;
+   if(!['origin','join','preview'].includes(op))c.state=result;
    return result;
   },async send(fn,workflow=false){return room.dispatch(host,{projectId:id,sessionId:'one',text:'Private request'},workflow,fn);},
   async bind(i,target='one'){const task=c.state.tasks[i];return c.call('bind',{target,stamp:task.stamp,task:task.id});}};
@@ -30,7 +30,7 @@ async function setup(t){
   return c;
  }
  const a=await client('A'),b=await client('B');
- await a.call('create',{board});return {a,b,remote};
+ if(!empty)await a.call('create',{board});return {a,b,remote,client};
 }
 async function connect(a,b){
  await a.call('publish',{remote:a.remote});
@@ -116,4 +116,35 @@ test('an unpublished execution cannot bypass changed rules or let a foreign sess
  await a.bind(1);
  await a.send(p=>{assert.match(p.text,/new policy/);calls++;});
  assert.equal(calls,1);
+});
+test('workspace before tasks, per-person invitations, isolated identities, real Git and stale links',async t=>{
+ const {a,b,client,remote}=await setup(t,true);
+ const c=await client('C');
+ await a.call('workspace',{name:'수온 알림',lead:'형동'});
+ assert.equal(a.state.tasks.length,0);
+ await a.call('publish',{remote:a.remote});
+ await assert.rejects(a.call('invite',{names:'민지\n민지'}),/표시 이름/);
+ await a.call('invite',{names:'민지\n준호\n초대취소'});
+ const [,bSlot,cSlot,revoked]=a.state.workspace.people;
+ await a.call('cancelInvite',{id:revoked.id});
+ await assert.rejects(b.call('redeem',{remote:b.remote,code:revoked.code}),/초대 코드/);
+ await assert.rejects(b.call('connect',{remote:b.remote,pin:a.state.pin}),/초대 코드/);
+ assert.equal((await b.call('preview',{remote:b.remote,code:bSlot.code})).display,'민지');
+ await b.call('redeem',{remote:b.remote,code:bSlot.code});
+ await assert.rejects(c.call('redeem',{remote:c.remote,code:bSlot.code}),/이미 사용/);
+ assert.ok(!b.state.workspace.people.some(p=>p.code));
+ await c.call('redeem',{remote:c.remote,code:cSlot.code});
+ await a.call('refresh');assert.equal(a.state.workspace.people.filter(p=>p.joined).length,3);
+ await a.call('save',{board});
+ await assert.rejects(a.bind(0,'workflow'));
+ await a.bind(0);await b.call('refresh');await b.bind(1);await a.call('refresh');
+ const links=a.state.workspace.people.map(p=>p.links.map(l=>l.provider));
+ assert.deepEqual(links,[['codex'],['claude'],[]]);
+ await b.send(p=>{assert.match(p.text,/UTC only/);assert.doesNotMatch(p.text,/민지|준호|VOR1-/);});
+ await a.call('save',{board:{...board,goal:'수정'}});await assert.rejects(b.send(()=>assert.fail()),/변경/);
+ await b.call('refresh');await b.call('unbind',{target:'one'});await a.call('refresh');
+ assert.equal(a.state.workspace.people[1].links.length,0);
+ const raw=await git(remote,['show','refs/heads/voruvi/team-v1:team.json']);
+ assert.doesNotMatch(raw,/VOR1-|PRIVATE KEY|sessionId|Private request|bindings/);
+ const fake=JSON.parse(raw);fake.workspace.value.lead='fake';assert.throws(()=>verify(fake,a.state.pin));
 });

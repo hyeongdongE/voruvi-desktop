@@ -11,7 +11,7 @@ const tag=s=>'<span class="vr-pill">'+esc(s)+'</span>';
 const warn=s=>'<p class="vr-warn">'+esc(s)+'</p>';
 const pre=s=>'<pre>'+esc(s)+'</pre>';
 const detail=(title,content)=>'<details><summary>'+esc(title)+'</summary>'+content+'</details>';
-const date=v=>v?new Date(v).toLocaleString():'—';
+const date=v=>v?new Date(v).toLocaleString(tr('ko-KR','en-US')):'—';
 const lines=value=>value.split('\n').map(f=>f.trim()).filter(Boolean);
 const sample=()=>({goal:'센서 연결이 끊겼을 때 오래된 수온을 현재 수온으로 오인하지 않게 한다.',rules:'시간은 UTC로 전송한다. 599초와 600초를 각각 테스트한다.',
  contract:'status = FRESH | STALE | NO_DATA. 측정 후 600초부터 STALE, 이력이 없으면 NO_DATA.',why:'재전송된 과거 자료가 최신 수온을 덮어쓸 수 있다.',
@@ -26,10 +26,10 @@ function taskForm(t={}){
 }
 function editor(b,empty,owner){
  return '<div class="vr-stack"><div class="vr-row vr-between"><h3>'+tr('프로젝트 기준','Project brief')+'</h3>'+
- (empty?button('sample',tr('해수어항 예시 불러오기','Load aquarium example')):'')+'</div><div class="vr-grid">'+
+ ((empty||!b.tasks?.length)?button('sample',tr('해수어항 예시 불러오기','Load aquarium example')):'')+'</div><div class="vr-grid">'+
  input('goal',tr('목표와 개발 방향','Goal and direction'),b.goal,true,'',1200)+input('rules',tr('공통 개발 규약','Shared conventions'),b.rules,true,'',1800)+
  input('contract',tr('요구사항 · API 명세','Requirements · API contract'),b.contract,true,'',1800)+input('why',tr('결정 이유와 제약','Rationale and limits'),b.why,true,'',1000)+'</div>'+
- '<div class="vr-grid" data-tasks>'+(b.tasks||[{}]).map(taskForm).join('')+'</div><div class="vr-row">'+button('add',tr('+ 작업 추가','+ Add task'))+'</div>'+
+ '<div class="vr-grid" data-tasks>'+(b.tasks?.length?b.tasks:[{}]).map(taskForm).join('')+'</div><div class="vr-row">'+button('add',tr('+ 작업 추가','+ Add task'))+'</div>'+
  (!empty?input('author',tr('제안자 이름 · 변경 제안 시에만 사용','Name for proposals only'),'',false,'',60):'')+
  '<div class="vr-row">'+(empty?button('create',tr('이 PC에 팀 만들기','Create on this PC'),true):
  (owner?button('save',tr('기준 변경 승인','Approve revision'),true):'')+button('propose',tr('변경 제안','Propose changes'),!owner))+'</div></div>';
@@ -49,16 +49,53 @@ function diff(old,next){
 async function open(s,runtime,create){
  const projectId=s.localProjectId,project=s.local.projects.find(p=>p.id===projectId);
  if(!project||document.querySelector('.vr-room'))return;
- const d=document.createElement('dialog');d.className='vr-room';d.setAttribute('aria-label',tr('팀 작업과 면접','Team and practice'));
- d.innerHTML='<header><div><div class="vr-muted">VORUVI　/　'+esc(project.name)+'</div><h2>'+tr('팀 작업과 면접','Team & practice')+'</h2></div><div class="vr-row" data-tools></div></header><nav></nav><div role="status" aria-live="polite"></div><section></section><footer class="vr-muted"></footer>';
+ const d=document.createElement('dialog');d.className='vr-room';d.setAttribute('aria-label',tr('팀 워크스페이스','Team workspace'));
+ d.innerHTML='<header><div><div class="vr-muted">VORUVI　/　'+esc(project.name)+'</div><h2>'+tr('팀 워크스페이스','Team workspace')+'</h2></div><div class="vr-row" data-tools></div></header><nav></nav><div role="status" aria-live="polite"></div><section></section><footer class="vr-muted"></footer>';
  document.body.append(d);d.showModal();
  const $=q=>d.querySelector(q),area=$('section'),notice=$('[role="status"]');
  let data,tab='overview',selected='',busy=false,pending=null,attemptId='',editDraft=null;
  const call=(op,body={})=>runtime.call('local.room',{projectId,op,revision:data?.revision||'',body},()=>false);
  const task=()=>data?.tasks?.find(t=>t.id===selected)||data?.tasks?.[0];
- const targets=()=>s.local.sessions.filter(v=>v.projectId===projectId&&!v.planId);
- const name=v=>v.provider+' · '+(v.conversationTitle||v.messages?.find(m=>m.role==='user')?.text||v.id).slice(0,60);
+ const targets=()=>s.local.sessions.filter(v=>v.projectId===projectId&&!v.planId&&['codex','claude'].includes(v.provider));
+ const name=v=>(v.provider==='—'?'—':aiName(v.provider))+' · '+(v.conversationTitle||v.messages?.find(m=>m.role==='user')?.text||v.id).slice(0,60);
  const targetName=id=>id==='workflow'?tr('프로젝트의 일반 작업 전체','All standard project requests'):name(targets().find(a=>a.id===id)||{provider:'—',id});
+ function welcome(){
+  return '<div class="vr-stack"><div class="vr-hero"><h3>'+tr('한 팀의 기준으로, 각자의 AI와 개발하세요','One team brief for everyone’s AI')+'</h3>'+
+   muted(tr('팀장은 워크스페이스를 만들고 팀원을 초대하세요. 팀원은 같은 Git 저장소를 열고 초대 코드를 입력하세요.','Create a workspace and invite teammates. To join, open a clone of the same Git repository and enter your code.'))+'</div>'+
+   '<div class="vr-grid"><div class="vr-box"><h3>'+tr('워크스페이스 만들기','Create a workspace')+'</h3>'+
+   input('workspaceName',tr('워크스페이스 이름','Workspace name'),project.name,false,'',60)+input('lead',tr('내 표시 이름','Your display name'),'',false,tr('예시 · 이형동','Your name'),60)+
+   button('workspace',tr('워크스페이스 만들기','Create workspace'),true)+'</div>'+
+   '<div class="vr-box"><h3>'+tr('초대받은 팀원인가요?','Have an invitation?')+'</h3>'+input('code',tr('내 초대 코드','Your invite code'),'',true,'VOR1-…',120)+
+   muted(tr('팀원마다 코드가 다릅니다. 참여하려면 저장소에 쓰기 권한이 필요합니다.','Use your own code. Write access to the repository is required.'))+
+   button('preview',tr('초대 확인하기','Review invitation'))+'</div></div>'+
+   detail(tr('이전 버전의 팀 기록 가져오기','Join a legacy team'),button('join',tr('Git으로 참여','Join through Git')))+'</div>';
+ }
+ function people(){
+  const w=data.workspace,joined=w.people.filter(p=>p.joined).length;
+  return '<div class="vr-hero"><div class="vr-row vr-between"><h3>'+esc(w.name)+'</h3>'+tag(tr('참여 ','Joined · ')+joined+' / '+w.people.length)+'</div>'+
+   muted(tr('같은 저장소의 팀 전용 브랜치에 이름, 담당 작업, 연결한 AI 종류와 검사 요약이 공유됩니다. 로그인 정보, 대화와 면접 답변은 내 PC에 남습니다.','Names, tasks, linked AI providers and check summaries are shared on a dedicated branch. Credentials, chats and practice answers stay on this PC.'))+'</div>'+
+   (!data.online?'<div class="vr-box"><h3>'+tr('팀원 초대를 위해 저장소를 연결하세요','Connect the repository to invite people')+'</h3>'+
+    muted(tr('원격 저장소마다 워크스페이스를 하나 만들 수 있습니다. 저장소를 읽을 수 있는 모든 사람이 팀 기록을 볼 수 있습니다.','One workspace per remote. Everyone with repository read access can see shared records.'))+
+    button('publish',tr('저장소 확인 후 공유','Review and share'),true)+'</div>':
+    data.owner?'<div class="vr-box">'+input('names',tr('초대할 팀원 이름 · 한 줄에 한 명','Names to invite · one per line'),'',true,tr('김민지\n박준호','Alex\nSam'),6100)+
+    '<div class="vr-row">'+button('invite',tr('개인별 초대 코드 만들기','Generate individual codes'),true)+muted(tr('각 코드를 해당 팀원에게만 전달하세요. 저장소 권한은 별도로 부여해 주세요.','Send each code privately. Grant repository write access separately.'))+'</div></div>':'')+
+   '<div class="vr-box"><div class="vr-row vr-between"><h3>'+tr('팀원과 연결한 AI','Members and AI links')+'</h3>'+muted(tr('마지막 동기화 기준','At last sync'))+'</div>'+
+   w.people.map(p=>'<div class="vr-member"><span class="vr-avatar">'+esc(Array.from(p.name)[0])+'</span><div><strong>'+esc(p.name)+'</strong> '+(p.id===w.me?tag(tr('나','You')):'')+' '+(p.id==='owner'?tag(tr('팀장','Lead')):'')+
+   muted(!p.joined?tr('초대 대기 중','Invited'):!p.links.length?tr('참여 완료 · 연결한 AI 없음','Joined · no AI linked'):p.links.map(l=>l.task+' · '+aiName(l.provider)+(data.tasks.some(t=>t.stamp===l.stamp)?'':tr(' (재연결 필요)',' (relink)'))).join('  /  '))+
+   '</div><div class="vr-row">'+(p.code?button('copy',tr('초대 코드 복사','Copy code'),false,p.id)+button('cancelInvite',tr('초대 취소','Revoke invitation'),false,p.id):'')+'</div></div>').join('')+'</div>'+
+   '<div class="vr-row">'+(data.tasks.length?button('tab',tr('내 AI 연결하기','Link my AI'),true,'link'):data.owner?button('tab',tr('공통 기준과 작업 정하기','Set brief and tasks'),true,'edit'):muted(tr('팀장이 공통 기준을 등록하면 새로고침 후 AI를 연결할 수 있습니다.','Refresh after the lead publishes the brief to link your AI.')))+'</div>';
+ }
+ function aiName(provider){return provider==='claude'?'Claude Code':'Codex';}
+ function providers(){
+  const row=['codex','claude'].map(provider=>{
+   const p=s.local.providers?.find(v=>v.provider===provider);
+   const ready=p?.available&&p.authenticated;
+   const status=!p?tr('상태 확인 필요','Check status'):!p.available?tr('설치 필요','Install CLI'):!p.authenticated?tr('로그인 필요','Sign in'):tr('사용 가능','Ready');
+   return '<div class="vr-box"><div class="vr-row vr-between"><h3>'+aiName(provider)+'</h3>'+tag(status)+'</div>'+
+    (ready?button(provider,tr('새 대화 만들기','New chat')):muted(tr('이 PC에서 설치와 로그인을 확인하세요.','Check installation and sign-in on this PC.'))+pre(provider==='codex'?'codex login':'claude auth login'))+'</div>';
+  });
+  return '<div class="vr-row vr-between"><h3>'+tr('이 PC의 AI 계정','Your AI accounts on this PC')+'</h3>'+button('providers',tr('연결 상태 확인','Check sign-in'))+'</div><div class="vr-grid">'+row.join('')+'</div>';
+ }
  function overview(){
   const b=data.board;
   return '<div class="vr-box vr-tint"><div class="vr-row">'+tag('v'+data.version)+esc(data.owner?tr('승인자','Reviewer'):tr('팀원','Member'))+'</div><h3>'+esc(b.goal)+'</h3>'+muted(b.why)+'</div>'+
@@ -68,7 +105,7 @@ async function open(s,runtime,create){
     return '<div class="vr-box"><div class="vr-row">'+tag(t.id)+'<b>'+esc(t.who)+'</b></div><h3>'+esc(t.scope)+'</h3>'+muted(t.done)+
      (t.overlaps.length?warn(tr('담당 파일 중복 · ','Overlapping files · ')+t.overlaps.join(', ')):'')+
      (bindings.some(a=>a.stamp!==t.stamp)?warn(tr('연결된 세션의 기준 확인 필요','Linked session needs review')):muted(tr('연결 수 ','Linked here · ')+bindings.length))+
-     (r?muted(r.provider+' · '+r.result+' · '+r.head.slice(0,8)+' · '+date(r.at))+(r.stamp!==t.stamp?warn(tr('이전 기준으로 검사함','Based on older rules')):''):muted(tr('아직 공유된 검사 없음','No shared checks yet')))+
+     (r?muted((['codex','claude'].includes(r.provider)?aiName(r.provider):tr('AI 미확인','Unconfirmed'))+' · '+tr(({TEXT_PASS:'문자열 검사 통과',TEXT_FAIL:'문자열 검사 실패',MISSING_FILES:'파일 누락',NO_CHECKS:'검사 없음'})[r.result]||'미확인',r.result)+' · '+r.head.slice(0,8)+' · '+date(r.at))+(r.stamp!==t.stamp?warn(tr('이전 기준으로 검사함','Based on older rules')):''):muted(tr('아직 공유된 검사 없음','No shared checks yet')))+
      '<div class="vr-row">'+button('link',tr('AI 연결','Link AI'),true,t.id)+button('check',tr('검사','Inspect'),false,t.id)+'</div></div>';
    }).join('')+'</div>'+data.proposals.map(p=>'<div class="vr-box"><h3>'+tr('변경 제안 · ','Proposal · ')+esc(p.author)+' · v'+p.base+'</h3>'+diff(JSON.stringify(b,null,2),JSON.stringify(p.board,null,2))+detail(tr('제안 전문','Full proposal'),pre(JSON.stringify(p.board,null,2)))+
     (data.owner?'<div class="vr-row">'+(p.base===data.version?button('accept',tr('승인','Approve'),true,p.id):warn(tr('이전 버전','Outdated')))+button('reject',tr('반려','Reject'),false,p.id)+'</div>':'')+'</div>').join('')+
@@ -82,19 +119,20 @@ async function open(s,runtime,create){
    return '<div class="vr-box"><div class="vr-row vr-between"><b>'+esc(a.task+' · '+targetName(a.target))+'</b>'+button('unbind',tr('연결 해제','Unlink'),false,a.target)+'</div>'+
     (now?.stamp!==a.stamp?warn(tr('기준 변경 · 재연결 필요','Review changes and relink'))+diff(a.text,now?.text||''):muted(a.last?tr('최근 요청 접수 · ','Last request · ')+date(a.last):tr('연결됨 · 첫 요청 대기','Linked · waiting for a request')))+'</div>';
   }).join('');
-  return rows+'<div class="vr-box"><h3>'+tr('다음 요청에 포함할 내용','Context for subsequent requests')+'</h3>'+pre(t.text)+
-   '<label>'+tr('연결할 대상','Link to')+'<select name="target">'+targets().map(v=>'<option value="'+esc(v.id)+'" '+(v.id===s.localSessionId?'selected':'')+'>'+esc(name(v))+'</option>').join('')+'<option value="workflow">'+targetName('workflow')+'</option></select></label>'+
+  return providers()+rows+'<div class="vr-box"><h3>'+tr('다음 요청에 포함할 내용','Context for subsequent requests')+'</h3>'+pre(t.text)+
+   '<label>'+tr('연결할 대상','Link to')+'<select name="target">'+targets().map(v=>'<option value="'+esc(v.id)+'" '+(v.id===s.localSessionId?'selected':'')+'>'+esc(name(v))+'</option>').join('')+(data.workspace?'':'<option value="workflow">'+targetName('workflow')+'</option>')+'</select></label>'+
    muted(tr('선택한 대상의 이후 요청마다 위 내용을 함께 보냅니다. 공유 중이면 먼저 origin에 연결합니다. 예약과 자동 재시도에는 적용되지 않습니다.','Each new request to this target includes the preview. Shared rooms check origin first. Schedules and automatic retries are excluded.'))+
-   '<div class="vr-row">'+button('bind',tr('확인 후 연결','Confirm link'),true)+button('codex','+ Codex')+button('claude','+ Claude Code')+'</div>'+muted(tr('+ 버튼은 새 대화를 만듭니다. 미리보기 확인 후 연결하세요.','The + buttons create new chats. Confirm a link after reviewing the preview.'))+'</div>';
+   (data.workspace?muted(tr('연결하거나 해제하면 담당 작업과 AI 종류가 팀원 목록에 반영됩니다. 대화 내용은 공유하지 않습니다.','Link changes share the task and provider in the roster. Chat contents stay private.')):'')+
+   (targets().length||!data.workspace?button('bind',tr('확인 후 연결','Confirm link'),true):muted(tr('먼저 위에서 새 대화를 만들어 주세요.','Create a chat above to get started.')))+'</div>';
  }
  function checks(t){
   const e=t.evidence;
   return '<div class="vr-box"><h3>'+esc(t.done)+'</h3>'+pre(t.files.join('\n'))+
    muted(tr('커밋된 HEAD에서 문자열 규약만 검사합니다. 동작 검증은 기존 테스트와 코드 리뷰에서 확인하세요.','Only literal rules on committed HEAD are checked. Use normal tests and review for behavior.'))+
    (data.code?.dirty?warn(tr('커밋되지 않은 변경이 있습니다.','Uncommitted changes.')):'')+
-   '<div class="vr-row">'+button('inspect',tr('HEAD 검사','Inspect HEAD'),true)+'</div></div>'+
+   '<div class="vr-row">'+button('inspect',tr('최근 커밋 검사','Inspect HEAD'),true)+'</div></div>'+
    (e?'<div class="vr-box">'+(e.current?tag(e.head.slice(0,10)):warn(tr('재검사 필요','Recheck required')))+muted(date(e.at))+
-    (e.rows.map(r=>(r.pass?tag('PASS'):warn(r.reason))+pre(r.line)).join('')||muted(tr('설정된 문자열 검사가 없습니다.','No literal checks configured.')))+
+    (e.rows.map(r=>(r.pass?tag(tr('통과','Pass')):warn(r.reason))+pre(r.line)).join('')||muted(tr('설정된 문자열 검사가 없습니다.','No literal checks configured.')))+
     (e.missing?.length?warn(tr('읽을 수 없는 파일 · ','Unreadable files · ')+e.missing.join(', ')):'')+
     (e.workflow?detail(tr('연결된 작업의 검사 기록 · 당시 상태','Linked workflow · historical result'),pre(JSON.stringify(e.workflow,null,2))):'')+
     (e.symbols?.length?detail(tr('코드 위치','Declarations'),pre(e.symbols.map(x=>x.file+' · '+x.line+' · '+x.name).join('\n'))):'')+
@@ -120,16 +158,18 @@ async function open(s,runtime,create){
   pending=null;notice.textContent=message;notice.className='';
   const ready=data&&!data.empty;
   $('[data-tools]').innerHTML=(ready?button('refresh',tr('새로고침','Refresh')):'')+button('close',tr('닫기','Close'));
-  $('nav').innerHTML=ready?[['overview',tr('팀 현황','Overview')],['edit',tr('기준 편집','Edit')],['link',tr('세션 연결','Sessions')],['check',tr('코드 검사','Checks')],['study',tr('개인 면접','Practice')]].map(([id,label])=>'<button data-do="tab" data-key="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join(''):'';
+  const w=data?.workspace,hasTasks=!!data?.tasks?.length;
+  if(w&&!hasTasks&&!['people','edit'].includes(tab))tab='people';
+  $('h2').textContent=w?.name||tr('팀 워크스페이스','Team workspace');
+  const tabs=[...(w?[['people',tr('팀원 초대','Members')]]:[]),...(hasTasks?[['overview',tr('팀 현황','Overview')]]:[]),
+   ...((hasTasks||data?.owner)?[['edit',tr('공통 기준','Brief')]]:[]),
+   ...(hasTasks?[['link',tr('내 AI 연결','My AI')],['check',tr('코드 검사','Checks')],['study',tr('면접 연습','Practice')]]:[])];
+  $('nav').innerHTML=ready?tabs.map(([id,label])=>'<button data-do="tab" data-key="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join(''):'';
   $('footer').textContent=ready&&data.online?'origin / voruvi/team-v1　·　'+tr('최근 확인 ','Last sync ')+date(data.synced):tr('이 PC에만 저장','Local to this PC');
-  if(!ready){
-   area.innerHTML='<div class="vr-stack"><div class="vr-box vr-tint"><div class="vr-row vr-between"><h3>'+tr('이미 팀이 있나요?','Joining an existing team?')+'</h3>'+button('join',tr('Git으로 참여','Join through Git'))+'</div>'+
-   muted(tr('처음에는 한 명만 기준을 만들고 공유하세요. 팀원은 같은 원격 저장소에서 참여합니다.','One person creates and shares a brief. Others join from the same remote.'))+'</div>'+editor(editDraft||{},true,true)+'</div>';
-   return;
-  }
-  const t=task();selected=t.id;
+  if(!ready){area.innerHTML=welcome();return;}
+  const t=task();selected=t?.id||'';
   const picker=['link','check','study'].includes(tab)?'<label>'+tr('담당 작업','Task')+'<select name="task">'+data.tasks.map(k=>'<option value="'+esc(k.id)+'" '+(k.id===t.id?'selected':'')+'>'+esc(k.id+' · '+k.who+' · '+k.scope)+'</option>').join('')+'</select></label>':'';
-  area.innerHTML='<div class="vr-stack">'+picker+({overview,edit:()=>editor(editDraft||data.board,false,data.owner),link:()=>links(t),check:()=>checks(t),study:()=>study(t)})[tab]()+'</div>';
+  area.innerHTML='<div class="vr-stack">'+picker+({people,overview,edit:()=>editor(editDraft||data.board,false,data.owner),link:()=>links(t),check:()=>checks(t),study:()=>study(t)})[tab]()+'</div>';
   area.scrollTop=0;
  }
  function confirmStep(title,body,run){
@@ -147,9 +187,19 @@ async function open(s,runtime,create){
   if(op==='confirm'){const run=pending;cancel();return run?.();}
   if(op==='cancel'){cancel();return;}
   if(op==='tab'||['link','check','study'].includes(op)){
+   if(pending)cancel();
    if(tab==='edit')editDraft=takeBoard(area);
    if(op!=='tab'){selected=key;tab=op;}else tab=key;
    attemptId='';data=await call('read');paint();return;
+  }
+  if(op==='providers'){
+   const fresh=await runtime.call('local.providers',{},()=>false);s.local.providers=fresh.providers;paint();return;
+  }
+  if(op==='copy'){
+   const code=data.workspace.people.find(p=>p.id===key)?.code;
+   if(!code)throw Error(tr('초대를 다시 확인하세요.','Check this invitation.'));
+   await runtime.call('local.clipboard.write',{text:code},()=>false);
+   notice.textContent=tr('초대 코드를 복사했습니다. 해당 팀원에게만 전달하세요.','Copied. Send this invitation only to its recipient.');return;
   }
   if(op==='sample'){editDraft=sample();paint();return;}
   if(op==='add'){if(area.querySelectorAll('[data-task]').length<20)$('[data-tasks]').insertAdjacentHTML('beforeend',taskForm());return;}
@@ -162,13 +212,29 @@ async function open(s,runtime,create){
   const t=task(),body={};
   async function run(which=op,args=body){
    data=await call(which,args);
-   if(['create','connect','save','propose','accept','reject','refresh'].includes(which)){tab='overview';editDraft=null;}
+   if(['create','connect','save','propose','accept','reject'].includes(which)){tab='overview';editDraft=null;}
+   if(['workspace','redeem','publish','invite','cancelInvite'].includes(which)&&data.workspace)tab='people';
+   if(which==='bind'&&data.workspace)tab='people';
    if(which==='learn')attemptId=data.practice[0].id;
    paint(tr('반영했습니다.','Updated.'));
   }
-  if(op==='join'||op==='publish'){
+  if(op==='workspace')return run(op,{name:field(area,'workspaceName'),lead:field(area,'lead')});
+  if(op==='invite'){
+   const names=field(area,'names');
+   return confirmStep(tr('표시 이름이 저장소에 공유됩니다.','These names will be shared in the repository.'),pre(names),()=>run(op,{names}));
+  }
+  if(op==='cancelInvite')return confirmStep(tr('이 초대 코드를 취소할까요?','Revoke this code?'),pre(data.workspace.people.find(p=>p.id===key).name),()=>run(op,{id:key}));
+  if(op==='join'||op==='publish'||op==='preview'){
    const {id:remote,label}=await call('origin');
    const info=pre(label+'\nvoruvi/team-v1')+muted(tr('신뢰하는 저장소인지 확인하세요. 이후 연결된 요청마다 Git으로 기준을 확인합니다.','Use a trusted repository. Linked requests check Git before submission.'));
+   if(op==='preview'){
+    const code=field(area,'code');
+    return confirmStep(tr('이 저장소에서 초대를 확인할까요?','Look up the invitation here?'),info,async()=>{
+     const v=await call('preview',{remote,code});
+     confirmStep(tr('이 워크스페이스에 참여할까요?','Join this workspace?'),pre(v.name+' · '+tr('팀장 ','Lead ')+v.lead+'\n'+tr('내 이름 ','Your name ')+v.display)+muted(tr('참여 여부와 연결한 AI 종류, 작업 이름이 저장소에 공유됩니다.','Your membership, linked providers and task names are shared in the repository.')),()=>run('redeem',{remote,code}));
+    });
+   }
+   if(op==='publish'&&data.workspace)return confirmStep(tr('팀 기록을 이 저장소에 공유할까요?','Publish team records here?'),info+pre(data.workspace.name+' · '+data.workspace.people[0].name)+muted(tr('저장소에 접근할 수 있는 모든 사람이 팀 기록과 변경 이력을 읽을 수 있습니다.','Everyone with repository access can read the team records and their history.'))+(data.tasks.length?pre(JSON.stringify(data.board,null,2)):''),()=>run('publish',{remote}));
    if(op==='publish')return confirmStep(tr('팀 기준과 제안, 검사 요약을 이 저장소에 공유합니다.','Share the brief, proposals and check summaries here.'),info+pre(JSON.stringify({board:data.board,proposals:data.proposals,reports:data.reports},null,2)),()=>run('publish',{remote}));
    return confirmStep(tr('팀 기록 가져오기','Fetch team record'),info,async()=>{
     const {pin,goal}=await call('join',{remote});
@@ -205,7 +271,7 @@ async function open(s,runtime,create){
  d.addEventListener('input',e=>e.stopPropagation());
  d.addEventListener('change',e=>{e.stopPropagation();if(e.target.name==='task'){selected=e.target.value;attemptId='';paint();}});
  $('[data-tools]').innerHTML=button('close',tr('닫기','Close'));
- await guard(async()=>{data=await call('read');paint();});
+ await guard(async()=>{data=await call('read');if(data.workspace)tab='people';paint();});
 }
 root.VoruviRoom={open};
 })(globalThis);

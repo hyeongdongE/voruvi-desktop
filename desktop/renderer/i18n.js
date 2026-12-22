@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const storageKey='voruvi.language',supported=new Set(['en','ko']);let language='en';
+ const storageKey='voruvi.language',supported=new Set(['en','ko']);let language='ko';
  try{const saved=root.localStorage?.getItem(storageKey);if(supported.has(saved))language=saved;}catch{}
  const catalog=()=>root.SupervisorEnglish||{};
  function text(value){if(language==='ko'||typeof value!=='string')return value;const messages=catalog();if(Object.hasOwn(messages,value))return messages[value];const body=value.trim();return body&&Object.hasOwn(messages,body)?value.match(/^\s*/)[0]+messages[body]+value.match(/\s*$/)[0]:value;}

@@ -37,3 +37,13 @@
 .vr-room footer{padding:13px 26px;border-top:1px solid var(--border,#ddd)}
 @media(max-width:720px){.vr-room .vr-grid{grid-template-columns:1fr}.vr-room nav button{padding:8px 6px;font-size:12px}.vr-room header,.vr-room nav,.vr-room section{padding-inline:14px}.vr-room .vr-box{padding:12px}}
 .vr-room [hidden]{display:none!important}
+.vr-room .vr-hero{background:var(--accent-soft,#edf0ff);border-radius:14px;padding:22px;display:grid;gap:8px}
+.vr-room .vr-hero h3{font-size:20px;line-height:1.45;letter-spacing:-.035em}
+.vr-room :is(h3,p,button,label){word-break:keep-all;overflow-wrap:anywhere}
+.vr-room .vr-member{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:12px;padding-block:12px;border-top:1px solid var(--border,#dadde5)}
+.vr-room .vr-avatar{display:grid;place-items:center;border-radius:50%;height:36px;background:var(--accent-soft,#edf0ff);color:var(--accent,#3341a8);font-weight:700}
+.vr-room .vr-grid>.vr-box{align-self:stretch;align-content:start}
+.vr-room .vr-grid>.vr-box>button:last-child{margin-top:6px}
+.vr-room header>div:first-child{flex:1}
+.vr-room header h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.vr-room .vr-member{grid-template-columns:36px 1fr}.vr-room .vr-member .vr-row{grid-column:2}}

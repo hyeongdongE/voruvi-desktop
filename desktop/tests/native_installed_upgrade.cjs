@@ -33,7 +33,7 @@ async function getState(projectId){const s=await invoke('local.snapshot'),k=awai
   const before=await getState(projectId);assert.equal(before.sessions.length,1);assert.equal(before.knowledge.length,1);assert.match(before.knowledge[0].content,/Synthetic upgrade note/);assert.equal(before.draft,draft);
   await fs.writeFile(record,JSON.stringify({projectId,before}));await app.close();app=null;assert.deepEqual(errors,[]);console.log('PASS old installed profile seeded.');
  }else{
-  const {projectId,before}=JSON.parse(await fs.readFile(record,'utf8'));await launch();assert.equal(await app.evaluate(({app})=>app.getVersion()),'0.4.1-beta.47.8');
+  const {projectId,before}=JSON.parse(await fs.readFile(record,'utf8'));await launch();assert.equal(await app.evaluate(({app})=>app.getVersion()),require('../package.json').version);
   const after=await getState(projectId);
   assert.equal(after.project.id,before.project.id);assert.equal(after.project.path,before.project.path);
   for(const key of ['sessions','knowledge','draft','preferences','fileSha'])assert.deepEqual(after[key],before[key],key+' not preserved');
@@ -58,7 +58,7 @@ async function getState(projectId){const s=await invoke('local.snapshot'),k=awai
    }
   }
   await page.screenshot({path:path.join(out,'upgrade-personal-workspace.png')});await app.close();app=null;assert.deepEqual(errors,[]);
-  await fs.writeFile(path.join(out,'installed-upgrade-results.json'),JSON.stringify({status:'PASS',oldVersion:'0.4.1-beta.47.7',newVersion:'0.4.1-beta.47.8',installed:true,projectPreserved:true,sessionPreserved:true,knowledgePreserved:true,draftPreserved:true,preferencesPreserved:true,originalFilePreserved:true,newWorkspaceInitialized:true,automatedLayoutCases:layout,providerActionRequested:false,errors},null,2));
+  await fs.writeFile(path.join(out,'installed-upgrade-results.json'),JSON.stringify({status:'PASS',oldVersion:'0.4.1-beta.47.7',newVersion:require('../package.json').version,installed:true,projectPreserved:true,sessionPreserved:true,knowledgePreserved:true,draftPreserved:true,preferencesPreserved:true,originalFilePreserved:true,newWorkspaceInitialized:true,automatedLayoutCases:layout,providerActionRequested:false,errors},null,2));
   console.log('PASS actual installer upgrade: project/session/knowledge/draft/preferences/original file preserved.');
  }
 })().catch(async e=>{console.error(e.stack);if(page)await page.screenshot({path:path.join(out,'upgrade-failure.png')}).catch(()=>{});process.exitCode=1;}).finally(async()=>{if(app)await app.close().catch(()=>{});});
