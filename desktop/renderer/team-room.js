@@ -85,7 +85,7 @@ async function open(s,runtime,create,selectChat){
  const call=(op,body={})=>runtime.call('local.room',{projectId,op,revision:data?.revision||'',body},()=>false);
  const task=()=>data?.tasks?.find(t=>t.id===selected)||data?.tasks?.[0];
  const targets=()=>s.local.sessions.filter(v=>v.projectId===projectId&&!v.planId&&['codex','claude'].includes(v.provider));
- const name=v=>(v.provider==='—'?'—':aiName(v.provider))+' · '+(v.conversationTitle||v.messages?.find(m=>m.role==='user')?.text||v.id).slice(0,60);
+ const name=v=>(v.provider==='—'?'—':aiName(v.provider))+' · '+(v.conversationTitle||v.messages?.find(m=>m.role==='user')?.text||tr('새 대화 ','New chat ')+v.id.slice(-6)).slice(0,60);
  const targetName=id=>id==='workflow'?tr('프로젝트의 일반 작업 전체','All standard project requests'):name(targets().find(a=>a.id===id)||{provider:'—',id});
  function welcome(){
   return '<div class="vr-stack"><div class="vr-hero"><h3>'+tr('한 팀의 기준으로, 각자의 AI와 개발하세요','One team brief for everyone’s AI')+'</h3>'+
@@ -323,7 +323,7 @@ async function open(s,runtime,create,selectChat){
    return confirmStep(tr('기여 내용과 검사 결과를 공유할까요?','Share your contribution and check result?'),pre([me(),t.id,t.requirement,t.api,t.evidence.head,work].join('\n'))+muted(tr('연결한 AI 종류와 검사 시각이 포함됩니다.','Includes provider and inspection time.')),()=>run('contribute',{task:t.id,work}));
   }
   if(op==='unbind')body.target=key;
-  if(op==='learn'){body.head=t.evidence.head;for(const k of ['role','decision','alternative','proof'])body[k]=field(area,k);}
+  if(op==='learn'){body.language=tr('ko','en');body.head=t.evidence.head;for(const k of ['role','decision','alternative','proof'])body[k]=field(area,k);}
   if(op==='answer'){body.attempt=key;body.text=field(area,'answer');}
   if(['save','accept','propose','reject','report'].includes(op)){
    const proposal=data.proposals.find(p=>p.id===key);

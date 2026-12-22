@@ -60,7 +60,9 @@ async function launch(c,exe){
   };
  },c.cwd);
  const project=await c.invoke('local.project.pick');
- requireOK(project.id&&path.resolve(project.path).toLowerCase()===c.cwd.toLowerCase(),'WRONG_FOLDER');
+ requireOK(project.id&&project.path,'PROJECT_NOT_SELECTED');
+ const [actual,expected]=await Promise.all([fs.realpath(project.path),fs.realpath(c.cwd)]);
+ requireOK(actual.toLowerCase()===expected.toLowerCase(),'WRONG_FOLDER');
  c.projectId=project.id;
  const session=await c.invoke('local.session.create',{projectId:c.projectId,provider:c.provider});
  c.sid=session.id;c.record.session=digest(c.sid).slice(0,16);
@@ -138,7 +140,8 @@ async function run(){
   await exec('git',['--version'],{windowsHide:true}).catch(()=>requireOK(false,'GIT_REQUIRED'));
   const exe=process.env.VORUVI_INSTALLED_EXE;
   requireOK(path.isAbsolute(exe),'INSTALLED_EXE_REQUIRED');
-  root=await fs.mkdtemp(path.join(os.tmpdir(),'Voruvi-6-'));
+  // Windows may expose TEMP with an 8.3 alias. Compare canonical paths, as addProject does.
+  root=await fs.realpath(await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()),'Voruvi-6-')));
   const pilot=await prepare(root);clients=pilot.clients;
   result.sessions=clients.map(c=>c.record);
   for(const c of clients){result.phase='launch_'+c.t.id;console.log(result.phase);await launch(c,exe);}

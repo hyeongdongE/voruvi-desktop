@@ -154,6 +154,10 @@ test('workspace before tasks, per-person invitations, isolated identities, real 
  await b.call('inspect',{task:'web'});
  await assert.rejects(b.call('report',{task:'web'}));
  await b.call('contribute',{task:'web',work:'수온 상태 표시 및 경계값 검사'});
+ await b.call('learn',{task:'web',head:b.state.tasks[1].evidence.head,role:'UI',decision:'Clock',alternative:'Cache',proof:'Tests',language:'en'});
+ assert.match(b.state.practice[0].question,/what problem/);
+ await b.call('answer',{task:'web',attempt:b.state.practice[0].id,text:'Tested alternative'});
+ assert.match(b.state.practice[0].question,/web.js/);
  await a.call('refresh');assert.equal(a.state.reports[0].who,'민지');assert.equal(a.state.reports[0].api,'A1');
  const more={...specs,requirements:[...specs.requirements,{...specs.requirements[0],id:'R2'}],apis:[...specs.apis,{...specs.apis[0],id:'A2',path:'/v2'}]};
  await b.call('propose',{author:'fake',board:more});await a.call('refresh');

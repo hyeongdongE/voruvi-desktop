@@ -59,11 +59,12 @@ const schemas={
  read:{},origin:{},create:{board:null},join:{remote:64},connect:{remote:64,pin:64},publish:{remote:64},
  save:{board:null},propose:{board:null,author:60},accept:{id:36},reject:{id:36},
  bind:{task:32,target:180,stamp:64},unbind:{target:180},inspect:{task:32},report:{task:32},contribute:{task:32,work:600},
- learn:{task:32,role:700,decision:1000,alternative:700,proof:800,head:64},
+ learn:{task:32,role:700,decision:1000,alternative:700,proof:800,head:64,language:null},
  answer:{task:32,attempt:36,text:2600},refresh:{}
 };
 function validate({op,body}){
  check(Object.hasOwn(schemas,op));keys(body,schemas[op]);
+ if(op==='learn'&&body.language!==undefined)check(['ko','en'].includes(body.language));
  if('board' in body)board(body.board);
 }
 function brief(b,t){
@@ -109,15 +110,25 @@ function startPractice(s,t,body,e){
  const source=symbol?.file||t.files.find(f=>e.history.split('\n').includes(f))||t.files[0];
  return {id:crypto.randomUUID(),task:t.id,head:e.head,at:time(),stamp:e.stamp,version:active(s).version,
   role,decision,alternative,proof,source,symbol,workflow:e.workflow,history:e.history,checks:e.rows,goal:b.goal,why:b.why,done:t.done,answers:[],
-  question:'팀의 목표 “'+b.goal+'”와 관련해 “'+b.why+'”라는 결정은 어떤 문제를 해결했고 어떤 제약을 남겼나요?'};
+  language:body.language||'ko',
+  question:body.language==='en'?'For the goal “'+b.goal+'”, what problem did the decision “'+b.why+'” solve and what limits remain?':'팀의 목표 “'+b.goal+'”와 관련해 “'+b.why+'”라는 결정은 어떤 문제를 해결했고 어떤 제약을 남겼나요?'};
 }
 function respond(a,text){
  const i=a.answers.length;check(i<4,'연습을 마쳤습니다.');
  const cited=text.includes(a.source)||text.includes(path.basename(a.source))||text.includes(a.head.slice(0,7));
  const tested=/테스트|검증|실패|재현|test|assert|예상|기댓값/i.test(text);
  const counter=/대안|대신|비교|반면|단점|장점|비용|한계|trade.off|alternative/i.test(text);
- const hint=i===0&&!counter?'검토한 대안과 선택의 비용을 덧붙여 보세요.':!cited?'관련 파일이나 커밋을 짚어 보세요.':!tested?'실패 입력과 기대 결과를 덧붙여 보세요.':'구현과 실제 검사 기록을 대조해 설명을 확인하세요.';
+ const hint=a.language==='en'?
+  (i===0&&!counter?'Add the alternative and its trade-offs.':!cited?'Mention a relevant file or commit.':!tested?'Give a failing input and expected result.':'Compare your explanation against the code and the checks.'):
+  i===0&&!counter?'검토한 대안과 선택의 비용을 덧붙여 보세요.':!cited?'관련 파일이나 커밋을 짚어 보세요.':!tested?'실패 입력과 기대 결과를 덧붙여 보세요.':'구현과 실제 검사 기록을 대조해 설명을 확인하세요.';
  a.answers.push({question:a.question,text,hint,at:time()});
+ if(a.language==='en'){
+  a.question=[
+   (counter?'What code would change with a different solution?':'Why did you reject “'+a.alternative+'”?')+' In '+a.source+(a.symbol?' at line '+a.symbol.line+' ('+a.symbol.name+')':'')+', distinguish your contribution from help by AI and teammates.',
+   (tested?'Which edge case could the existing checks miss?':'Give an input that breaks “'+a.done+'” and the expected result.')+' '+(a.checks[0]?'What behavior does “'+a.checks[0].line+'” leave untested?':'How would you reproduce it?'),
+   'In a separate workspace, change one assumption in '+a.source+' and reproduce the failure. Explain the decision, code location, failure condition and test result again.',''
+  ][i];return;
+ }
  a.question=[
   (counter?'대안을 바꾸면 어떤 코드가 달라지나요?':'검토했던 “'+a.alternative+'”를 택하지 않은 이유는 무엇인가요?')+' '+a.source+(a.symbol?' '+a.symbol.line+'행의 '+a.symbol.name:'')+'에서 직접 맡은 부분과 AI 또는 동료가 도운 부분을 구분해 주세요.',
   (tested?'기존 검사에서 놓칠 수 있는 경계값은 무엇인가요?':'“'+a.done+'”을 깨는 입력 하나와 예상 결과를 설명해 주세요.')+' '+(a.checks[0]?'문자열 검사 “'+a.checks[0].line+'”만으로 실제 동작을 보장할 수 있나요?':'어떤 테스트로 재현할 수 있나요?'),
