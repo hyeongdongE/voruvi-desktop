@@ -103,6 +103,10 @@ try {
         if ($upgrade.status -ne 'PASS') { throw 'Missing upgrade evidence' }
         $receipt.upgrade='PASS'
     }
+    $receipt.phase='installed-claude-bridge'
+    node (Join-Path $Repository 'desktop/tests/native_installed_claude.cjs')
+    Check-Exit 'Installed Claude approval bridge'
+    $receipt.claudeBridge='PASS'
     $receipt.phase='native-ui'
     node (Join-Path $Repository 'desktop/tests/native_installed_personal_workspace.cjs')
     Check-Exit 'Installed Electron acceptance'

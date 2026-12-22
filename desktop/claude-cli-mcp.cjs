@@ -1,7 +1,10 @@
 // One run, loopback only. No credentials, file access, shell execution or remote listener.
 const http=require('node:http'),{randomBytes,timingSafeEqual}=require('node:crypto');
 async function createBridge({permission,coordinate,active=()=>true}){
- const [{McpServer},{StreamableHTTPServerTransport},{z}]=await Promise.all([import('@modelcontextprotocol/sdk/server/mcp.js'),import('@modelcontextprotocol/sdk/server/streamableHttp.js'),import('zod')]);
+ // Resolve from the packaged Electron worker's CommonJS loader, including app.asar.
+ const {McpServer}=require('@modelcontextprotocol/sdk/server/mcp.js');
+ const {StreamableHTTPServerTransport}=require('@modelcontextprotocol/sdk/server/streamableHttp.js');
+ const {z}=require('zod');
  const token=randomBytes(32).toString('hex'),seen=new Set(),connections=new Set(),controllers=new Set();let closed=false,inflight=0;
  const server=http.createServer(async(req,res)=>{
   const deny=status=>{req.resume();res.writeHead(status);res.end();};

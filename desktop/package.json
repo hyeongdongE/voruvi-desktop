@@ -1,6 +1,6 @@
 {
   "name": "ai-supervisor-desktop",
-  "version": "0.4.1-beta.47.8",
+  "version": "0.4.1-beta.47.9",
   "private": true,
   "description": "Voruvi Windows desktop workspace",
   "author": "Voruvi",
@@ -14,7 +14,9 @@
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/ibm-plex-sans-kr": "5.3.0",
-    "markdown-it": "15.0.3"
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "markdown-it": "15.0.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.273",

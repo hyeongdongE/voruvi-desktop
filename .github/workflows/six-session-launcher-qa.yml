@@ -30,6 +30,9 @@ jobs:
           $folder=Join-Path $env:RUNNER_TEMP 'Voruvi QA'
           $install=Start-Process $exe.FullName -ArgumentList "/S /D=$folder" -Wait -PassThru
           if ($install.ExitCode -ne 0) {throw 'Install failed'}
+          $env:VORUVI_INSTALLED_EXE=Join-Path $folder 'Voruvi.exe'
+          node desktop/tests/native_installed_claude.cjs baseline
+          if ($LASTEXITCODE -ne 0) {throw 'Unexpected error while inspecting original Claude bridge'}
           Set-Location desktop/tools/six-session
           $code=[IO.File]::ReadAllText((Resolve-Path verify.cjs)).Replace("`r`n","`n")
           [IO.File]::WriteAllText((Resolve-Path verify.cjs),$code)
