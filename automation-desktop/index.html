@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Voruvi Local · 매출표 검사</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="renderer.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><div class="brand"><img src="icon.svg" alt="">Voruvi <span>Local</span></div><span class="local">이 PC에서만 처리</span></div></header>
+<main class="wrap">
+<div class="intro">
+<div><p class="eyebrow">매출 관리 &nbsp; / &nbsp; CSV</p><h1>매출표 사전 검사</h1>
+<p>여러 파일의 금액을 합산하고 중복된 주문을 찾습니다.</p></div>
+<div class="controls"><button id="example">예제로 확인</button><button class="primary" id="pick">CSV 선택</button></div>
+</div>
+<section class="format">
+ <div><b>필수 열</b><span>거래처</span><span>주문번호</span><span>주문행</span><span>금액</span></div>
+ <small>최대 8개 · 합계 1.5 MiB · 5,000행</small>
+</section>
+<section id="report" aria-live="polite">
+<div class="empty">
+<svg viewBox="0 0 96 72" width="96" height="72" fill="none" aria-hidden="true">
+<g transform="rotate(-10 43 39)"><rect x="13" y="8" width="55" height="54" rx="7" fill="#deede8" stroke="#8ab4a6"/></g>
+<rect x="26" y="13" width="57" height="51" rx="6" fill="#fff" stroke="#327667" stroke-width="1.7"/><path d="M27 26h55M27 39h55M27 51h55M45 26v37" stroke="#9bc5bb"/><path d="M33 20h11" stroke="#327667" stroke-width="3" stroke-linecap="round"/>
+<circle cx="77" cy="54" r="13" fill="#126453"/><path d="m71 54 4 4 8-9" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<h2>검사할 CSV 파일을 선택하세요</h2>
+<p>파일이 없다면 예제로 중복 주문을 확인해 보세요.</p>
+</div></section>
+<footer>원본을 변경하거나 검사한 내용을 저장하지 않습니다. <span>Local {{version}} · 기준 {{desktopVersion}}</span></footer>
+</main></body></html>
