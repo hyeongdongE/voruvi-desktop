@@ -23,8 +23,12 @@ def stage(dest):
     (python / 'python313._pth').write_text('python313.zip\n.\n../backend\n', encoding='ascii')
     modules = dest / 'backend/automation_engine'
     modules.mkdir(parents=True)
-    for name in ('__init__.py', 'preflight.py'):
+    for name in ('__init__.py', 'preflight.py', 'workspace.py'):
         shutil.copyfile(ROOT / 'automation_engine' / name, modules / name)
+    legacy = dest / 'backend/desktop_engine'
+    legacy.mkdir()
+    for name in ('__init__.py', 'personal_workspace.py'):
+        shutil.copyfile(ROOT / 'desktop_engine' / name, legacy / name)
 
 
 if __name__ == '__main__':

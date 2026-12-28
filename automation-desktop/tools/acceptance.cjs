@@ -49,13 +49,14 @@ async function legacy(restart) {
 }
 async function check() {
   const before = old ? await legacy(false) : null;
-  const client = await _electron.launch({executablePath:exe, args:['--automation-qa'],env});
+  const client = await _electron.launch({executablePath:exe, args:['--automation-qa','--qa-id='+marker.replaceAll('-','')],env});
   try {
     const info = await client.evaluate(({app})=>({profile:app.getPath('userData'),packaged:app.isPackaged}));
     assert.equal(path.basename(info.profile),manifest.name+'-qa');
     assert.equal(info.packaged,true);
     const page = await client.firstWindow();
-    await page.waitForSelector('#pick');
+    await page.waitForSelector('#pick:enabled');
+    await page.screenshot({path:path.join(qa,'new.png')});
     assert.equal(await page.evaluate(()=>localStorage.getItem('automation-marker')),null);
     for(const item of cases){
       const files = item.files.map(f=>path.join(qa,f));

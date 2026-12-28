@@ -3,30 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Voruvi Local · 매출표 검사</title>
+<title>Voruvi Local · 개인 업무</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="renderer.js"></script>
 </head>
 <body>
-<header><div class="wrap bar"><div class="brand"><img src="icon.svg" alt="">Voruvi <span>Local</span></div><span class="local">이 PC에서만 처리</span></div></header>
-<main class="wrap">
-<div class="intro">
-<div><p class="eyebrow">매출 관리 &nbsp; / &nbsp; CSV</p><h1>매출표 사전 검사</h1>
-<p>여러 파일의 금액을 합산하고 중복된 주문을 찾습니다.</p></div>
-<div class="controls"><button id="example">예제로 확인</button><button class="primary" id="pick">CSV 선택</button></div>
-</div>
-<section class="format">
- <div><b>필수 열</b><span>거래처</span><span>주문번호</span><span>주문행</span><span>금액</span></div>
- <small>최대 8개 · 합계 1.5 MiB · 5,000행</small>
-</section>
-<section id="report" aria-live="polite">
-<div class="empty">
-<svg viewBox="0 0 96 72" width="96" height="72" fill="none" aria-hidden="true">
-<g transform="rotate(-10 43 39)"><rect x="13" y="8" width="55" height="54" rx="7" fill="#deede8" stroke="#8ab4a6"/></g>
-<rect x="26" y="13" width="57" height="51" rx="6" fill="#fff" stroke="#327667" stroke-width="1.7"/><path d="M27 26h55M27 39h55M27 51h55M45 26v37" stroke="#9bc5bb"/><path d="M33 20h11" stroke="#327667" stroke-width="3" stroke-linecap="round"/>
-<circle cx="77" cy="54" r="13" fill="#126453"/><path d="m71 54 4 4 8-9" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<h2>검사할 CSV 파일을 선택하세요</h2>
-<p>파일이 없다면 예제로 중복 주문을 확인해 보세요.</p>
-</div></section>
-<footer>원본을 변경하거나 검사한 내용을 저장하지 않습니다. <span>Local {{version}} · 기준 {{desktopVersion}}</span></footer>
-</main></body></html>
+<aside>
+  <div class="brand"><img src="icon.svg" alt="">Voruvi <span>Local</span></div>
+  <nav aria-label="업무 공간">
+    <button id="new" data-view="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 업무</button>
+    <p class="label">업무 공간</p>
+    <button data-view="tasks"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>내 자동화<span id="tasksCount"></span></button>
+    <button data-view="inbox"><svg viewBox="0 0 24 24"><path d="M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5"/></svg>검토함<span id="inboxCount"></span></button>
+    <button data-view="history"><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 2 8M12 7v6l3 2"/></svg>실행 기록<span id="historyCount"></span></button>
+    <button data-view="archive"><svg viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></svg>보관함<span id="archiveCount"></span></button>
+  </nav>
+  <div class="bottom">
+    <button id="import"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>이전 업무 가져오기</button>
+    <div class="version">Local {{version}}<br>Voruvi {{desktopVersion}} 기반</div>
+  </div>
+</aside>
+<main>
+  <header><span>개인 업무 공간</span><span class="local">이 PC에서만 처리</span></header>
+  <div class="wrap">
+    <div id="feedback" role="status" hidden></div>
+    <div class="intro"><div><h1 id="title">새 업무</h1><p id="subtitle"></p></div><div id="tools" class="controls"></div></div>
+    <div id="editor" hidden>
+      <form id="taskForm" class="card">
+        <div class="heading"><div class="sheet"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg></div>
+          <div><h2>매출표 사전 검사</h2><p>같은 거래처의 주문번호와 주문행을 대조하고 금액을 합산합니다.</p></div>
+        </div>
+        <label for="name">업무 이름</label>
+        <input id="name" required maxlength="150" placeholder="예&#41; 금요일 거래처별 매출 확인" autocomplete="off">
+        <label for="goal">업무 목표</label>
+        <textarea id="goal" rows="2" required maxlength="4000" placeholder="예&#41; 거래처별로 중복 주문을 찾아 정산 전에 확인합니다."></textarea>
+        <div class="controls right"><button id="cancel" type="button" hidden>취소</button><button id="save" class="primary">업무 저장</button></div>
+      </form>
+    </div>
+    <section id="detail" hidden></section>
+    <section id="check" class="card" hidden>
+      <div class="block"><div><h2 id="checkTitle">CSV 빠른 검사</h2><p id="checkNote"></p></div>
+        <div class="controls"><button id="example">예제로 확인</button><button class="primary" id="pick">CSV 선택</button></div>
+      </div>
+      <div class="format"><div><b>필수 열</b><span>거래처</span><span>주문번호</span><span>주문행</span><span>금액</span></div><small>8개 파일 · 총 1.5 MiB · 5,000행 이내</small></div>
+      <div id="report" aria-live="polite" hidden></div>
+    </section>
+    <section id="listing" hidden></section>
+    <footer>원본 파일은 변경하지 않습니다. <span>Windows 개발 미리보기</span></footer>
+  </div>
+</main>
+<dialog id="confirm"><h2 id="question"></h2><p id="explain"></p><form method="dialog" class="controls right"><button value="no" autofocus>취소</button><button class="primary" value="yes" id="confirmYes">확인</button></form></dialog>
+</body></html>

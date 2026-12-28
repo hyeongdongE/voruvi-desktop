@@ -1,43 +1,84 @@
 *{box-sizing:border-box}
-body{margin:0;background:#f4f6f6;color:#192927;font:14px/1.65 "Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all}
-.wrap{width:min(90%,940px);margin:auto}
-header{background:white;border-bottom:1px solid #e1e6e5}
-.bar,.brand,.intro,.controls,.format,.format div,.heading,footer,.source{display:flex;align-items:center;justify-content:space-between}
-.bar{height:68px}
-.brand{font-weight:700;letter-spacing:-.7px;font-size:21px}
-.brand img{width:31px;margin-right:10px}
-.brand span{color:#147360;margin-left:5px}
-.local{color:#236a57;font-size:13px}
-.local:before{content:'';display:inline-block;width:8px;height:8px;background:#249573;border-radius:50%;margin-right:8px}
-.intro{margin:36px 0 25px;align-items:end}
-h1,h2,p{margin:0}
-h1{font-size:30px;letter-spacing:-1.5px;margin:3px 0}
-h2{font-size:19px;letter-spacing:-.65px}
-p,small,footer{color:#586967}
-.eyebrow{font-size:13px;color:#13705a;font-weight:600}
-.controls,.format div{gap:9px}
-button{background:white;font:inherit;font-weight:600;border-radius:9px;border:1px solid #ced9d5;cursor:pointer;color:#21342f;padding:10px 18px}
-button:hover{background:#e8f1ee}
-button.primary{background:#106452;border-color:#106452;color:white}
-button.primary:hover{background:#0b493d}
+[hidden]{display:none!important}
+:root{--green:#106452;--ink:#182c28;--muted:#61716e;--border:#dce5e2;--rail:224px}
+body{margin:0;background:#f4f7f6;color:var(--ink);font:14px/1.6 "Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+aside{position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;background:#112f2c;color:#f7fffc;width:var(--rail);padding:25px 16px;overflow:auto}
+.brand,.heading,.bar,.intro,.block,.controls,.format,.format div,footer,.source,.tags,header,.pages{display:flex;align-items:center}
+.brand{font-weight:700;letter-spacing:-.6px;font-size:21px;padding:0 9px;gap:5px;margin-bottom:30px}
+.brand img{width:33px;margin-right:5px}
+.brand span{color:#8bdcc2}
+button,input,textarea{font:inherit;color:inherit}
+button{border-radius:9px;padding:9px 15px;background:white;border:1px solid #ced9d5;font-weight:600;cursor:pointer;white-space:nowrap}
+button:hover{background:#edf5f1}
+button.primary{background:var(--green);border-color:var(--green);color:white}
+button.primary:hover{background:#0a493d}
+button.plain{font-size:13px;border:none;color:#226558;background:transparent;padding:6px 9px}
+button.plain:hover{background:#e5f2ed}
 button:disabled{opacity:.5;cursor:progress}
-button:focus-visible{outline:3px solid #51a896;outline-offset:2px}
-.format{gap:10px;flex-wrap:wrap;background:#e8eeec;padding:15px 20px;border-radius:12px;font-size:13px}
-.format span{background:#fff;padding:3px 9px;border-radius:6px}
-.format b{margin-right:6px}
+:focus-visible{outline:3px solid #63b59f;outline-offset:2px}
+svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+aside button{background:transparent;display:flex;align-items:center;gap:12px;width:100%;border:0;color:#cfe0dc;text-align:left;padding:12px;margin:3px 0;font-weight:500}
+aside button:hover,aside button.current{background:#224840;color:white}
+aside button.current{font-weight:700}
+aside button span{margin-left:auto;min-width:24px;text-align:center;border-radius:6px;font:12px/22px "Segoe UI";background:#ffffff12}
+#new{background:#a2e6ca;color:#113a30;font-weight:700;justify-content:center;gap:7px}
+#new:hover{background:#c2f2dd}
+.label{font-size:12px;color:#96b6ac;margin:30px 13px 8px}
+.bottom{margin-top:auto;padding-top:28px}
+.version{line-height:1.8;font-size:12px;border-top:1px solid #31514d;padding:17px 10px 0;color:#a3bcb6;margin-top:12px}
+main{margin-left:var(--rail)}
+header{justify-content:space-between;border-bottom:1px solid var(--border);background:white;padding:0 5%;height:60px;font-size:13px;color:#425e57}
+.local{color:var(--green);font-weight:600}
+.local:before{content:'';display:inline-block;width:8px;height:8px;background:#219573;border-radius:50%;margin-right:8px}
+.wrap{width:90%;max-width:960px;margin:auto;padding:25px 0 30px}
+.intro,.block,.format,footer,.source,.pages{justify-content:space-between;gap:14px;flex-wrap:wrap}
+.intro{margin:0 0 20px}
+.intro>div:first-child{min-width:0;flex:1 1 290px}
+h1,h2,p{margin:0}
+h1{font-size:27px;line-height:1.4;letter-spacing:-1px}
+h2{font-size:17px;letter-spacing:-.55px}
+p,small,footer{color:var(--muted)}
+p{font-size:13px;margin-top:4px}
+.intro p{font-size:14px}
+.controls,.format div,.tags{gap:8px;flex-wrap:wrap}
+.right{margin-top:17px;justify-content:flex-end}
+.card,dialog{background:white;border:1px solid var(--border);border-radius:15px;padding:22px 25px;box-shadow:0 3px 8px #1d493504;margin-bottom:16px}
+.heading{gap:14px}
+.sheet{flex:none;color:#0d7358;background:#def3ea;display:grid;place-items:center;width:46px;height:46px;border-radius:12px}
+.sheet svg{width:25px;height:25px}
+label{display:block;font-weight:600;font-size:13px;margin:16px 0 6px}
+input,textarea{width:100%;border:1px solid #ccd8d4;background:#fcfdfd;border-radius:8px;padding:9px 13px;display:block;resize:vertical}
+textarea{min-height:66px}
+input::placeholder,textarea::placeholder{color:#7b8a86}
+.format{gap:10px;background:#eff4f2;padding:12px 15px;border-radius:10px;font-size:12px;margin-top:17px}
+.format span{background:#fff;padding:2px 8px;border-radius:5px}
 small,footer{font-size:12px}
-#report{background:white;margin:18px 0;border:1px solid #dce4e1;border-radius:16px;padding:26px 30px;box-shadow:0 3px 6px #25342e04}
-.empty{text-align:center;padding:65px 0}
-.empty h2{margin:13px 0 6px}
-.status{border-radius:7px;padding:4px 11px;font-weight:600;font-size:13px;background:#ddf4e9;color:#126453}
-body[data-state=REVIEW] .status{background:#fff0cf;color:#8a4c00}
-body[data-state=BLOCKED] .status{background:#ffeded;color:#942425}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0;border-top:1px solid #e4e9e7;border-bottom:1px solid #e4e9e7;padding:20px 0;gap:14px}
+#report{border-top:1px solid var(--border);margin-top:20px;padding-top:17px;scroll-margin:20px}
+.status{display:inline-block;border-radius:7px;padding:4px 10px;font-weight:600;font-size:12px;background:#ddf4e9;color:#126453;white-space:nowrap}
+.REVIEW{background:#fff0cf;color:#8a4c00}
+.BLOCKED{background:#ffeded;color:#942425}
+.soft{background:#eef1f3;color:#485d67}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
 .metric{min-width:0;overflow-wrap:anywhere}
-.metric strong{font-size:clamp(18px,2.5vw,26px);font-variant-numeric:tabular-nums;display:block;letter-spacing:-.6px}
-.metric:last-child{color:#99610d}
-.notice{margin:15px 0;background:#f6f8f7;border-radius:10px;padding:13px 16px;color:#354d46}
-.source{padding:7px 0;gap:15px}
-.source span:first-child{overflow-wrap:anywhere}
-.source span:last-child{white-space:nowrap;color:#586967}
-footer span{color:#74817d}
+.metric strong{font-size:clamp(17px,2vw,24px);font-variant-numeric:tabular-nums;display:block;letter-spacing:-.5px}
+.metric:last-child{color:#915c09}
+.notice,#feedback{margin:12px 0;background:#f5f8f7;border-radius:9px;padding:11px 14px;color:#354d46}
+#feedback{margin:0 0 16px;background:#dcf2e8;color:#13644f}
+#feedback.error{background:#fce9e6;color:#87261b}
+.source{padding:5px 0;gap:15px;font-size:13px}
+.source span:last-child{color:var(--muted)}
+.taskGoal{white-space:pre-wrap;max-height:210px;overflow:auto;margin-top:10px}
+.entry{padding:18px 22px;margin-bottom:12px}
+.entry .bar{justify-content:space-between;gap:16px;align-items:flex-start}
+.entry h2{font-size:16px}
+.entry p{color:#526861}
+.entry .tags{margin-top:10px;color:#70847e;font-size:12px}
+.entry .controls{margin-top:10px}
+.empty{text-align:center;padding:56px 20px}
+.empty button{margin-top:20px}
+.pages{padding:8px 0 19px}
+footer{margin-top:18px}
+dialog{width:410px;max-width:90vw;margin:auto;color:var(--ink)}
+dialog p{margin:10px 0 20px;font-size:14px}
+dialog::backdrop{background:#08231e65}
+@media(max-width:1010px){:root{--rail:195px}.wrap{width:93%}.card{padding:17px 19px}.brand{font-size:19px}aside{padding:22px 12px}header{padding:0 3.5%}.format{padding:10px}.controls button{padding:8px 12px}.format div{gap:5px}}

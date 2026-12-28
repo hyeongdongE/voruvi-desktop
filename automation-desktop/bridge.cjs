@@ -4,12 +4,12 @@ const path = require('node:path');
 const {execFile} = require('node:child_process');
 const limit = 1536 * 1024;
 
-async function readInputs(paths) {
+async function readInputs(paths,extension='.csv') {
   if (!paths.length || paths.length > 8) throw Error('LIMIT');
   const files = [];
   let size = 0;
   for (const file of paths) {
-    if (path.extname(file).toLowerCase() !== '.csv') throw Error('FORMAT');
+    if (path.extname(file).toLowerCase() !== extension) throw Error('FORMAT');
     const before = await fs.lstat(file);
     if (!before.isFile() || before.isSymbolicLink()) throw Error('FORMAT');
     size += before.size;
@@ -30,19 +30,20 @@ async function readInputs(paths) {
   return files;
 }
 
-function inspect(engine, files) {
-  const payload = JSON.stringify(files.map(f => f.bytes.toString('base64')));
+function workspace(engine, db, op, body) {
+  const payload = JSON.stringify({op,body});
+  if (Buffer.byteLength(payload)>3*1024*1024) throw Error('LIMIT');
   return new Promise((resolve, reject) => {
     const child = execFile(path.join(engine, 'python', 'python.exe'),
-      ['-I', '-B', '-m', 'automation_engine.preflight'], {
-        cwd: engine, windowsHide: true, timeout: 15000, maxBuffer: 64 * 1024,
+      ['-I', '-B', '-m', 'automation_engine.workspace',db], {
+        cwd: engine, windowsHide: true, timeout: 15000, maxBuffer: 512 * 1024,
         env: {SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP}
       }, (err, stdout) => {
         if (err) return reject(Error('ENGINE'));
         try {
           const report = JSON.parse(stdout);
-          if (!['BLOCKED','READY','REVIEW'].includes(report.state)) throw Error();
-          resolve({...report, names: files.map(f => f.name)});
+          if (!report.ok) return reject(Error(report.code || 'ENGINE'));
+          resolve(report.data);
         } catch {
           reject(Error('ENGINE'));
         }
@@ -51,4 +52,4 @@ function inspect(engine, files) {
     child.stdin.end(payload);
   });
 }
-module.exports = {readInputs, inspect};
+module.exports = {readInputs, workspace};
